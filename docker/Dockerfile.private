@@ -1,0 +1,58 @@
+# syntax=docker/dockerfile:1.7
+#
+# PRIVATE derived image: the public macbox sandbox image plus Apple's SDK, installed at build time.
+#
+# !! The image this file produces CONTAINS APPLE SOFTWARE. Push it only to a PRIVATE registry that
+# !! only your organisation can pull from. Never publish it, never use it as a public template.
+#
+# Why a separate file: the public image (docker/Dockerfile, published by .github/workflows/
+# release.yml) must never see Apple files. Operators who do not want to mount the SDK at every
+# start (docker/README.md "Runtime mounts") derive this image instead. The SDK never enters the
+# build context of the public image and never appears in an intermediate layer here: it is
+# read through a BIND MOUNT of a named build context, and only xtool's installed output is kept.
+#
+# Inputs (you produce them yourself from your own Xcode download; macbox never downloads Xcode):
+#   apple build context, a directory containing:
+#     darwin.xtoolsdk     from `macbox-extract-sdk --xtool-build <dir> /path/to/Xcode.xip`
+#                         (scripts/extract-sdk.sh; xtool `sdk build`)
+#
+# Build (from anywhere; this file needs no repository context):
+#
+#   docker buildx build -f docker/Dockerfile.private \
+#     --build-context apple=/srv/apple \
+#     --build-arg BASE_IMAGE=ghcr.io/<owner>/<repo>:<version> \
+#     -t registry.internal.example/macbox-sandbox-private:<version> --push .
+#
+# For the osxcross (Rust/C macOS) toolchain as well, build the BASE from docker/Dockerfile with
+# `--build-context sdk=<dir with MacOSX*.sdk.tar.xz>` (see docker/README.md) and point BASE_IMAGE
+# at that private result; this file then adds the xtool SDK on top.
+#
+# Secrets (.p12, App Store Connect keys) are NOT build inputs: mount them at run time.
+
+ARG BASE_IMAGE=macbox-sandbox:latest
+FROM ${BASE_IMAGE}
+
+LABEL org.opencontainers.image.title="macbox-sandbox-private" \
+      org.opencontainers.image.description="PRIVATE: macbox sandbox with Apple's darwin SDK installed. Do not publish." \
+      dev.macbox.contains-apple-sdk="true"
+
+USER macbox
+WORKDIR /home/macbox
+
+# xtool installs the SDK under ~/.swiftpm/swift-sdks/darwin.artifactbundle (scripts/extract-sdk.sh
+# header; docs/research/xtool.md). stdin=/dev/null makes xtool fail instead of prompting.
+RUN --mount=type=bind,from=apple,source=.,target=/mnt/apple,readonly \
+    set -eu; \
+    test -e /mnt/apple/darwin.xtoolsdk \
+      || { echo "error: the 'apple' build context must contain darwin.xtoolsdk" >&2; exit 1; }; \
+    xtool sdk install /mnt/apple/darwin.xtoolsdk </dev/null; \
+    status="$(xtool sdk status </dev/null 2>&1 || true)"; \
+    printf '%s\n' "$status"; \
+    case "$status" in *"Darwin SDK is installed"*) ;; *) echo "error: xtool sdk status does not report an installed SDK" >&2; exit 1 ;; esac
+
+# Marker checked by scripts/ci/check-image-policy.sh and the entrypoint report.
+USER root
+RUN echo "APPLE SDK INSIDE: do not publish this image." > /opt/apple/CONTAINS_APPLE_SDK
+USER macbox
+
+WORKDIR /workspace

@@ -1,0 +1,8 @@
+[package]
+name = "macbox-darling"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+macbox-core.workspace = true

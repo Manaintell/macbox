@@ -1,0 +1,175 @@
+# Continuous integration for macbox.
+#
+# Jobs:
+#   fmt          cargo fmt --check
+#   clippy       cargo clippy --workspace --all-targets -D warnings
+#   test         cargo test --workspace on ubuntu-24.04 (x86_64), ubuntu-24.04-arm, macos-15
+#   swift-host   swift build + test of hosts/macbox-host (skipped while the package is absent)
+#   shellcheck   scripts/ci/lint-shell.sh (bash -n + shellcheck for every *.sh)
+#   hadolint     docker/Dockerfile and docker/Dockerfile.private (docker/.hadolint.yaml)
+#   cargo-deny   advisories, bans, licenses, sources (deny.toml)
+#   docker       builds the public image for linux/amd64 (no push) and runs
+#                scripts/ci/check-image-policy.sh: no Apple files, clean stdout, healthcheck
+#
+# Actions are pinned by major version. Every job has a timeout.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  RUST_BACKTRACE: "1"
+
+jobs:
+  fmt:
+    name: rustfmt
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all -- --check
+
+  clippy:
+    name: clippy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: clippy
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-${{ matrix.os }}
+      - name: cargo test
+        run: cargo test --workspace --locked --no-fail-fast
+
+  swift-host:
+    name: swift (hosts/macbox-host)
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: hosts/macbox-host
+    steps:
+      - uses: actions/checkout@v4
+      # hashFiles() is not available in a job-level `if`, so every step is guarded.
+      - name: Select the newest Xcode on the runner
+        if: hashFiles('hosts/macbox-host/Package.swift') != ''
+        working-directory: .
+        run: |
+          set -euo pipefail
+          xcode="$(find /Applications -maxdepth 1 -name 'Xcode*.app' -type d | sort -V | tail -n 1)"
+          if [ -z "$xcode" ]; then echo "::error::no Xcode found in /Applications"; exit 1; fi
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+          swift --version
+      - uses: actions/cache@v4
+        if: hashFiles('hosts/macbox-host/Package.swift') != ''
+        with:
+          path: hosts/macbox-host/.build
+          key: swift-${{ runner.os }}-${{ hashFiles('hosts/macbox-host/Package.swift', 'hosts/macbox-host/Package.resolved') }}
+          restore-keys: swift-${{ runner.os }}-
+      - name: swift build
+        if: hashFiles('hosts/macbox-host/Package.swift') != ''
+        run: swift build -c release
+      - name: swift test
+        if: hashFiles('hosts/macbox-host/Package.swift') != ''
+        run: swift test
+      - name: Package absent
+        if: hashFiles('hosts/macbox-host/Package.swift') == ''
+        working-directory: .
+        run: echo "hosts/macbox-host/Package.swift not found; nothing to build."
+
+  shellcheck:
+    name: shellcheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck version
+        run: shellcheck --version
+      - name: Lint shell scripts
+        run: scripts/ci/lint-shell.sh
+
+  hadolint:
+    name: hadolint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hadolint/hadolint-action@v3
+        with:
+          dockerfile: docker/Dockerfile
+          config: docker/.hadolint.yaml
+      - uses: hadolint/hadolint-action@v3
+        with:
+          dockerfile: docker/Dockerfile.private
+          config: docker/.hadolint.yaml
+
+  cargo-deny:
+    name: cargo-deny
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          arguments: --all-features
+          command-arguments: advisories bans licenses sources
+
+  docker:
+    name: docker image (linux/amd64, no push)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the public image (no Apple build contexts)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: macbox-sandbox:ci
+          cache-from: type=gha,scope=image-linux-amd64
+          cache-to: type=gha,mode=max,scope=image-linux-amd64
+      - name: Image policy and smoke checks
+        run: scripts/ci/check-image-policy.sh macbox-sandbox:ci
+      - name: Image size
+        run: docker image ls macbox-sandbox:ci

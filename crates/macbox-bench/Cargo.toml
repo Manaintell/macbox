@@ -1,0 +1,22 @@
+[package]
+name = "macbox-bench"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "hyperfine-style benchmarks of macbox device backends (boot, install, launch, screenshot, tap-to-pixel-change, UI tree, build)"
+
+[dependencies]
+macbox-core.workspace = true
+macbox-build.workspace = true
+serde.workspace = true
+# float_roundtrip: f64 statistics must survive a JSON round trip bit-exactly.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+tempfile.workspace = true
+# test-util: tokio::time::pause() for deterministic fake-backend timings.
+tokio = { workspace = true, features = ["test-util"] }

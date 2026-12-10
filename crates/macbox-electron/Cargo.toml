@@ -1,0 +1,25 @@
+[package]
+name = "macbox-electron"
+publish = false
+description = "Electron support for macbox: electron-builder builds and a CDP-driven DeviceBackend for Linux builds"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+macbox-core.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+futures-util.workspace = true
+libc.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+tracing.workspace = true
+which.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

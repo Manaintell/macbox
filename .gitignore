@@ -1,0 +1,12 @@
+/target
+/.cargo-home
+*.p12
+*.ipsw
+*.xip
+/sdk/
+/vm/
+.claude/settings.local.json
+.DS_Store
+/runtime/target
+/hosts/*/.build
+node_modules/

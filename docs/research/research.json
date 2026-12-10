@@ -1,0 +1,1623 @@
+{
+ "reports": [
+  {
+   "summary": "indygreg/apple-platform-rs contains the apple-codesign crate (v0.29.0, MPL-2.0, rust-version 1.92.0), which builds the `rcodesign` binary. It is a pure-Rust replacement for Apple's codesign, notarytool and stapler that runs on Linux. `rcodesign sign` signs Mach-O files, .app bundles, DMGs and XAR/pkg files. If you give it no certificate it does ad-hoc signing: digests only, no CMS signature. `notary-submit` (alias `notarize`) uploads bundles, zip, xar and dmg files to Apple's Notary API, can wait for the result and staple the ticket. `staple` writes tickets into bundles, DMGs and XARs, but not bare Mach-O. `verify` only accepts Mach-O and the code itself warns that it is buggy. All flag names below were checked against the clap derive code in apple-codesign/src/cli/mod.rs and apple-codesign/src/cli/certificate_source.rs.",
+   "facts": [
+    {
+     "topic": "crate/binary",
+     "fact": "Crate name `apple-codesign`, version 0.29.0, edition 2021, rust-version 1.92.0. Its [[bin]] is `rcodesign` at src/main.rs. Default feature is `notarize` (pulls in app-store-connect, aws-config, aws-sdk-s3, aws-smithy-http, aws-smithy-types). Optional features: `smartcard` (yubikey) and `pkcs11` (cryptoki).",
+     "source": "indygreg_apple-platform-rs/apple-codesign/Cargo.toml:2-16,124-135"
+    },
+    {
+     "topic": "crate deps weight",
+     "fact": "Heavy non-optional dependencies include reqwest 0.12 (blocking, http2, json, rustls-tls-native-roots), tokio 1.52 (rt), tungstenite 0.28 (rustls), clap 4.6, figment, dialoguer, rayon, ring, rsa, p256, goblin, object, x509-certificate 0.25, cryptographic-message-syntax 0.28, plist, zip 7.2 and minicbor. Path-only workspace crates: app-store-connect 0.7.0, apple-bundles 0.21.0, apple-flat-package 0.20.0 and apple-xar 0.20.0. On macOS it also adds security-framework; on Windows, windows-sys.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/Cargo.toml:18-110"
+    },
+    {
+     "topic": "install",
+     "fact": "Docs give these install commands: `cargo install apple-codesign`, `cargo install --features smartcard apple-codesign`, `cargo install --git https://github.com/indygreg/apple-platform-rs --branch main rcodesign`.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/docs/apple_codesign_getting_started.rst:26-55"
+    },
+    {
+     "topic": "global flags",
+     "fact": "Global flags: `-C/--config-file <PATH>` (repeatable; the special value `/dev/null` skips loading the default config files), `-P/--profile <NAME>`, and `-v/--verbose` (count: 0=Warn, 1=Info, 2=Debug, 3+=Trace). When there is no -C, rcodesign merges $XDG_CONFIG/rcodesign/rcodesign.toml and $(pwd)/rcodesign.toml. Environment variables prefixed `RCODESIGN_` override everything.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:2433-2489; apple-codesign/src/cli/config.rs:85-118"
+    },
+    {
+     "topic": "sign positional args",
+     "fact": "`rcodesign sign [OPTIONS] <INPUT_PATH> [OUTPUT_PATH]`. `input_path: PathBuf` is required and `output_path: Option<PathBuf>` is optional. With an output path it calls `UnifiedSigner::sign_path(input, output)`; without one it signs in place via `sign_path_in_place(input)`.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:1501-1505,1570-1583"
+    },
+    {
+     "topic": "sign input types",
+     "fact": "`sign` accepts a single or fat Mach-O, a bundle directory (signed recursively, including nested bundles and Mach-O), a DMG, or a XAR (.pkg).",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:2138-2154"
+    },
+    {
+     "topic": "sign ad-hoc default",
+     "fact": "With no certificate source, the signature holds only digests: ad-hoc signing (the doc comment says 'This is often referred to as \"ad-hoc\" signing'). In code, `resolve_certificates` returns an empty set when no source is given; P12SigningKey with no path returns `Default::default()`. The timestamp URL is only applied when `settings.signing_key().is_some()`, so ad-hoc signing makes no network call to the timestamp server.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:2255-2259,1535-1543; apple-codesign/src/cli/certificate_source.rs:389-405,702-720"
+    },
+    {
+     "topic": "sign p12 flags",
+     "fact": "`--p12-file <PATH>` (alias `--pfx-file`). `--p12-password <SECRET>` (alias `--pfx-password`). `--p12-password-file <PATH>` (alias `--pfx-password-file`). The two password flags are in the same clap group \"p12-password\". The password file is read and only its first line is used; an empty file is an error.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/certificate_source.rs:363-385; apple-codesign/src/cli/mod.rs:96-114"
+    },
+    {
+     "topic": "sign p12 password prompt (gotcha)",
+     "fact": "If --p12-file is given without --p12-password or --p12-password-file, `get_pkcs12_password` falls back to `dialoguer::Password::new().with_prompt(\"Please enter password for p12 file\").interact()`, an interactive TTY prompt. A non-interactive caller must always pass one of the password flags.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:96-114"
+    },
+    {
+     "topic": "sign other cert sources",
+     "fact": "Other certificate sources: `--pem-file <PATH>` (alias `--pem-source`), `--certificate-der-file` (aliases `--der-source`, `--der-file`), `--keychain-domain` and `--keychain-fingerprint` (macOS only), `--windows-store-name` and `--windows-store-sha1-fingerprint`, `--smartcard-slot`, `--smartcard-pin`, `--smartcard-pin-env`, `--remote-signing-url`, `--remote-public-key`, `--remote-public-key-pem-file`, `--remote-shared-secret`, `--remote-shared-secret-env`, and `--pkcs11-*` flags.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/certificate_source.rs:141-155,213-225,289-299,410-414,455-491,585-594,724-760"
+    },
+    {
+     "topic": "sign entitlements",
+     "fact": "`-e` / `--entitlements-xml-file <PATH>` (alias `--entitlements-xml-path`). Repeatable `Vec<String>`; the value must be a plist XML file. It is a scoped setting.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:1117-1124"
+    },
+    {
+     "topic": "sign code-signature-flags",
+     "fact": "`--code-signature-flags <VALUE>` (repeatable). Valid values: host, hard, kill, expires, library, runtime, linker-signed. So `--code-signature-flags runtime` enables the hardened runtime. It is a scoped setting.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:1086-1090"
+    },
+    {
+     "topic": "sign other scoped flags",
+     "fact": "Other scoped flags: `--binary-identifier <IDENTIFIER>`; `--code-requirements-file <PATH>` (alias `--code-requirements-path`; binary/compiled requirements only, the DSL is not parsed); `--code-resources-file <PATH>` (alias `--code-resources`); `--digest <none|sha1|sha256|sha384|sha512>`; `--launch-constraints-self-file`; `--launch-constraints-parent-file`; `--launch-constraints-responsible-file`; `--library-constraints-file`; `--runtime-version <VERSION>`; `--info-plist-file <PATH>` (alias `--info-plist-path`).",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:1065-1162"
+    },
+    {
+     "topic": "sign scoped value syntax (gotcha)",
+     "fact": "A scoped value is `<value>` or `<scope>:<value>`. `split_scoped_value` uses `s.splitn(2, ':')`, so the first colon always separates scope from value. A value with no colon gets scope `@main`. Any path containing ':' will be mis-parsed, so avoid colons in temp paths or add an explicit scope (e.g. `@main:/path`). The documented scopes are `main`, `@<int>`, `@[cpu_type=..]`, `<relpath>`, `<relpath>@<int>` and `<relpath>@[cpu_type=..]`.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:1193-1203,2172-2201"
+    },
+    {
+     "topic": "sign global flags",
+     "fact": "Non-scoped sign flags: `--team-name <NAME>`; `--signing-time <RFC3339>`; `--timestamp-url <URL>` (default APPLE_TIMESTAMP_URL; the special value `none` disables timestamping); `--exclude <GLOB>` (repeatable; `--exclude '**'` gives codesign's non-deep behaviour); `--shallow`; `--for-notarization` (requires a Developer ID cert and a timestamp server, and adds the runtime flag to all Mach-O).",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:1429-1499,2357-2358"
+    },
+    {
+     "topic": "sign team id",
+     "fact": "The team ID is set automatically from the signing certificate when one is present; `--team-name` overrides it.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:1553-1562"
+    },
+    {
+     "topic": "sign bundle overrides",
+     "fact": "When signing a bundle, these flags are ignored: --binary-identifier for the main executable (CFBundleIdentifier from Info.plist is used), --code-resources-path (computed), --info-plist-path, and --digest.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:2224-2234"
+    },
+    {
+     "topic": "notary api auth flags",
+     "fact": "The NotaryApi flattened args are `--api-key-file <PATH>` (alias `--api-key-path`, clap group \"source\"), `--api-issuer <ID>` (requires api_key) and `--api-key <KEYID>` (requires api_issuer). The key file is tried first, then issuer+key. If neither is given the error is NotarizeNoAuthCredentials. With issuer+key, the file `AuthKey_<ID>.p8` is searched in $(pwd)/private_keys/, ~/private_keys/, ~/.private_keys/ and ~/.appstoreconnect/private_keys/.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:116-147,2081-2087"
+    },
+    {
+     "topic": "notary-submit flags",
+     "fact": "`rcodesign notary-submit [--wait] [--max-wait-seconds <u64, default 600>] [--staple] <PATH> [api auth flags]`; subcommand alias `notarize`. `--staple` implies `--wait` (`let wait = self.wait || self.staple`). After a successful wait, `--staple` calls `Stapler::new()?.staple_path(path)`.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:821-873,2104-2107"
+    },
+    {
+     "topic": "notary-submit supported inputs",
+     "fact": "`Notarizer::notarize_path` accepts Bundle, Xar, Zip and Dmg. MachO and Other return NotarizeUnsupportedPath.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/notarization.rs:179-196"
+    },
+    {
+     "topic": "notary-wait / notary-log",
+     "fact": "`rcodesign notary-wait [--max-wait-seconds <default 600>] <SUBMISSION_ID> [api auth flags]`. NotaryLog and NotaryList also flatten NotaryApi.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:767-805,875-898"
+    },
+    {
+     "topic": "encode-app-store-connect-api-key",
+     "fact": "`rcodesign encode-app-store-connect-api-key [-o/--output-path <PATH>] <ISSUER_ID> <KEY_ID> <PRIVATE_KEY_PATH>`. All three are positional; PRIVATE_KEY_PATH is the .p8 PEM. Without -o, the JSON goes to stdout. With -o, it writes the file and tries to make its permissions private. Docs example: `rcodesign encode-app-store-connect-api-key -o ~/.appstoreconnect/key.json ...`.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:414-451,1980-2003; apple-codesign/docs/apple_codesign_getting_started.rst:114-121"
+    },
+    {
+     "topic": "api key JSON shape",
+     "fact": "UnifiedApiKey derives Serialize/Deserialize with no rename attributes, so the JSON is `{\"issuer_id\": \"<uuid>\", \"key_id\": \"<KEYID>\", \"private_key\": \"<base64 DER of ECDSA private key>\"}`. It is written with serde_json::to_string_pretty.",
+     "source": "indygreg_apple-platform-rs/app-store-connect/src/api_key.rs:34-48,79,91"
+    },
+    {
+     "topic": "staple",
+     "fact": "`rcodesign staple <PATH>`. It changes the file in place. Supported: Dmg, Bundle and Xar. MachO, Zip and Other return StapleUnsupportedPath, so you cannot staple a .zip or a bare binary.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:1774-1786; apple-codesign/src/stapling.rs:300-330"
+    },
+    {
+     "topic": "verify",
+     "fact": "`rcodesign verify <PATH>`. It only works on Mach-O; any other path type returns CliGeneralError. It warns that it 'is known to be buggy and gives misleading results'. Problems are printed to stdout, one per line. With no problems it exits 0 and prints 'no problems detected!' to stderr; otherwise it returns the VerificationProblems error (non-zero exit).",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:1789-1822"
+    },
+    {
+     "topic": "inspection alternative",
+     "fact": "`rcodesign print-signature-info` (struct PrintSignatureInfo) and `rcodesign extract <COMMAND> <INPUT_PATH>` exist for inspecting signatures. They are a better choice than `verify` for checking what was signed.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:934,2009-2010"
+    },
+    {
+     "topic": "library API",
+     "fact": "Public library API: `UnifiedSigner::new(settings: SigningSettings)`, `.sign_path(input, output)`, `.sign_path_in_place(path)`. SigningSettings has set_signing_key, set_entitlements_xml, set_code_signature_flags/add_code_signature_flags, set_team_id, chain_apple_certificates and set_time_stamp_url. Also `notarization::Notarizer::{from_api_key_file, from_api_key_id, notarize_path}` and `stapling::Stapler::{new, staple_path}`. The crate's lib also exports `pub mod cli`.",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/signing.rs:28-53; apple-codesign/src/signing_settings.rs:339,357,464,609,717,725; apple-codesign/src/notarization.rs:156-196; apple-codesign/src/stapling.rs:300; apple-codesign/src/lib.rs:113-172"
+    },
+    {
+     "topic": "logging",
+     "fact": "The default log level is Warn, and rcodesign writes progress messages such as 'signing X to Y' at warn level to stderr through env_logger. `RUST_LOG` is also honoured (parse_default_env).",
+     "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:2491-2516,1571-1582"
+    }
+   ],
+   "unknowns": [
+    "Whether the bundle signer automatically embeds a provisioning profile (embedded.mobileprovision) or applies iOS-specific defaults when an iOS .app is ad-hoc signed. I did not read bundle_signing.rs in depth. The sign docs only mention 'macOS flavored vs iOS flavored bundles' as a quirk (docs/apple_codesign_quirks.rst:18).",
+    "Whether ad-hoc-signed iOS apps run on vphone-linux (that depends on the emulator, not rcodesign).",
+    "The exact Notary API HTTP routes and JSON, and the status values printed by --wait. These live in app-store-connect/src/notary_api.rs and notarization.rs wait loop, which I did not read.",
+    "The exact value of APPLE_TIMESTAMP_URL. I did not open the constant definition.",
+    "Whether `--p12-password \"\"` (an empty string) is accepted by clap and parse_pfx_data for password-less p12 files. Not tested.",
+    "Exit codes beyond 'non-zero on Err'. I did not read main.rs error-to-exit-code mapping."
+   ],
+   "recommendation": "Shell out to the `rcodesign` binary rather than linking the `apple-codesign` crate. Linking it would pull in reqwest, tokio, tungstenite, the aws-sdk-s3 stack (through the default `notarize` feature), rustls, ring, rsa, p256, goblin, object, rayon, clap, figment and dialoguer. That is a heavy compile, and it needs rust-version 1.92. It would also tie macbox to MPL-2.0 internals and to the workspace path crates. The CLI is stable, needs no interactive input as long as you always pass a p12 password, and can be installed with `cargo install apple-codesign`.\n\nIf you later want an in-process path, depend on `apple-codesign = { version = \\\"0.29\\\", default-features = false }` for signing only (this drops notarization and the aws/app-store-connect deps). Then call `SigningSettings::default()` and `UnifiedSigner::new(settings).sign_path(in, out)`.\n\nSuggested Rust wrapper (std::process::Command, separate args, no shell):\n\n```rust\npub struct SignOpts {\n    pub p12: Option<(PathBuf, P12Pass)>,          // None => ad-hoc\n    pub entitlements: Option<PathBuf>,\n    pub hardened_runtime: bool,\n    pub team_name: Option<String>,\n    pub timestamp: Option<String>,                // Some(\"none\") to disable\n    pub for_notarization: bool,\n}\npub enum P12Pass { Literal(String), File(PathBuf) }\n\npub fn rcodesign_sign(input: &Path, output: Option<&Path>, o: &SignOpts) -> Result<Output>\npub fn rcodesign_encode_api_key(issuer: &str, key_id: &str, p8: &Path, out: &Path) -> Result<()>\npub fn rcodesign_notary_submit(path: &Path, api_key_json: &Path, wait: bool, staple: bool, max_wait_secs: u64) -> Result<Output>\npub fn rcodesign_staple(path: &Path) -> Result<()>\npub fn rcodesign_print_info(path: &Path) -> Result<String>\n```\n\nHow each wrapper builds its arguments:\n- **Base args:** always start with `-C /dev/null`, so stray `rcodesign.toml` files in the user's config or the working directory are not loaded.\n- **Sign:** `sign`, then `--p12-file P` plus either `--p12-password S` or `--p12-password-file F` (always one of them, or rcodesign blocks on a TTY prompt). Add `-e @main:<abs path>` for entitlements and `--code-signature-flags runtime` for hardened runtime. Prefix scoped values with an explicit scope (`@main:<value>`), because rcodesign splits on the first ':'. Optionally add `--team-name`, `--timestamp-url none` and `--for-notarization`. Put `<input> [output]` last. Prefer the password-file form so the secret is not visible in `ps`.\n- **Notary submit:** `notary-submit --api-key-file <json> [--wait] [--staple] --max-wait-seconds N <path>`. `--staple` implies `--wait`. Only .app bundles, .zip, .pkg/xar and .dmg are accepted.\n- **Staple:** `staple <path>`. Only bundles, DMGs and XARs work, not a zip or a bare binary.\n\nParse stdout and stderr only as human-readable text, keyed on the exit status. Don't rely on `verify` (Mach-O only and self-described as buggy); use `print-signature-info` to inspect instead.\n\nFor iOS simulator or vphone ad-hoc builds: running `sign` with no certificate flags gives an ad-hoc signature with no network access. Pass `-e` with entitlements that include `get-task-allow` if you need it.",
+   "key": "rcodesign"
+  },
+  {
+   "summary": "osxcross (b33c434, build.sh VERSION=3.2.2) is a macOS-only cross toolchain for Linux and BSD. It combines the host clang, a packaged MacOSX SDK tarball, cctools/ld64 (stable and latest flavors) or LLVM tools with ld64.lld (llvm flavor), and a C++ wrapper. The wrapper is installed as `<arch>-apple-darwinNN-clang` symlinks plus the short names o64 and oa64. On Linux, `tools/gen_sdk_package_pbzx.sh <Xcode.xip>` turns Xcode.xip into `MacOSX<ver>.sdk.tar.xz`. It builds xar and pbzx from GitHub, extracts the archive, and packages only the MacOSX*.sdk directories. `build.sh` then installs the toolchain into `$TARGET_DIR` (default `<repo>/target`), with the SDK in `$TARGET_DIR/SDK/MacOSX<ver>.sdk`. iOS is not supported: the SDK packager matches only MacOS/MacOSX SDKs, build.sh maps only macOS SDK versions to darwin targets, and the wrapper rejects any OS in a triple that is not darwin, macosx or macos. The repo has no Rust or cargo guidance and states no build time.",
+   "facts": [
+    {
+     "topic": "SDK packaging on Linux (Xcode > 8.0)",
+     "fact": "Documented steps: download Xcode; install `clang`, `make`, `libssl-devel`, `lzma-devel`, `libxml2-devel`; run `./tools/gen_sdk_package_pbzx.sh <xcode>.xip`; move the SDK to `tarballs/`. Needs up to 45 GB of free disk; SSD strongly recommended.",
+     "source": "tpoechtrager_osxcross/docs/building/sdk.md:38-44"
+    },
+    {
+     "topic": "gen_sdk_package_pbzx.sh invocation",
+     "fact": "Usage `$0 <xcode.xip>` (exits 1 with no argument). It refuses to run on Darwin. Requires `cpio`. It cds to the repo root (`pushd \"${0%/*}/..\"`) and sources tools/tools.sh.",
+     "source": "tpoechtrager_osxcross/tools/gen_sdk_package_pbzx.sh:3-16"
+    },
+    {
+     "topic": "gen_sdk_package_pbzx.sh steps",
+     "fact": "Calls build_xar and build_pbxz, then create_tmp_dir. In TMP_DIR it runs `$TARGET_DIR/bin/xar -xf $XCODE -C $TMP_DIR`, then `$TARGET_DIR/SDK/tools/bin/pbzx -n Content | cpio -i` (both with LD_LIBRARY_PATH+=$TARGET_DIR/lib). It finishes with `XCODEDIR=$TMP_DIR ./tools/gen_sdk_package.sh`, run from the repo root.",
+     "source": "tpoechtrager_osxcross/tools/gen_sdk_package_pbzx.sh:20-44"
+    },
+    {
+     "topic": "xar and pbzx helper builds (need network and git)",
+     "fact": "build_xar: git-clones https://github.com/tpoechtrager/xar.git (branch master), then `./configure --prefix=$TARGET_DIR; make; make install`. build_pbxz: clones https://github.com/tpoechtrager/pbzx.git (master) and runs `$CC -O2 -Wall -I $TARGET_DIR/include -L $TARGET_DIR/lib pbzx.c -o $TARGET_DIR/SDK/tools/bin/pbzx -llzma -lxar -Wl,-rpath,$TARGET_DIR/lib`.",
+     "source": "tpoechtrager_osxcross/tools/tools.sh:781-834"
+    },
+    {
+     "topic": "Temp dir for the xip extraction",
+     "fact": "TMP_DIR=$BUILD_DIR/tmp_$RANDOM (BUILD_DIR=<repo>/build). It is removed on EXIT unless OC_KEEP_TMP_DIR is set.",
+     "source": "tpoechtrager_osxcross/tools/tools.sh:474-505; tools/tools.sh:38"
+    },
+    {
+     "topic": "gen_sdk_package.sh output",
+     "fact": "Compressor: SDK_COMPRESSOR env (gz, bzip2, xz or zip), default xz if available, else bzip2. Command: `tar cf - * | xz -5 - > $WDIR/$SDK$SDK_EXT`, where WDIR=$(pwd), the repo root when called from the pbzx script. Output is `MacOSX<ver>.sdk.tar.xz` (`.sdk` ends up doubled to `.sdk.tar.xz`). It copies the SDK to `mktemp -d /tmp/XXXXXXXXXXX` and adds libc++ headers from `Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include/c++/v1` if missing. LC_ALL=C.",
+     "source": "tpoechtrager_osxcross/tools/gen_sdk_package.sh:6-56,59,228-279"
+    },
+    {
+     "topic": "gen_sdk_package.sh on Linux needs XCODEDIR",
+     "fact": "On a non-Darwin host it needs XCODEDIR, and finds the `Xcode*.app` inside it (non-beta preferred). SDKs come from `Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs`. Only the globs `MacOS[0-9]*.sdk` and `MacOSX[0-9]*.sdk` (plus `MacOSX*.pkg`) are packaged, so there is no iPhoneOS SDK.",
+     "source": "tpoechtrager_osxcross/tools/gen_sdk_package.sh:64-118,186-220"
+    },
+    {
+     "topic": "Command Line Tools alternative",
+     "fact": "`./tools/gen_sdk_package_tools_dmg.sh <command_line_tools_for_xcode>.dmg` on Linux. gen_sdk_package_tools.sh runs `XCODE_TOOLS=1 ./tools/gen_sdk_package.sh` and needs XCODE_TOOLS_DIR on Linux.",
+     "source": "tpoechtrager_osxcross/docs/building/sdk.md:68-73; tools/gen_sdk_package_tools.sh:11; tools/gen_sdk_package.sh:144-157"
+    },
+    {
+     "topic": "SDK tarball detection in build.sh",
+     "fact": "Matches regex `^MacOSX[0-9]+(\\.[0-9]+)*u?(\\.sdk|-open(-core)?-sdk(-[0-9A-Za-z.]+)*)?\\.tar\\.(xz|gz|bz2)$` under $TARBALL_DIR (<repo>/tarballs). More than one match without SDK_VERSION is an error.",
+     "source": "tpoechtrager_osxcross/tools/tools.sh:280-323"
+    },
+    {
+     "topic": "apt dependencies (stable and latest flavors)",
+     "fact": "`sudo apt-get install bash clang cmake python3 git make patch sed tar gzip xz-utils bzip2 cpio libxml2-dev libssl-dev zlib1g-dev liblzma-dev libbz2-dev`. Optional: `llvm-dev uuid-dev`.",
+     "source": "tpoechtrager_osxcross/docs/building/dependencies.md:16-31"
+    },
+    {
+     "topic": "apt dependencies (llvm flavor)",
+     "fact": "`sudo apt-get install bash clang llvm lld git make patch sed tar gzip xz-utils bzip2 cpio`",
+     "source": "tpoechtrager_osxcross/docs/building/dependencies.md:42-45"
+    },
+    {
+     "topic": "Automatic dependency install",
+     "fact": "`sudo tools/get_dependencies.sh` runs on Debian: `apt-get install -y bash clang cmake python3 git make patch sed tar gzip xz-utils bzip2 cpio libxml2-dev uuid-dev libssl-dev zlib1g-dev liblzma-dev libbz2-dev llvm llvm-dev lld`",
+     "source": "tpoechtrager_osxcross/tools/get_dependencies.sh:48-54"
+    },
+    {
+     "topic": "Hard requirements checked by tools.sh",
+     "fact": "CC defaults to `clang` and CXX to `clang++` unless USESYSTEMCOMPILER is set; both must exist. Also required: sed, make, patch, gunzip. CMAKE defaults to `cmake`.",
+     "source": "tpoechtrager_osxcross/tools/tools.sh:219-245"
+    },
+    {
+     "topic": "build.sh env vars",
+     "fact": "BUILD_FLAVOR=stable|latest|llvm; UNATTENDED=1 (no prompts, picks stable if BUILD_FLAVOR is unset); SDK_VERSION; TARGET_DIR; ENABLE_ARCHS=\"arm64 x86_64\"; DEFAULT_DEPLOYMENT_TARGET; JOBS; OCDEBUG=1.",
+     "source": "tpoechtrager_osxcross/docs/building/osxcross.md:71-82"
+    },
+    {
+     "topic": "OSX_VERSION_MIN",
+     "fact": "Old name for DEFAULT_DEPLOYMENT_TARGET, still accepted. It must be <= SDK_VERSION and >= 10.6.",
+     "source": "tpoechtrager_osxcross/build.sh:116-134"
+    },
+    {
+     "topic": "Unattended build example",
+     "fact": "`SDK_VERSION=26.5 ENABLE_ARCHS=\"arm64 x86_64\" DEFAULT_DEPLOYMENT_TARGET=11.0 TARGET_DIR=\"$PWD/target-26.5\" ./build.sh`; `UNATTENDED=1 BUILD_FLAVOR=latest ./build.sh`",
+     "source": "tpoechtrager_osxcross/docs/building/osxcross.md:50-69"
+    },
+    {
+     "topic": "Prompts in build.sh",
+     "fact": "Flavor prompt `Build flavor [1]: ` (read -r). A 'Press enter to start building' prompt appears unless UNATTENDED is set. The llvm flavor asks about cctools lipo unless ENABLE_REPLACEMENT_LIPO=0|1 is set or UNATTENDED=1, which sets it to 1.",
+     "source": "tpoechtrager_osxcross/build.sh:167-187,266-271,425-444"
+    },
+    {
+     "topic": "SDK version to darwin target mapping",
+     "fact": "Examples: 14.0->darwin23, 15.0->darwin24, 15.5->darwin24.5, 26.0->darwin25, 26.5->darwin25.5, 27.0->darwin27. SDK >= 11 has archs `arm64 arm64e x86_64 x86_64h` (llvm flavor drops x86_64h). Unknown SDK -> 'Error: Unsupported SDK.'",
+     "source": "tpoechtrager_osxcross/build.sh:45-104,195-203"
+    },
+    {
+     "topic": "Install layout",
+     "fact": "TARGET_DIR defaults to $BASE_DIR/target, SDK_DIR=$TARGET_DIR/SDK, BUILD_DIR=$PWD/build, TARBALL_DIR=$PWD/tarballs. The SDK ends up at `$SDK_DIR/MacOSX$SDK_VERSION.sdk`.",
+     "source": "tpoechtrager_osxcross/tools/tools.sh:37-42; build.sh:543-553"
+    },
+    {
+     "topic": "build.sh network fetches",
+     "fact": "get_sources git-clones apple-libtapi (1300.6.5, or 1600.0.11.8 for latest without x86_64h), cctools-port `<cctools>-ld64-<ld64>` (986-ld64-711 for stable), apple-libdispatch (main, latest only), and cctools-port lipo-1010.6 (llvm flavor with replacement lipo). SKIP_BUILD skips any project whose name it contains.",
+     "source": "tpoechtrager_osxcross/build.sh:301,316-318,355,376,391-393,452-454; tools/tools.sh:606-630"
+    },
+    {
+     "topic": "Compiler binary names",
+     "fact": "For each arch in SUPPORTED_ARCHS the wrapper creates `<arch>-apple-${TARGET}-{clang,clang++,clang++-libc++,clang++-stdc++,clang++-gstdc++,cc,c++}`. arm64 creates both `aarch64-apple-${TARGET}-*` and `arm64-apple-${TARGET}-*`. Shortcuts: i386->o32, x86_64->o64, x86_64h->o64h, arm64->oa64, arm64e->oa64e (e.g. `oa64-clang`, `o64-clang++`). All are symlinks in $TARGET_DIR/bin to `${first_arch}-apple-${TARGET}-wrapper`.",
+     "source": "tpoechtrager_osxcross/wrapper/build_wrapper.sh:107-173,227-240"
+    },
+    {
+     "topic": "Binutils names (llvm flavor)",
+     "fact": "The llvm flavor adds `<arch>-apple-$TARGET-{ld,otool,lipo,nm,ar,libtool,install_name_tool,ranlib,strip,objdump,...}` plus unprefixed `otool`, `lipo`, `xcrun`, `xcodebuild`, `sw_vers`, `osxcross-conf`, `osxcross-env`. dsymutil links are created on non-Darwin hosts.",
+     "source": "tpoechtrager_osxcross/wrapper/build_wrapper.sh:242-288"
+    },
+    {
+     "topic": "Binutils names (stable and latest flavors)",
+     "fact": "cctools is configured with `--prefix=$TARGET_DIR --target=$(first_supported_arch)-apple-$TARGET`, so its tools are named e.g. `arm64-apple-darwinNN-ar` and `arm64-apple-darwinNN-ld`. Symlinks are then made for the other archs and the aarch64 alias. An unprefixed `lipo` symlink is added.",
+     "source": "tpoechtrager_osxcross/build.sh:324-335,485-524"
+    },
+    {
+     "topic": "first_supported_arch",
+     "fact": "First word of SUPPORTED_ARCHS: arm64 for SDK >= 11 unless ENABLE_ARCHS reorders it.",
+     "source": "tpoechtrager_osxcross/tools/tools.sh:98-100; build.sh:239-248"
+    },
+    {
+     "topic": "Autotools note for arm64",
+     "fact": "build.sh prints: use `aarch64-apple-$TARGET-*` instead of `arm64-*`, e.g. `CC=aarch64-apple-$TARGET-clang ./configure --host=aarch64-apple-$TARGET`.",
+     "source": "tpoechtrager_osxcross/build.sh:704-708"
+    },
+    {
+     "topic": "osxcross-conf output",
+     "fact": "Prints lines `export OSXCROSS_<VAR>=\"<val>\"` for VERSION, BUILD_FLAVOR, DEFAULT_DEPLOYMENT_TARGET, OSX_VERSION_MIN, TARGET, BASE_DIR, SDK, SDK_DIR, SDK_VERSION, TARBALL_DIR, PATCH_DIR, TARGET_DIR, DIR_SDK_TOOLS, BUILD_DIR, CCTOOLS_PATH, LIBLTO_PATH, LINKER_VERSION, SUPPORTED_ARCHS, GCC_TARGET_ARCHS, DEFAULT_ARCH.",
+     "source": "tpoechtrager_osxcross/wrapper/src/programs/osxcross/osxcross-conf.cpp:39-88"
+    },
+    {
+     "topic": "PATH",
+     "fact": "`export PATH=\"$PWD/target/bin:$PATH\"`; `osxcross-env` prints a PATH that includes the toolchain.",
+     "source": "tpoechtrager_osxcross/docs/building/osxcross.md:39-42; docs/using/wrapper.md:88"
+    },
+    {
+     "topic": "Wrapper env vars",
+     "fact": "MACOSX_DEPLOYMENT_TARGET sets the deployment target (the default for arm64 is at least 11.0). SDKROOT, then OSXCROSS_SDKROOT, select the SDK. OCDEBUG=1|2 traces the wrapper.",
+     "source": "tpoechtrager_osxcross/docs/using/wrapper.md:112-133; docs/using/toolchain.md:191-205"
+    },
+    {
+     "topic": "Triple handling (relevant to rustc's --target passing)",
+     "fact": "`--target=<triple>` is honored: it builds for the arch in the triple and links with the osxcross linker. The OS part must be darwin, macosx or macos; anything else fails with \"unknown OS '...', expected 'darwin', 'macosx' or 'macos'\".",
+     "source": "tpoechtrager_osxcross/CHANGELOG.md:130-133; wrapper/src/tools/toolchain.cpp:301-313"
+    },
+    {
+     "topic": "iOS support",
+     "fact": "Not supported. The README lists target archs arm64, arm64e, x86_64, x86_64h and i386 for macOS only. The SDK packager only globs MacOS*/MacOSX* SDKs. sdk.cpp rejects SDK names that do not start with MacOSX. toolchain.h states that a version for 'ios16' is 0.0 (not macOS).",
+     "source": "tpoechtrager_osxcross/README.md:32-34; tools/gen_sdk_package.sh:186; wrapper/src/tools/sdk.cpp:74; wrapper/src/tools/toolchain.h:265-266; wrapper/src/tools/toolchain.cpp:312-313"
+    },
+    {
+     "topic": "Build duration",
+     "fact": "No numeric build time in the repo. The xip extraction 'may take several minutes'. The `latest` flavor 'Takes the longest to build'. The `llvm` flavor 'Is the easiest flavor to build'. JOBS defaults to the CPU count.",
+     "source": "tpoechtrager_osxcross/tools/gen_sdk_package_pbzx.sh:30; README.md:21,26; tools/tools.sh:252-254"
+    },
+    {
+     "topic": "Post-build self-test",
+     "fact": "build.sh compiles oclang/test.c and test.cpp with each `$ARCH-apple-$TARGET-clang` and `clang++`. The first arch must succeed.",
+     "source": "tpoechtrager_osxcross/build.sh:680-689"
+    },
+    {
+     "topic": "Rust and Open SDK",
+     "fact": "The Open SDK (MacOSX<VER>-open-sdk-<hash>.tar.xz) has link stubs that are 'enough for languages that declare what they use themselves, such as Rust with the crates winit, wgpu and wry'. It has no Foundation or AppKit headers.",
+     "source": "tpoechtrager_osxcross/docs/building/sdk.md:92-94,101-104"
+    }
+   ],
+   "unknowns": [
+    "The repo has no cargo `.cargo/config.toml` or Rust linker guidance (grep for rust/cargo only finds Open SDK mentions). The cargo config in the recommendation is inferred, not cited.",
+    "No numeric build time or disk/RAM requirement for build.sh. The only figure is 45 GB of disk for the xip packaging path.",
+    "Whether the latest Xcode (26.x or 27) .xip still uses the xar + pbzx 'Content' layout. The script assumes it, but no test fixtures confirm it.",
+    "The exact version of the SDK packaged from a given Xcode.xip. It depends on the SDK directory name inside Xcode, e.g. MacOSX26.5.sdk.",
+    "Whether rustc's linker invocation (it passes `-arch arm64`, `-mmacosx-version-min` or `--target=arm64-apple-macosx`) works with the wrapper in every case. The CHANGELOG says triples with macosx/macos are accepted, but there is no Rust-specific test.",
+    "There is no iOS path at all. iOS builds must come from xtool or another tool, not osxcross."
+   ],
+   "recommendation": "Treat osxcross as the macOS-only part of macbox, and use xtool for iOS. Suggested Rust integration:\n\n1) SDK packaging: `fn package_sdk_from_xip(osxcross_dir: &Path, xip: &Path) -> Result<PathBuf>`. It runs `bash <osxcross_dir>/tools/gen_sdk_package_pbzx.sh <abs xip>` with cwd=osxcross_dir. Make sure clang, make, cpio, libxml2-dev, libssl-dev, liblzma-dev and git (network to github.com) are present, and that about 45 GB is free. Optionally set SDK_COMPRESSOR=xz. Then glob `<osxcross_dir>/MacOSX*.sdk.tar.xz` (written to the repo root) and move the file into `<osxcross_dir>/tarballs/`. Parse the version with the same regex as tools.sh:290.\n\n2) Build: `fn build_osxcross(osxcross_dir: &Path, opts: BuildOpts{flavor: Flavor, sdk_version: Option<String>, target_dir: PathBuf, archs: Vec<String>, min_macos: String, jobs: Option<u32>}) -> Result<OsxcrossConf>`. Run `./build.sh` with env UNATTENDED=1, BUILD_FLAVOR=llvm (fewest dependencies: clang llvm lld git make patch sed tar gzip xz-utils bzip2 cpio) or stable, SDK_VERSION, TARGET_DIR, ENABLE_ARCHS=\"arm64 x86_64\", DEFAULT_DEPLOYMENT_TARGET=11.0 and JOBS. With UNATTENDED=1, the llvm flavor's lipo prompt is answered automatically; set ENABLE_REPLACEMENT_LIPO=0 or 1 to choose explicitly. Stream the logs and show no fixed time estimate.\n\n3) Discovery: `fn read_osxcross_conf(target_dir: &Path) -> Result<OsxcrossConf>`. Run `<target_dir>/bin/osxcross-conf` and parse its `export OSXCROSS_KEY=\"val\"` lines into a struct: TARGET (e.g. darwin25.5), SDK, SDK_VERSION, SUPPORTED_ARCHS, DEFAULT_ARCH, DEFAULT_DEPLOYMENT_TARGET.\n\n4) Rust linking (inferred, not in the repo): put `<target_dir>/bin` on PATH, and write a cargo config or set env vars per target. For aarch64-apple-darwin: `CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER=aarch64-apple-<TARGET>-clang` (or `oa64-clang`), `CC_aarch64_apple_darwin=aarch64-apple-<TARGET>-clang`, `CXX_aarch64_apple_darwin=aarch64-apple-<TARGET>-clang++`, `AR_aarch64_apple_darwin=aarch64-apple-<TARGET>-ar`. For x86_64-apple-darwin, use the same with `x86_64-apple-<TARGET>-*` (or `o64-clang`). Also set MACOSX_DEPLOYMENT_TARGET (>= 11.0 for arm64), and SDKROOT=<target_dir>/SDK/MacOSX<ver>.sdk for crates that probe it. Provide `fn cargo_env_for(conf: &OsxcrossConf, rust_triple: &str) -> Vec<(String,String)>` that maps arm64 to the `aarch64-apple-` prefix. After linking, sign or ad-hoc sign with rcodesign.\n\n5) Guard: reject any iOS request on the osxcross path with a clear error ('osxcross supports macOS SDKs only'). The wrapper would fail anyway with \"unknown OS ... expected 'darwin', 'macosx' or 'macos'\".",
+   "key": "osxcross"
+  },
+  {
+   "summary": "xtool (checkout at commit 27c3022, branch main) is a Swift CLI that builds a SwiftPM package into an iOS .app or .ipa on Linux, WSL or macOS. It uses a \"darwin\" Swift SDK that it builds from Xcode.xip and installs at ~/.swiftpm/swift-sdks/darwin.artifactbundle. It links with ld64.lld and code-signs through an embedded rcodesign library. Signing for real devices and installing need an Apple login (App Store Connect API key or Apple ID password, which uses anisette and private APIs) plus a device reached through usbmuxd. A plain `xtool dev build` needs neither an Apple ID nor a device: it writes ./xtool/<Product>.app, and with --ipa it writes ./xtool/<Product>.ipa. Without signing, the app is ad-hoc signed only when an entitlements file is configured; otherwise it is left unsigned. iOS is the real target. The SDK also registers arm64/x86_64-apple-macosx triples and `--triple` takes any value, but the packer and planner hard-code iOS bundle layout and Info.plist keys, so macOS app output is not truly supported in this checkout.",
+   "facts": [
+    {
+     "topic": "CLI tree",
+     "fact": "The root command is `xtool` (abstract: \"Cross-platform Xcode replacement\"). Its groups are Configuration: setup, auth, sdk; Development: new, dev, ds; Device: devices, install, uninstall, launch.",
+     "source": "xtool-org_xtool/Sources/XToolSupport/XTool.swift:15-47"
+    },
+    {
+     "topic": "env var",
+     "fact": "If XTL_DEBUG_ERRORS is set, the full reflected error is printed on failure. SIGINT cancels the running task and prints \"Cancelled.\" to stderr.",
+     "source": "xtool-org_xtool/Sources/XToolSupport/XTool.swift:69-83"
+    },
+    {
+     "topic": "xtool setup",
+     "fact": "`xtool setup` is the same as `xtool auth && xtool sdk`. It runs AuthOperation(logoutFromExisting:false), then EnsureSDKOperation. Both steps can prompt interactively.",
+     "source": "xtool-org_xtool/Sources/XToolSupport/SetupCommand.swift:6-29"
+    },
+    {
+     "topic": "xtool auth",
+     "fact": "Subcommands are login (the default), logout and status. login takes `-u/--username <AppleID>`, `-p/--password <pw>` and `-m/--mode key|password`. logout takes `-r/--reset-2fa`. In key mode, Key ID, Issuer ID and Key path (a P256 PEM .p8) are always read through interactive prompts; no flags exist for them. Password mode also needs an interactive 2FA prompt and team selection.",
+     "source": "xtool-org_xtool/Sources/XToolSupport/AuthCommand.swift:9-19,60-78,80-134,137-218"
+    },
+    {
+     "topic": "auth token storage",
+     "fact": "The token is saved as JSON under storage key \"XTLAuthToken\" in DirectoryStorage at ~/.config/xtool/data/XTLAuthToken. It is the Codable enum AuthToken: case appStoreConnect{id,issuerID,pem} or case xcode{appleID,adsid,token,expiry,teamID,anisetteProviderID}. An xcode token is discarded if its anisetteProviderID no longer matches the current provider.",
+     "source": "xtool-org_xtool/Sources/XToolSupport/AuthToken.swift:7-24,60-85; Sources/XUtils/DirectoryProvider.swift:7-10; Sources/XKit/Utilities/KeyValueStorage.swift:86-95"
+    },
+    {
+     "topic": "anisette",
+     "fact": "Password login uses anisette data from a third-party provider; the code comment lists servers at https://servers.sidestore.io/servers.json. The ADI provider ID is stored under key XTLADIProviderID.",
+     "source": "xtool-org_xtool/Sources/XKit/GrandSlam/Anisette/OmnisetteADIProvider.swift:8; Sources/XKit/GrandSlam/Anisette/ADIDataProvider.swift:113"
+    },
+    {
+     "topic": "xtool sdk",
+     "fact": "Subcommands are install (the default), update, remove, build and status. `xtool sdk install <path> [--slim]` accepts Xcode.xip, Xcode.app or a prebuilt darwin.xtoolsdk. `xtool sdk build <Xcode.xip|Xcode.app> <outputDir> [--arch auto|x86_64|arm64]` writes <outputDir>/darwin.xtoolsdk as a slim build. `xtool sdk status` prints \"Darwin SDK is installed\" with Path, Flavor and Version lines, or \"Not installed\". On macOS, sdk install and update are skipped.",
+     "source": "xtool-org_xtool/Sources/XToolSupport/SDKCommand.swift:10-146,210-247"
+    },
+    {
+     "topic": "SDK input validation",
+     "fact": "A file input must start with the magic bytes \"xar!\". A directory input must contain Contents/Developer.",
+     "source": "xtool-org_xtool/Sources/XToolSupport/SDKBuilder.swift:16-50"
+    },
+    {
+     "topic": "SDK auto-ensure is interactive",
+     "fact": "Before every build (PackOperation), EnsureSDKOperation runs. If no SDK is installed, it prompts on stdin with \"Path to Xcode.xip:\". If a slim SDK is out of date, it throws and asks you to reinstall. If a normal SDK is out of date, it rebuilds it.",
+     "source": "xtool-org_xtool/Sources/XToolSupport/SDKCommand.swift:154-208; Sources/XToolSupport/DevCommand.swift:40"
+    },
+    {
+     "topic": "SDK location and version",
+     "fact": "The SDK is installed at $XDG_CONFIG_HOME/swiftpm/swift-sdks/darwin.artifactbundle, or ~/.swiftpm/swift-sdks/darwin.artifactbundle when XDG_CONFIG_HOME is unset. The version file is darwin-sdk-version.txt, and its current value is \"epoch=4,darwinTools=1.1.0,oam=1.4.1\". An SDK containing an Xcode.app directory is the 'normal' flavor; otherwise it is 'slim'. Install also copies the host swiftc clang resource headers in, found with `swiftc -print-target-info`.",
+     "source": "xtool-org_xtool/Sources/PackLib/DarwinSDK.swift:44-65,67-85,100-127; Sources/XToolSupport/SDKBuilder.swift:80-92"
+    },
+    {
+     "topic": "SDK triples",
+     "fact": "swift-sdk.json registers the triples arm64-apple-ios, arm64-apple-ios-simulator, x86_64-apple-ios-simulator, arm64-apple-macosx and x86_64-apple-macosx (iPhoneOS, iPhoneSimulator and MacOSX platforms). The toolsets are toolset.json and toolset-swb.json, which use toolset/bin/ld64.lld.",
+     "source": "xtool-org_xtool/Sources/XToolSupport/SDKBuilder.swift:135-137,171-230"
+    },
+    {
+     "topic": "SDK network downloads",
+     "fact": "The toolset is downloaded from https://github.com/xtool-org/darwin-tools-linux-llvm/releases/download/v1.1.0/toolset-<arch>.tar.gz. Setting XTL_TOOLSET_TARBALL to a local path overrides this. An OpenAppleMacros tarball comes from github.com/xtool-org/OpenAppleMacros, and XTL_OAM_TARBALL overrides it.",
+     "source": "xtool-org_xtool/Sources/XToolSupport/SDKBuilder.swift:236-261,321-331,440-448"
+    },
+    {
+     "topic": "xtool new",
+     "fact": "`xtool new [name] [--skip-setup]`. Without --skip-setup, it first runs setup, which prompts for auth. The name must match [A-Za-z_][A-Za-z0-9_-]*. It generates Package.swift (tools 6.0; platforms .iOS(.v17) and .macOS(.v14); exactly one .library product named after the module, which is the name with '-' replaced by '_'), xtool.yml (`version: 1` / `bundleID: com.example.<name>`), .gitignore (includes /xtool), and Sources/<module>/<module>App.swift plus ContentView.swift (SwiftUI).",
+     "source": "xtool-org_xtool/Sources/XToolSupport/NewCommand.swift:7-180"
+    },
+    {
+     "topic": "xtool dev",
+     "fact": "`xtool dev` defaults to the run subcommand. Its subcommands are generate-xcode-project, build, run and the BSP command.",
+     "source": "xtool-org_xtool/Sources/XToolSupport/DevCommand.swift:280-292"
+    },
+    {
+     "topic": "xtool dev build",
+     "fact": "Flags: `-c/--configuration debug|release` (default debug), `-s/--sign` (requires a saved auth token; otherwise it fails with \"`build --sign` requires logging in with `xtool auth`\"), `-i/--ipa` and `--triple <triple>` (default arm64-apple-ios). It must be run in the directory that contains Package.swift. On success it prints \"Wrote to <path>\".",
+     "source": "xtool-org_xtool/Sources/XToolSupport/DevCommand.swift:10-23,30-38,119-203"
+    },
+    {
+     "topic": "output paths",
+     "fact": "The .app is packed into a temporary directory and then persisted at ./xtool/<Product>.app, replacing any existing copy. With --ipa, the .app is moved into a Payload directory, zipped with `zip -yqru0 app.ipa Payload`, and moved to ./xtool/<Product>.ipa. Intermediate builder package: ./xtool/.xtool-tmp/Package.swift (target names come from targetName; scratch path .build relative to that package). Binaries: .build/<triple>/<config> for the native build system, or .build/out/Products/<Debug|Release>-<iphoneos|iphonesimulator> for swiftbuild.",
+     "source": "xtool-org_xtool/Sources/PackLib/Packer.swift:14-86,88-134; Sources/XToolSupport/DevCommand.swift:180-202; Sources/XToolSupport/ProcessZIPCompressor.swift:11-24"
+    },
+    {
+     "topic": "build invocation",
+     "fact": "The build runs `swift build --configuration <cfg> --build-system <native|swiftbuild> --package-path xtool/.xtool-tmp` plus SDK options, then `--scratch-path .build --disable-automatic-resolution`. SDK options are `--swift-sdk <triple>` (native) or `--triple <triple> --toolset <sdk>/toolset-swb.json` (swiftbuild). For swiftbuild the environment also gets XCODE_EXTRA_PLATFORM_FOLDERS=<sdk>/Developer/Platforms and PATH=<sdk>/toolset/bin:$PATH, and SDKROOT is unset. swiftbuild is selected when `swift --version` is 6.4 or later. SWIFTPM_CUSTOM_BIN_DIR overrides the swift-<tool> binaries. Planning uses `swift package -q show-dependencies --format json -o <tmp>` and `swift package -q describe --type json`.",
+     "source": "xtool-org_xtool/Sources/PackLib/BuildSettings.swift:7-9,20-73,116-145,180-197; Sources/PackLib/SwiftVersion.swift:25-27; Sources/PackLib/Planner.swift:221-262"
+    },
+    {
+     "topic": "xtool.yml schema",
+     "fact": "Keys: version (must be 1); orgID or bundleID (one is required; with orgID the bundle ID is <orgID>.<product>); product (selects the library when there are several); infoPath (a plist merged over the generated keys); entitlementsPath; iconPath (must be .png); resources [paths copied to the bundle root]; extensions [{product, bundleID?, infoPath (required), resources?, entitlementsPath?}]; skipLSP. If xtool.yml is missing, the default is orgID com.example and a warning is printed.",
+     "source": "xtool-org_xtool/Sources/PackLib/PackSchema.swift:5-90; Sources/XToolSupport/DevCommand.swift:44-54"
+    },
+    {
+     "topic": "Package.swift requirements",
+     "fact": "The package needs exactly one library product, or `product:` set in xtool.yml. The deployment target is the package's ios platform version, with a minimum of 13.0. Generated Info.plist keys: CFBundleIdentifier, CFBundleExecutable, CFBundleName and CFBundleDisplayName (all the product name), MinimumOSVersion, CFBundleVersion \"1\", CFBundleShortVersionString \"1.0.0\", UIDeviceFamily [1,2], UILaunchScreen. The packer adds UIRequiredDeviceCapabilities [arm64], LSRequiresIPhoneOS, and CFBundleSupportedPlatforms derived from the triple.",
+     "source": "xtool-org_xtool/Sources/PackLib/Planner.swift:25,128-130,166-219,264-296; Sources/PackLib/Packer.swift:197-239"
+    },
+    {
+     "topic": "signing without Apple ID",
+     "fact": "`dev build` without --sign needs no auth. If any product has entitlementsPath, the bundle is ad-hoc signed (identity .adhoc, deep) through d.signer, which is RCodesignSigner (the embedded swift-rcodesign library, not an external binary). Without entitlements, no signing is done.",
+     "source": "xtool-org_xtool/Sources/XToolSupport/DevCommand.swift:80-101,147-157; Sources/XKit/Signer/Signer.swift:4-31; Sources/XKit/Signer/RCodesignSigner.swift:21-51; Package.swift:55,136"
+    },
+    {
+     "topic": "signing with Apple ID",
+     "fact": "`--sign` calls IntegratedInstaller.signInPlace. That runs AutoSigner, which provisions through Developer Services, rewrites CFBundleIdentifier, writes embedded.mobileprovision and signs with the real certificate and key. No device UDID is needed for signInPlace (targetDevice is nil by default).",
+     "source": "xtool-org_xtool/Sources/XKit/Integration/IntegratedInstaller.swift:293-323; Sources/XKit/Signer/AutoSigner.swift:45-100"
+    },
+    {
+     "topic": "dev run / install / launch / uninstall / devices",
+     "fact": "`dev run` builds and then needs a saved auth token and a connected device. It takes `-u/--udid` and `--usb|--network|--all` (search mode; default all); `-s/--simulator` exists only on macOS and runs `xcrun simctl install booted`. `xtool install [-u udid] [--usb|--network|--all] <path .app/.ipa>` requires auth. `xtool launch [-u] <bundleID> [args...]` uses installation_proxy and debugserver. `xtool uninstall [-u] <bundleID>`. `xtool devices [--usb|--network|--all] [--wait/--no-wait]` prints \"<name> [<connType>]: <udid>\".",
+     "source": "xtool-org_xtool/Sources/XToolSupport/DevCommand.swift:206-278,296-314; Sources/XToolSupport/InstallCommand.swift:7-47; Sources/XToolSupport/LaunchCommand.swift:8-48; Sources/XToolSupport/UninstallCommand.swift:7-33; Sources/XToolSupport/DevicesCommand.swift:12-40; Sources/XToolSupport/ConnectionOptions.swift:7-44; Sources/XKit/Installation/ConnectionManager.swift:5-8"
+    },
+    {
+     "topic": "macOS target support",
+     "fact": "The SDK registers macosx triples, Packer maps macos/macosx triples to CFBundleSupportedPlatforms [MacOSX], and `--triple` takes any string. However, the generated builder Package.swift declares only `.iOS(deploymentTarget)`. The packer always adds UIRequiredDeviceCapabilities and LSRequiresIPhoneOS for apps and uses a flat iOS bundle layout (no Contents/MacOS). The swiftbuild binPath only knows iphoneos and iphonesimulator. The README says macOS app compiling is part of the xtool 2.0 beta in PR #449, which is not in this checkout.",
+     "source": "xtool-org_xtool/Sources/PackLib/Packer.swift:31-35,96-102,200-204,221-239; Sources/XToolSupport/SDKBuilder.swift:222-223; README.md:7"
+    },
+    {
+     "topic": "Linux host requirements",
+     "fact": "Swift 6.4 toolchain (the docs say 6.4; the Dockerfile uses swift:6.4.2-jammy). usbmuxd is needed for devices. Xcode 27.1 .xip is recommended. xtool itself is distributed as an AppImage: https://github.com/xtool-org/xtool/releases/latest/download/xtool-$(uname -m).AppImage. `zip` and `unzip` are needed for ipa handling, and cp, chmod and tar are used during the SDK build.",
+     "source": "xtool-org_xtool/Documentation/xtool.docc/Installation-Linux.md:23-89; Dockerfile:4-6; Sources/XToolSupport/ProcessZIPCompressor.swift:17-33; Sources/XToolSupport/SDKBuilder.swift:251-295"
+    },
+    {
+     "topic": "usbmuxd in containers",
+     "fact": "In Docker, the dev image sets USBMUXD_SOCKET_ADDRESS=host.docker.internal:27015. On the host, /var/run/usbmuxd is forwarded with `socat -dd TCP-LISTEN:27015,range=127.0.0.1/32,reuseaddr,fork UNIX-CLIENT:/var/run/usbmuxd`.",
+     "source": "xtool-org_xtool/Dockerfile:85; Linux/README.md:17-20"
+    },
+    {
+     "topic": "other env vars",
+     "fact": "XTL_TMPDIR (cache dir becomes <XTL_TMPDIR>/sh.xtool; otherwise $XDG_CACHE_HOME/xtool or ~/.cache/xtool on Linux), XTL_DEBUG_TMP (keeps temporary dirs), XTL_HTTP_PROXY, XTL_DISABLE_TLS_VALIDATION=1, XTL_DEV_LOG, XDG_CONFIG_HOME (SDK location).",
+     "source": "xtool-org_xtool/Sources/XUtils/XToolCache.swift:4-21; Sources/XUtils/TemporaryDirectory.swift:4; Sources/XKit/HTTPClientProtocol/AsyncHTTPClient+HTTP.swift:27,45; Sources/XKit/HTTPClientProtocol/URLSession+HTTP.swift:48; Sources/XKit/DeveloperServices/OpenAPI/LoggingMiddleware.swift:8; Sources/PackLib/DarwinSDK.swift:48"
+    }
+   ],
+   "unknowns": [
+    "Whether an .app built with `--triple arm64-apple-macosx` launches as a real macOS app. The code suggests not (iOS layout and plist keys, builder Package.swift declares only .iOS); this was not tested.",
+    "Whether xtool's unsigned, or ad-hoc signed with entitlements, arm64-apple-ios .app will install and run on vphone-linux QEMU. That depends on the emulator's code-signing enforcement, which this repo does not cover.",
+    "The exact anisette server xtool uses by default: only the comment listing https://servers.sidestore.io/servers.json was found; the selection logic in OmnisetteADIProvider.swift was not read.",
+    "The arguments of `xtool dev` BSP and the `xtool ds` (Developer Services) subcommands were not read in detail.",
+    "No machine-readable (JSON) output mode exists for any command. Output is human text such as \"Wrote to <path>\", so callers must parse it or use the known ./xtool/<Product>.app path.",
+    "There is no non-interactive way to supply App Store Connect key credentials (Key ID, Issuer ID and Key path are prompts only); password mode takes -u/-p flags but 2FA and team selection are interactive.",
+    "Exact SDK disk size and build time from Xcode.xip were not measured."
+   ],
+   "recommendation": "Run xtool as a subprocess. Do not reimplement it.\n1) Provisioning (one time, non-interactive): `xtool sdk install /path/Xcode.xip --slim`, or build once with `xtool sdk build Xcode.xip outdir` and install the cached darwin.xtoolsdk with `xtool sdk install outdir/darwin.xtoolsdk`. Run `xtool sdk status` and parse \"Darwin SDK is installed\" plus the \"Version: epoch=4,darwinTools=1.1.0,oam=1.4.1\" line. In sandboxes without network, pre-seed XTL_TOOLSET_TARBALL and XTL_OAM_TARBALL. Always make sure the SDK exists before a build, because PackOperation otherwise blocks on a stdin prompt; also spawn with stdin set to /dev/null so a missing SDK fails fast instead of hanging.\n2) Build: in the package directory, run `xtool dev build -c debug|release [--ipa] [--triple arm64-apple-ios|arm64-apple-ios-simulator]` with no --sign, so no Apple ID or device is needed. The artifact path is deterministic: <pkg>/xtool/<Product>.app or <pkg>/xtool/<Product>.ipa. Also parse the \"Wrote to \" line as a cross-check.\n3) Scaffold: `xtool new <name> --skip-setup`, or write Package.swift and xtool.yml yourself (version: 1, bundleID or orgID, optional product/infoPath/entitlementsPath/iconPath/resources/extensions).\n4) Signing for vphone: run your own rcodesign or ldid ad-hoc pass on xtool/<Product>.app, or set entitlementsPath so xtool ad-hoc signs. Use `--sign` or `xtool install` only for real-device flows that have an Apple token at ~/.config/xtool/data/XTLAuthToken.\n5) Treat macOS as unsupported through xtool. For Mac targets use osxcross; macOS from xtool's macosx triple is not reliable.\nSuggested Rust API:\n- `fn xtool_sdk_status() -> Result<Option<SdkStatus{path:PathBuf, flavor:String, version:String}>>`\n- `fn xtool_sdk_install(src:&Path, slim:bool) -> Result<()>`\n- `fn xtool_new(dir:&Path, name:&str) -> Result<PathBuf>` (always passes --skip-setup)\n- `fn xtool_build(pkg_dir:&Path, cfg:BuildConfig, triple:Option<&str>, ipa:bool) -> Result<PathBuf>` (resolves pkg_dir/xtool/<product>.{app,ipa}; the product comes from xtool.yml `product`, or from `swift package describe --type json` when there is exactly one library)\n- `fn xtool_env() -> Vec<(OsString,OsString)>` (passes XDG_CONFIG_HOME, XTL_TMPDIR, XTL_TOOLSET_TARBALL, XTL_OAM_TARBALL, XTL_DEBUG_ERRORS=1, and USBMUXD_SOCKET_ADDRESS when relevant)\nSpawn every command with stdin=/dev/null and a timeout. Swift 6.4 must be on PATH, because xtool runs `swift` by name on Linux.",
+   "key": "xtool"
+  },
+  {
+   "summary": "The repo is the official MCP Rust SDK. The current workspace version is rmcp 3.13.0 on edition 2024 with MSRV 1.88, and the repo pins its own toolchain to 1.96. It ships a macro-based stdio server API: you mark tool methods with #[tool] inside a #[tool_router] impl. You then either add #[tool_handler] on `impl ServerHandler`, or write #[tool_router(server_handler)] for a tools-only server. You serve it with `Svc.serve(rmcp::transport::stdio()).await?.waiting().await?`. Tool inputs use `Parameters<T>` where T is serde::Deserialize + schemars::JsonSchema (schemars 1.x). Results are `CallToolResult::success/error(Vec<ContentBlock>)`. In 3.x the content type is `ContentBlock`, and its image constructor is `ContentBlock::image(base64, mime)`. There is no `Content` type. `get_info` returns `ServerConfig`, which is an alias of InitializeResult; the old `ServerInfo` alias is deprecated. Nothing was compiled during this research; everything was read from source.",
+   "facts": [
+    {
+     "topic": "crate version",
+     "fact": "Workspace deps: rmcp = { version = \"3.13.0\", path = \"./crates/rmcp\" }, rmcp-macros = { version = \"3.13.0\" }; [workspace.package] version = \"3.13.0\"",
+     "source": "modelcontextprotocol_rust-sdk/Cargo.toml:8-17"
+    },
+    {
+     "topic": "edition/MSRV",
+     "fact": "edition = \"2024\", rust-version = \"1.88\" (workspace.package; rmcp inherits via edition/rust-version = { workspace = true })",
+     "source": "modelcontextprotocol_rust-sdk/Cargo.toml:14-15; crates/rmcp/Cargo.toml:6-7"
+    },
+    {
+     "topic": "toolchain pin",
+     "fact": "rust-toolchain.toml: channel = \"1.96\" (repo's dev toolchain; MSRV declared is 1.88). Macros use let-chains (if let ... && let ...) in rmcp-macros, which requires edition 2024",
+     "source": "modelcontextprotocol_rust-sdk/rust-toolchain.toml:2; crates/rmcp-macros/src/tool.rs:10-14"
+    },
+    {
+     "topic": "default features",
+     "fact": "default = [\"base64\", \"chrono\", \"macros\", \"server\"]",
+     "source": "crates/rmcp/Cargo.toml:139"
+    },
+    {
+     "topic": "server feature",
+     "fact": "server = [\"transport-async-rw\", \"schemars\", \"dep:pastey\", \"uuid\"] (server implies schemars)",
+     "source": "crates/rmcp/Cargo.toml:142"
+    },
+    {
+     "topic": "macros feature",
+     "fact": "macros = [\"dep:rmcp-macros\", \"dep:pastey\"]; macros are re-exported only with cfg(all(feature=\"macros\", feature=\"server\")): pub use rmcp_macros::*",
+     "source": "crates/rmcp/Cargo.toml:143; crates/rmcp/src/lib.rs:36-39"
+    },
+    {
+     "topic": "transport-io feature",
+     "fact": "transport-io = [\"transport-async-rw\", \"tokio/io-std\", \"tokio/net\"]; transport-async-rw = [\"tokio/io-util\", \"tokio-util/codec\"]. `rmcp::transport::{stdio, stdio_pipes, StdioReader, StdioWriter}` are gated on feature transport-io",
+     "source": "crates/rmcp/Cargo.toml:190-191; crates/rmcp/src/transport.rs:127-130"
+    },
+    {
+     "topic": "recommended minimal dep line",
+     "fact": "README: rmcp = { version = \"3\", default-features = false, features = [\"base64\", \"macros\", \"server\", \"transport-io\"] } (drops chrono, RUSTSEC-2026-0543)",
+     "source": "crates/rmcp/README.md:65"
+    },
+    {
+     "topic": "examples deps",
+     "fact": "examples use rmcp features [server, macros, client, transport-io, ...schemars...], tokio features [macros, rt, rt-multi-thread, io-std, signal], serde 1.0 derive, serde_json 1.0, anyhow 1.0, tracing 0.1, tracing-subscriber 0.3 [env-filter,std,fmt], schemars = \"1.0\", base64 = \"0.23\"",
+     "source": "examples/servers/Cargo.toml:8-44"
+    },
+    {
+     "topic": "schemars version",
+     "fact": "rmcp depends on schemars = { version = \"1.0\", optional = true }; dev-dep schemars = \"1.1.0\"; feature schemars = [\"dep:schemars\"]; chrono feature adds schemars?/chrono04. rmcp re-exports `pub use schemars;` under feature schemars, so `use rmcp::schemars;` works and derive path `schemars::JsonSchema` resolves",
+     "source": "crates/rmcp/Cargo.toml:71,225,227,231; crates/rmcp/src/lib.rs:40-41"
+    },
+    {
+     "topic": "base64 dep",
+     "fact": "rmcp optional base64 = \"0.23\" (not re-exported from lib.rs); add base64 = \"0.23\" yourself to encode PNG bytes",
+     "source": "crates/rmcp/Cargo.toml:74; examples/servers/Cargo.toml:44"
+    },
+    {
+     "topic": "top-level exports",
+     "fact": "rmcp exports ErrorData, RmcpError, ServerHandler, Json (wrapper), Peer, Service, ServiceError, ServiceExt, RoleServer, serve_server, schemars, serde, serde_json, and all rmcp_macros (tool, tool_router, tool_handler, prompt*)",
+     "source": "crates/rmcp/src/lib.rs:6-45"
+    },
+    {
+     "topic": "#[tool_router] attribute",
+     "fact": "ToolRouterAttribute { router: Ident (default `tool_router`), vis: Option<Visibility>, server_handler: bool (default false), allow_empty: bool }. Generates `#vis fn #router() -> rmcp::handler::server::router::tool::ToolRouter<Self>` chaining `.with_route((Self::<fn>_tool_attr(), Self::<fn>))`. Errors if no #[tool] fn unless allow_empty",
+     "source": "crates/rmcp-macros/src/tool_router.rs:14-91"
+    },
+    {
+     "topic": "#[tool_router(server_handler)]",
+     "fact": "With server_handler, also emits `#[::rmcp::tool_handler(router = Self::#router())] impl ::rmcp::ServerHandler for Self {}`; only valid on inherent impl blocks",
+     "source": "crates/rmcp-macros/src/tool_router.rs:93-112"
+    },
+    {
+     "topic": "#[tool_handler] attribute",
+     "fact": "ToolHandlerAttribute { router: Expr (default `Self::tool_router()`), meta: Option<Expr>, name: Option<String>, version: Option<String>, instructions: Option<String> }. Injects call_tool (ToolCallContext::new(self, request, context); #router.call(tcc).await), list_tools, get_tool, and get_info if not already defined",
+     "source": "crates/rmcp-macros/src/tool_handler.rs:10-111"
+    },
+    {
+     "topic": "auto get_info",
+     "fact": "Generated get_info: fn get_info(&self) -> rmcp::model::ServerConfig { ServerConfig::new(ServerCapabilities::builder().enable_tools()[.enable_prompts()].build()).with_server_info(<expr>)[.with_instructions(i.to_string())] } where expr = Implementation::new(name, version) | Implementation::new(name, env!(\"CARGO_PKG_VERSION\")) | Implementation::from_build_env()",
+     "source": "crates/rmcp-macros/src/tool_handler.rs:125-170"
+    },
+    {
+     "topic": "macro path hygiene",
+     "fact": "Generated code uses bare `rmcp::...` paths (e.g. rmcp::model::CallToolRequestParams, rmcp::handler::server::tool::ToolCallContext), so the dependency must be named `rmcp` (no Cargo rename)",
+     "source": "crates/rmcp-macros/src/tool_handler.rs:45-53; crates/rmcp-macros/src/tool_router.rs:86-87"
+    },
+    {
+     "topic": "from_build_env caveat",
+     "fact": "Implementation::from_build_env() uses env!(\"CARGO_CRATE_NAME\")/env!(\"CARGO_PKG_VERSION\") inside the rmcp crate, so it will report rmcp's own name and version. ServerConfig::new also defaults server_info to from_build_env(). To advertise macbox, pass name/version or call .with_server_info(Implementation::new(\"macbox\", env!(\"CARGO_PKG_VERSION\")))",
+     "source": "crates/rmcp/src/model.rs:1355-1363,1768-1788"
+    },
+    {
+     "topic": "#[tool] attribute",
+     "fact": "ToolAttribute fields: name, title, description (else taken from doc comments), input_schema, output_schema (auto-derived from a Json<T> or Result<Json<T>,E> return), annotations(title, read_only_hint, destructive_hint, idempotent_hint, open_world_hint...), icons, meta, local (non-Send future)",
+     "source": "crates/rmcp-macros/src/tool.rs:61-82,148-170,260"
+    },
+    {
+     "topic": "ServerConfig / ServerInfo",
+     "fact": "pub type ServerConfig = InitializeResult; (what ServerHandler::get_info returns). #[deprecated(note = \"use `ServerConfig` instead\")] pub type ServerInfo = InitializeResult. Builders: ServerConfig::new(capabilities), .with_instructions(impl Into<String>), .with_server_info(Implementation), .with_protocol_version(ProtocolVersion)",
+     "source": "crates/rmcp/src/model.rs:1353-1400,1427-1428"
+    },
+    {
+     "topic": "Implementation",
+     "fact": "Implementation::new(name: impl Into<String>, version: impl Into<String>); with_title, with_description builders",
+     "source": "crates/rmcp/src/model.rs:1768-1800"
+    },
+    {
+     "topic": "ServerHandler bounds",
+     "fact": "pub trait ServerHandler: Sized + Send + Sync + 'static (without the `local` feature); with `local`: Sized + 'static",
+     "source": "crates/rmcp/src/handler/server.rs:798-806"
+    },
+    {
+     "topic": "manual ServerHandler + get_info",
+     "fact": "#[tool_handler(meta = ...)] impl ServerHandler for Counter { fn get_info(&self) -> ServerConfig { ServerConfig::new(ServerCapabilities::builder().enable_prompts().enable_resources().enable_tools().build()).with_server_info(Implementation::from_build_env()).with_protocol_version(ProtocolVersion::V_2024_11_05).with_instructions(\"...\".to_string()) } }",
+     "source": "examples/servers/src/common/counter.rs:206-220"
+    },
+    {
+     "topic": "router stored in struct",
+     "fact": "Pattern: field `tool_router: ToolRouter<Self>` set via Self::tool_router() in new(), with #[tool_handler(router = self.tool_router)] and #[tool_router(router = tool_router)]",
+     "source": "examples/servers/src/structured_output.rs:46-62; examples/servers/src/common/counter.rs:59-75"
+    },
+    {
+     "topic": "Parameters<T>",
+     "fact": "rmcp::handler::server::wrapper::Parameters<P>(pub P), #[serde(transparent)], JsonSchema delegates to P. Usage: fn sum(&self, Parameters(SumRequest { a, b }): Parameters<SumRequest>) -> String, with #[derive(Debug, serde::Deserialize, schemars::JsonSchema)] and field #[schemars(description = \"...\")]. Field doc comments also become descriptions; the type name and type docs are ignored",
+     "source": "crates/rmcp/src/handler/server/wrapper/parameters.rs:46-56; examples/servers/src/common/calculator.rs:3-33; README.md:247"
+    },
+    {
+     "topic": "untyped params",
+     "fact": "Parameters<JsonObject> accepts arbitrary object: fn echo(&self, Parameters(object): Parameters<JsonObject>)",
+     "source": "examples/servers/src/common/counter.rs:120-125"
+    },
+    {
+     "topic": "tool fn forms",
+     "fact": "Tools can be sync or async, take &self, optional Parameters<T>, optional ctx: RequestContext<RoleServer>; return String, ContentBlock, (), CallToolResult, Result<T,E>, or Json<T>",
+     "source": "examples/servers/src/common/counter.rs:81-152; crates/rmcp/src/handler/server/tool.rs:91-135"
+    },
+    {
+     "topic": "return-type conversion",
+     "fact": "IntoCallToolResult impls: any T: IntoContents (ContentBlock, String, ()) -> CallToolResult::success; CallToolResult; InputRequiredResult; CallToolResponse; ErrorData -> Err (protocol error); Result<T,E> where Err(E) maps to a result with is_error = Some(true). Vec<ContentBlock> does NOT implement IntoContents, so wrap it in CallToolResult::success",
+     "source": "crates/rmcp/src/handler/server/tool.rs:91-135; crates/rmcp/src/model/content.rs:359-379"
+    },
+    {
+     "topic": "ContentBlock",
+     "fact": "enum ContentBlock { Text(TextContent), Image(ImageContent), Audio(AudioContent), Resource(EmbeddedResource), ResourceLink(Resource) }, serde tag=\"type\" snake_case. Constructors: ContentBlock::text(impl Into<String>), ContentBlock::image(data: impl Into<String>, mime_type: impl Into<String>), ::audio(data, mime), ::resource(ResourceContents), ::embedded_text(uri, content), ::resource_link(Resource), ::json(S) -> Result<Self, ErrorData>",
+     "source": "crates/rmcp/src/model/content.rs:252-309"
+    },
+    {
+     "topic": "ImageContent wire shape",
+     "fact": "ImageContent { data: String /* base64 */, mime_type: String /* serialized as mimeType */, _meta?: MetaObject, annotations?: Annotations }, rename_all camelCase",
+     "source": "crates/rmcp/src/model/content.rs:57-83"
+    },
+    {
+     "topic": "image usage",
+     "fact": "CallToolResult::success(vec![ContentBlock::text(\"Here is your chart:\"), ContentBlock::image(png_base64, \"image/png\")]). Conformance server: ContentBlock::image(TEST_IMAGE_DATA, \"image/png\")",
+     "source": "README.md:290-312; conformance/src/bin/server.rs:1221-1224"
+    },
+    {
+     "topic": "CallToolResult constructors",
+     "fact": "CallToolResult::success(Vec<ContentBlock>) sets is_error=Some(false); ::error(Vec<ContentBlock>) sets is_error=Some(true) (tool-level error the caller sees); ::structured(Value) / ::structured_error(Value) set structured_content plus a text copy; .with_meta(Option<MetaObject>). A protocol error is Err(ErrorData) (e.g. ErrorData::invalid_params(msg, None), ErrorData::internal_error(msg, data)), and clients render it opaquely",
+     "source": "crates/rmcp/src/model.rs:4343-4467"
+    },
+    {
+     "topic": "ErrorData alias",
+     "fact": "Examples import `ErrorData as McpError`; tool signature `async fn x(&self) -> Result<CallToolResult, McpError>`",
+     "source": "examples/servers/src/common/counter.rs:4-14,81-88"
+    },
+    {
+     "topic": "stdio transport",
+     "fact": "pub fn stdio() -> (tokio::io::Stdin, tokio::io::Stdout) (blocking thread pool). pub fn stdio_pipes() -> (StdioReader, StdioWriter) is a non-blocking variant on Linux when both are FIFOs (reopens /proc/self/fd), falls back elsewhere, and panics outside a Tokio runtime with IO on Linux",
+     "source": "crates/rmcp/src/transport/io.rs:9-60"
+    },
+    {
+     "topic": "serve + waiting",
+     "fact": "ServiceExt::serve(self, transport) -> impl Future<Output = Result<RunningService<R, Self>, R::InitializeError>>; RunningService::waiting(self) -> Result<QuitReason, tokio::task::JoinError>; QuitReason { Cancelled, Closed, JoinError(JoinError) }. Usage: let service = Counter::new().serve(stdio()).await.inspect_err(|e| tracing::error!(...))?; service.waiting().await?;",
+     "source": "crates/rmcp/src/service.rs:418-424,1521,1621-1625; examples/servers/src/counter_stdio.rs:24-29"
+    },
+    {
+     "topic": "logging on stdio",
+     "fact": "Logs must go to stderr because stdout carries MCP protocol messages: tracing_subscriber::fmt().with_env_filter(EnvFilter::from_default_env().add_directive(tracing::Level::DEBUG.into())).with_writer(std::io::stderr).with_ansi(false).init()",
+     "source": "examples/servers/src/counter_stdio.rs:13-18"
+    },
+    {
+     "topic": "minimal example main",
+     "fact": "use rmcp::{ServiceExt, transport::stdio}; #[tokio::main] async fn main() -> Result<()> { ...tracing to stderr...; let service = Calculator.serve(stdio()).await.inspect_err(|e| { tracing::error!(\"serving error: {:?}\", e); })?; service.waiting().await?; Ok(()) }",
+     "source": "examples/servers/src/calculator_stdio.rs:1-26"
+    },
+    {
+     "topic": "minimal example tools",
+     "fact": "use rmcp::{handler::server::wrapper::Parameters, schemars, tool, tool_router}; #[derive(Debug, serde::Deserialize, schemars::JsonSchema)] pub struct SumRequest { #[schemars(description = \"the left hand side number\")] pub a: i32, pub b: i32 } #[derive(Debug, Clone)] pub struct Calculator; #[tool_router(server_handler)] impl Calculator { #[tool(description = \"Calculate the sum of two numbers\")] fn sum(&self, Parameters(SumRequest { a, b }): Parameters<SumRequest>) -> String { (a + b).to_string() } }",
+     "source": "examples/servers/src/common/calculator.rs:1-34"
+    },
+    {
+     "topic": "explicit handler variant",
+     "fact": "#[tool_router] impl Calculator { ... } then #[tool_handler(name = \"calculator\", version = \"1.0.0\", instructions = \"A simple calculator\")] impl ServerHandler for Calculator {}",
+     "source": "README.md:254-285"
+    },
+    {
+     "topic": "structured output",
+     "fact": "Returning Result<Json<T>, String> where T: Serialize + JsonSchema auto-generates outputSchema via rmcp::handler::server::tool::schema_for_output::<T>()",
+     "source": "examples/servers/src/structured_output.rs:71,91; crates/rmcp-macros/src/tool.rs:21-60; crates/rmcp/src/handler/server/wrapper/json.rs:23-37"
+    },
+    {
+     "topic": "run/inspect example",
+     "fact": "cargo build -p mcp-server-examples --example servers_counter_stdio; npx @modelcontextprotocol/inspector --cli ./target/debug/examples/servers_counter_stdio --method tools/list",
+     "source": "examples/servers/src/counter_stdio.rs:6-10"
+    }
+   ],
+   "unknowns": [
+    "Not compiled: this was a read-only task. The minimal example is assembled from the repo's own examples, but nobody ran cargo build to check that it compiles.",
+    "Repo HEAD is 71c3b98 (2026-12-09). Whether rmcp 3.13.0 is actually published on crates.io with exactly this API was not checked.",
+    "The default protocol version (ProtocolVersion::default()) was not read. The examples pin V_2024_11_05, and list_tools adds cache hints for V_2026_07_28 or later.",
+    "The doc comment at crates/rmcp/src/model.rs:4380 imports `rmcp::model::Content`, but no `Content` type exists in the source (only ContentBlock). It is an ignored doctest, so treat it as stale.",
+    "Not inspected: whether the #[tool] macro needs the struct to be Clone (all examples derive Clone), and the exact Send bounds on tool futures without the `local` feature."
+   ],
+   "recommendation": "Cargo.toml for macbox:\n  rmcp = { version = \"3.13\", default-features = false, features = [\"base64\", \"macros\", \"server\", \"transport-io\"] }\n  tokio = { version = \"1\", features = [\"macros\", \"rt-multi-thread\", \"io-std\", \"signal\", \"process\"] }\n  serde = { version = \"1\", features = [\"derive\"] }\n  serde_json = \"1\"\n  schemars = \"1.0\"\n  base64 = \"0.23\"\n  anyhow = \"1\"\n  tracing = \"0.1\"\n  tracing-subscriber = { version = \"0.3\", features = [\"env-filter\", \"fmt\"] }\nUse edition = \"2024\" and rust-version >= 1.88. Keep the dependency named `rmcp` (no rename), because the macros emit bare `rmcp::` paths.\n\nServer skeleton (derived from examples/servers/src/common/counter.rs and calculator.rs):\n\nuse rmcp::{ErrorData as McpError, ServerHandler, ServiceExt, handler::server::{router::tool::ToolRouter, wrapper::Parameters}, model::*, schemars, tool, tool_handler, tool_router, transport::stdio};\n\n#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]\npub struct TapArgs { #[schemars(description = \"x in device points\")] pub x: f64, pub y: f64 }\n\n#[derive(Clone)]\npub struct Macbox { tool_router: ToolRouter<Macbox>, /* Arc<state> */ }\n\n#[tool_router]\nimpl Macbox {\n  pub fn new() -> Self { Self { tool_router: Self::tool_router() } }\n\n  #[tool(description = \"Capture a PNG screenshot of the emulated iPhone\")]\n  async fn screenshot(&self) -> Result<CallToolResult, McpError> {\n    let png: Vec<u8> = /* vphone capture */;\n    let b64 = base64::engine::general_purpose::STANDARD.encode(png);\n    Ok(CallToolResult::success(vec![ContentBlock::image(b64, \"image/png\")]))\n  }\n\n  #[tool(description = \"Tap at a point\")]\n  async fn tap(&self, Parameters(TapArgs { x, y }): Parameters<TapArgs>) -> Result<CallToolResult, McpError> {\n    match do_tap(x, y).await {\n      Ok(()) => Ok(CallToolResult::success(vec![ContentBlock::text(\"ok\")])),\n      Err(e) => Ok(CallToolResult::error(vec![ContentBlock::text(e.to_string())])),\n    }\n  }\n}\n\n#[tool_handler]\nimpl ServerHandler for Macbox {\n  fn get_info(&self) -> ServerConfig {\n    ServerConfig::new(ServerCapabilities::builder().enable_tools().build())\n      .with_server_info(Implementation::new(\"macbox\", env!(\"CARGO_PKG_VERSION\")))\n      .with_instructions(\"Build, install, run and drive iOS apps in vphone.\")\n  }\n}\n\n#[tokio::main]\nasync fn main() -> anyhow::Result<()> {\n  tracing_subscriber::fmt().with_writer(std::io::stderr).with_ansi(false).init(); // never log to stdout\n  let service = Macbox::new().serve(stdio()).await?;\n  service.waiting().await?;\n  Ok(())\n}\n\nRules to follow:\n1. Use ContentBlock (not Content) and ServerConfig (ServerInfo is deprecated).\n2. Return Ok(CallToolResult::error(..)) for failures the agent should see, such as a failed build or no device. Use Err(McpError) only for protocol or infrastructure faults.\n3. Always set server_info explicitly. from_build_env() would advertise \"rmcp\".\n4. Never write to stdout from tool code or from child processes you spawn. Capture subprocess stdout yourself or send it to stderr.\n5. On Linux you can swap stdio() for stdio_pipes() for non-blocking IO.\n6. For tools that return typed JSON (the UI tree, for example), return Result<Json<T>, String> with T: Serialize + JsonSchema to get an outputSchema automatically.\n7. If you don't need a custom get_info, use #[tool_router(server_handler)] (tools-only) or #[tool_handler(name = \"macbox\", version = \"x\", instructions = \"...\")].",
+   "key": "rmcp"
+  },
+  {
+   "summary": "vphone-ios-runner (MIT) is a CI harness on top of vphone-linux. It boots an emulated iOS 26.6.2 iPhone17,3 under QEMU TCG inside a Docker or Podman container, with no KVM and no GPU (Mesa lavapipe does the rendering). It controls the guest through vphoned, an HTTP/1.1 server on vsock port 1339 in the guest (POST /v1/rpc JSON-RPC, GET /v1/health, PUT /v1/files/content?path=). It installs a patched Xcode developer disk image (DDI) into /var/jb/Developer so testmanagerd can run, installs a fixed-up WebDriverAgent, launches WDA through FrontBoard with script.eval, and reaches WDA's port 8100 through QEMU slirp hostfwd tcp:127.0.0.1:8100-:8100. Observation and control in the tests (screenshot, tap, type, swipe/drag, UI elements) go through WDA's WebDriver HTTP API, not vphoned. vphoned is used for installing apps, uploading files, unlock, launchd services, processes, crash logs and location.",
+   "facts": [
+    {
+     "topic": "license",
+     "fact": "MIT License, 'Copyright (c) 2026 vphone-ios-runner contributors'. README: 'Licence: MIT (this repository's code and docs only)'. It credits vphone-linux as MIT. The repo has a legal warning that Apple's terms may not allow running iOS or the DDI outside Apple hardware; never publish the VM, DDI or WDA build.",
+     "source": "LICENSE:1-3; README.md:12-16,86,92"
+    },
+    {
+     "topic": "docker invocation",
+     "fact": "docker run --rm --device /dev/vhost-vsock --shm-size=12g --security-opt seccomp=unconfined -e CID=3 -e SMP=8 -e RUN_HOST=... -e SKIP_EXPECTED=large-dom -v \"$VPHONE_STORE\":/data:ro -v \"$PWD/tests\":/tests -v \"$PWD/job\":/tmp/vphone-job vphone-ci node /tests/the-internet-wda.mjs \"$only\"",
+     "source": ".github/workflows/vphone-wda.yml:33-40"
+    },
+    {
+     "topic": "docker resources rationale",
+     "fact": "--device /dev/vhost-vsock is QEMU's vsock to vphoned. seccomp=unconfined is needed because Docker's default profile refuses socket(AF_VSOCK) (EPERM); a profile that only adds address family 40 also works. --shm-size=12g holds the guest RAM (MEM defaults to 8G). Host needs: 16+ vCPU, 32 GB RAM, the vhost_vsock module, Ubuntu >= 25.04 (26.04 used), at least 8 fast threads, no GPU, no KVM.",
+     "source": "docs/02-from-scratch.md:24-26,202-205; .github/workflows/vphone-wda.yml:2-6; docs/05-pitfalls.md:66"
+    },
+    {
+     "topic": "container user/mounts",
+     "fact": "The image user is vphone, uid 1001 (ubuntu:26.04 already has uid 1000), so the job and test directories need chmod 777. Mounts: store at /data (ro; /data/vm plus /data/wda.xctestconfiguration), tests at /tests, job dir at /tmp/vphone-job. ENTRYPOINT is /home/vphone/ci/vphone-ci-run.sh. ENV VPHONE=/home/vphone/vphone-linux, VK_DRIVER_FILES=/opt/lvp-26.0.8/lvp_icd.json.",
+     "source": "ci/Dockerfile:24-27,99-104; .github/workflows/vphone-wda.yml:31-32; docs/02-from-scratch.md:183-187"
+    },
+    {
+     "topic": "QEMU invocation",
+     "fact": "HOME=$QEMU_HOME XDG_CACHE_HOME=$QEMU_HOME/.cache GFX=1 WINDOW=0 SMP=$SMP MEM=$MEM LP_NUM_THREADS=$((SMP>2?SMP-2:1)) VK_DRIVER_FILES=${VK_DRIVER_FILES:-/usr/share/vulkan/icd.d/lvp_icd.json} \"$VPHONE/run-vphone.sh\" \"$WORK/vm\" -nic \"user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:${WDA_PORT}-:8100\" [-qmp unix:$WORK/qmp.sock,server=on,wait=off when snapshotting] ${VPHONE_QEMU_ARGS} > $WORK/serial.log 2>&1 < /dev/null &",
+     "source": "ci/vphone-ci-run.sh:143-149"
+    },
+    {
+     "topic": "QEMU defaults",
+     "fact": "Env defaults: VPHONE=$HOME/vphone-linux, VPHONE_REF_VM=/data/vm, VPHONE_WORK=/tmp/vphone-job, CID=3, SMP=8, MEM=8G, WDA_PORT=8100, WDA_CONFIG=<dirname REF>/wda.xctestconfiguration. Machine is the 'vresearch101' QEMU machine (TCG). SMP=12 on a 16-vCPU host was slower than 8.",
+     "source": "ci/vphone-ci-run.sh:18-25; ci/Dockerfile:65; README.md:44; docs/07-limits-and-next-steps.md:9-10"
+    },
+    {
+     "topic": "QEMU alt netdev form",
+     "fact": "Alternative to -nic: -netdev \"user,id=n0,hostfwd=tcp:127.0.0.1:8100-:8100\" -device \"virtio-net-pci,netdev=n0,romfile=\". romfile= avoids 'failed to find romfile efi-virtio.rom' when the QEMU binary is copied without its tree.",
+     "source": "perf/gcp/criu-try.sh:39-40; docs/05-pitfalls.md:30"
+    },
+    {
+     "topic": "/dev/shm preflight",
+     "fact": "Before booting: fallocate -l \"$MEM\" /dev/shm/vphone-probe-$$ then unlink. If it fails: error '/dev/shm cannot hold $MEM' and exit 2. The guest RAM is a file in /dev/shm. A small shm or the systemd>=258 per-user quota makes QEMU die later with SIGBUS (rc=135) and no message.",
+     "source": "ci/vphone-ci-run.sh:84-91; docs/05-pitfalls.md:15-16; docs/02-from-scratch.md:54-60"
+    },
+    {
+     "topic": "per-job disk overlay",
+     "fact": "Copy the small files of the reference VM (excluding Disk.img, Disk.qcow2, .qemu.pid), symlink Disk.img, then qemu-img create -q -f qcow2 -F raw -b $REF/Disk.img $WORK/vm/Disk.qcow2. If the reference has a Disk.qcow2, back the overlay with that instead (-F qcow2 -b $REF/Disk.qcow2); otherwise the SEP panics (sks). run-vphone.sh boots Disk.qcow2 when present. Never boot two VMs on the same Disk.img (file.locking=off corrupts APFS). The overlay takes 3 s versus 72-81 s for a full copy.",
+     "source": "ci/vphone-ci-run.sh:93-121; docs/02-from-scratch.md:169-171; docs/04-measurements.md:49"
+    },
+    {
+     "topic": "GPU shader cache seeding",
+     "fact": "VPHONE_GPU_CACHE (default <dirname REF>/gpu-cache) is copied into $WORK/home/.cache. reims-vgpu keeps translated shaders under $HOME/.cache and Mesa under $XDG_CACHE_HOME.",
+     "source": "ci/vphone-ci-run.sh:124-136"
+    },
+    {
+     "topic": "lavapipe pin",
+     "fact": "Use Mesa 26.0.8 lavapipe (LLVM 21) through its own ICD /opt/lvp-26.0.8/lvp_icd.json and VK_DRIVER_FILES. Mesa 26.2.4 (LLVM 22) segfaults QEMU right after the unlock. Set VK_DRIVER_FILES in every entry point.",
+     "source": "ci/Dockerfile:72-83; docs/05-pitfalls.md:26,28"
+    },
+    {
+     "topic": "vphoned transport",
+     "fact": "vphoned is an HTTP/1.1 server on guest vsock port 1339, default CID 3. Python client: socket(AF_VSOCK, SOCK_STREAM).connect((cid, 1339)). Node (no AF_VSOCK) spawns socat per request: socat -T <secs> 'STDIN,ignoreeof!!STDOUT' 'VSOCK-CONNECT:<cid>:1339,setsockopt=40:2:x0000400000000000,setsockopt=40:0:x0000400000000000'. A TCP bridge option is: socat TCP-LISTEN:13390,bind=127.0.0.1,reuseaddr,fork VSOCK-CONNECT:3:1339,... (default TCP port 13390).",
+     "source": "ci/vphoned.js:3-12,36-45,69-73; perf/rpc.py:18-20"
+    },
+    {
+     "topic": "vsock buffer sizes",
+     "fact": "setsockopt level 40 (AF_VSOCK), opt 2 (SO_VM_SOCKETS_BUFFER_MAX_SIZE) and opt 0 (SO_VM_SOCKETS_BUFFER_SIZE) are set to 0x0000400000000000 as socat hex bytes, i.e. 4 MiB as a little-endian u64. Reason: Linux caps the send credit at the buffer size and iOS only sends a credit update when its 512 KiB window is nearly full, so uploads stall with 256 KiB. Mapping opt numbers 0 and 2 to these names is from Linux headers, not the repo.",
+     "source": "ci/vphoned.js:17-19,69"
+    },
+    {
+     "topic": "vphoned request bytes",
+     "fact": "Exact request: '<METHOD> <path> HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n' + (when there is a body: 'Content-Type: <ct>\\r\\nContent-Length: <n>\\r\\n') + '\\r\\n' + body. Do NOT half-close (shutdown write): vphoned drops a half-closed connection before it answers.",
+     "source": "ci/vphoned.js:11-12,97-99,143; perf/rpc.py:22-26"
+    },
+    {
+     "topic": "vphoned response parsing",
+     "fact": "Read until \\r\\n\\r\\n, parse 'HTTP/1.[01] NNN' and headers. If Transfer-Encoding is chunked, decode the chunks; else if Content-Length is present, stop after that many bytes; else read to EOF. vphoned keeps the connection open about 30 s after replying, so you must stop at Content-Length (with socat it took 30-45 s per call; the Node client takes under 1 s).",
+     "source": "ci/vphoned.js:106-130,177-191; docs/05-pitfalls.md:37; docs/04-measurements.md:77-78"
+    },
+    {
+     "topic": "vphoned RPC envelope",
+     "fact": "POST /v1/rpc with Content-Type application/json and body {\"method\":\"<name>\",\"params\":{...},\"id\":<int>}. Reply JSON has either \"result\" or \"error\" (error object with \"code\" and \"message\"). The client returns json.result, or the whole json if result is undefined.",
+     "source": "ci/vphoned.js:151-165; ci/rpc.js:17"
+    },
+    {
+     "topic": "vphoned health",
+     "fact": "GET /v1/health with no body. Ready check: the reply contains '\"status\"'. It can return health_check_timed_out while RPCs work: do not treat that as down; use a real RPC as the liveness check.",
+     "source": "ci/wda-up.sh:28-39; perf/rpc.py:47; docs/05-pitfalls.md:40"
+    },
+    {
+     "topic": "vphoned file upload",
+     "fact": "PUT /v1/files/content?path=<encodeURIComponent(absolute guest path)> with Content-Type application/octet-stream and raw bytes. Success is HTTP 200. Timeout is max(timeout, 600000 ms).",
+     "source": "ci/vphoned.js:167-174"
+    },
+    {
+     "topic": "install-ipa flow",
+     "fact": "Upload the ipa to /var/root/Library/Caches/<basename>.ipa, then rpc apps.install {\"path\":guest} (result has .msg). Optional rpc apps.info {\"bundle_id\":id} returns result.bundle_path, result.data_path and result.entitlements. vphoned signs the app inside the guest, so an unsigned build is fine. Client timeout is 600000 ms. Install took 11.7 s for the test app.",
+     "source": "ci/install-ipa.js:2-23; wda/install-wda.js:13-20; docs/04-measurements.md:35"
+    },
+    {
+     "topic": "vphoned methods used (params)",
+     "fact": "screen.unlock {timeout_ms:60000}; services.load {paths:[plist], override:true}; services.status {label}; services.kickstart {label:'com.apple.SpringBoard', kill:true, force:true}; settings.set {domain, key, value, type:'float'|'bool'}; location.services {enabled:true}; location.set {latitude, longitude}; apps.install {path}; apps.info {bundle_id}; apps.terminate {bundle_id}; processes.list {} -> result.processes[{pid,name}]; files.read {path, limit, offset, binary:true} -> result.size and result.content (base64 when binary); files.write {path, content}; files.mkdir {path}; files.symlink {target, link, replace:true}; files.chmod {path, mode:'755'}; script.eval {source, timeout_ms}; logs.crashes {bundle_id}; logs.crash {path}; system.shutdown {force:true}; services.profile {}; services.profile.apply {profile:'trimmed', force:true}",
+     "source": "ci/wda-up.sh:44,48,54-55,63-64,68,111,133-135,156,166,190; ddi/ddi-install.js:36-43,68-72; ci/rpc.js:7-9; perf/trim.sh:7-11"
+    },
+    {
+     "topic": "apps.launch existence",
+     "fact": "An apps.launch method is mentioned only as a timing (231 s on a 4-thread laptop). Its params are not shown in this repo.",
+     "source": "docs/04-measurements.md:79"
+    },
+    {
+     "topic": "script.eval",
+     "fact": "Runs JavaScriptCore with an Objective-C bridge (ObjC.use(\"Class\"), selectors with '_', sleep(n), print()) in a fresh process per call. The printed output comes back in the reply (wda-up greps for 'launch requested' and 'pid N'). Loading XCTestCore inside it gets the process killed with signal 9.",
+     "source": "docs/03-webdriveragent.md:16-19; ci/wda-up.sh:83-104,202-208; docs/05-pitfalls.md:42"
+    },
+    {
+     "topic": "WDA launch",
+     "fact": "script.eval source: load /System/Library/PrivateFrameworks/FrontBoardServices.framework. Env: XCTestManagerVariant=DDI, XCTestConfigurationFilePath=<data_path>/tmp/wda.xctestconfiguration, USE_PORT=8100, NSUnbufferedIO=1. __DebugOptions: {__Environment: env, __StdOutPath: <data>/tmp/wda-stdout.txt, __StdErrPath: <data>/tmp/wda-stderr.txt}. opts: {__DebugOptions, __UnlockDevice: true}. Then s=FBSSystemService.sharedService(); s.openApplication_options_withResult_(bundle, opts, null); sleep(6); print('launch requested, pid '+s.pidForApplication_(bundle)). timeout_ms = WDA_LAUNCH_SCRIPT_MS (default 40000). Bundle is com.facebook.WebDriverAgentRunner.xctrunner.",
+     "source": "ci/wda-up.sh:9,75-105"
+    },
+    {
+     "topic": "WDA config upload",
+     "fact": "data_path = apps.info(com.facebook.WebDriverAgentRunner.xctrunner).result.data_path. Upload wda.xctestconfiguration (an NSKeyedArchiver XCTestConfiguration built on macOS) to <data_path>/tmp/wda.xctestconfiguration. The configuration embeds the app's install path, so rebuild it after reinstalling WDA.",
+     "source": "ci/wda-up.sh:67-73; docs/03-webdriveragent.md:53-60"
+    },
+    {
+     "topic": "WDA host reachability",
+     "fact": "QEMU user-mode (slirp) networking with hostfwd=tcp:127.0.0.1:${WDA_PORT}-:8100. Guest WDA listens on 8100 (USE_PORT). The host polls http://127.0.0.1:$WDA_PORT/status; tests get WDA_URL=http://127.0.0.1:${WDA_PORT}. Parallel VMs used CID 100+i and port 8300+i.",
+     "source": "ci/vphone-ci-run.sh:147,171; ci/wda-up.sh:212; docs/03-webdriveragent.md:80-83; perf/c48/par48.sh:2"
+    },
+    {
+     "topic": "wda-up ordering",
+     "fact": "1) Poll health every 2 s until it contains '\"status\"' (VPHONED_UP_TIMEOUT default 900 s; stop early if QEMU_PID is dead). 2) screen.unlock {timeout_ms:60000}, up to 3 tries. 3) services.load of the testmanagerd plist. 4) Optional WDA_WATCHDOG_SCALE: settings.set FBLaunchWatchdogScale, kickstart SpringBoard, sleep 15, unlock again. 5) location.services and location.set (48.8584, 2.2945). 6) apps.info, then upload the config. 7) Launch loop.",
+     "source": "ci/wda-up.sh:35-73"
+    },
+    {
+     "topic": "WDA readiness loop",
+     "fact": "Up to 4 attempts. Per attempt: send the launch RPC (client timeout WDA_LAUNCH_SCRIPT_MS/1000+30 s). If the output lacks 'launch requested', sleep 3 and retry. Then poll every 1 s with curl -sf -m 4 /status. Every 3rd poll, check processes.list by pid or by name containing 'WebDriverAgent' (the kernel cuts names to 16 chars: 'WebDriverAgentRu'). WDA_ATTEMPT_S=75 bounds an attempt while the process has not been seen. Once seen, if it is up WDA_STUCK_S=90 s without /status it is marked stuck: tail stderr and stdout via files.read (last 3000 bytes), FrontBoard terminateApplication_forReason_andReport_withDescription_(bundle,5,false,...) polling pidForApplication_ up to 10 s, then apps.terminate. If FrontBoard still holds a pid, kickstart SpringBoard, sleep 15, unlock. Then sleep 5 and relaunch. If the process went away (seen, then down), report the newest crash via logs.crashes/logs.crash and relaunch. Success prints value.message, value.build.version and value.os.version from /status.",
+     "source": "ci/wda-up.sh:107-244"
+    },
+    {
+     "topic": "first launch dies",
+     "fact": "The first accepted WDA launch after a boot often ends quietly; the next one serves :8100 about 10 s later. FrontBoard reports pid -1 at launch.",
+     "source": "docs/03-webdriveragent.md:77-78; docs/05-pitfalls.md:53"
+    },
+    {
+     "topic": "logs",
+     "fact": "Host-side logs: the QEMU stdout and stderr (serial console) go to $WORK/serial.log. Guest-side logs: WDA stdout and stderr files in its data container, read with files.read in offset/limit chunks; crash reports via logs.crashes {bundle_id} (the code regex-scans the result for paths ending .ips or .crash) and logs.crash {path}. logs.syslog exists but its 'seconds' must be 0.1-60, so you need several calls of 60 s or less. Its other params and reply shape are not shown. Large replies (over 8-16 KB) get lost on a busy guest, so use offset/limit.",
+     "source": "ci/vphone-ci-run.sh:148; ci/wda-up.sh:131-138,155-180; docs/05-pitfalls.md:38-39"
+    },
+    {
+     "topic": "timings",
+     "fact": "QEMU start to vphoned answering: about 90-120 s (CPX62). Unlock, testmanagerd, location and config: 15 s with the Node client (6 min with socat). WDA launch to ready: about 100 s. WDA ready after job start: 361 s on CPX62, 315 s on CCX43, 110-152 s on GCP c4d-16. Boot to unlocked home screen: 220 s. WDA session creation: about 87 s with Safari cold, 3-8 s warm. A tap takes 3-5 s, typing a word 10-13 s. A CRIU snapshot restore takes 7-20 s (2.7 s in the prototype).",
+     "source": "docs/04-measurements.md:14,29,43,47-53,89-95; docs/02-from-scratch.md:211-213; docs/07-limits-and-next-steps.md:24-25"
+    },
+    {
+     "topic": "timings.json",
+     "fact": "$WORK/timings.json keys: snapshot, copy_vm_s, seed_caches_s, qemu_started_s, resumed_s, wda_ready_s, warmed_up_s, tests_done_s, test_exit.",
+     "source": "ci/vphone-ci-run.sh:42-52"
+    },
+    {
+     "topic": "QMP",
+     "fact": "QMP over the unix socket $WORK/qmp.sock: read the greeting line, send {\"execute\":\"qmp_capabilities\"}\\n, read a line, send the command, then read lines until one contains \"return\" or \"error\". Commands used: stop, cont, query-status, screendump {filename: .ppm}.",
+     "source": "ci/vphone-ci-run.sh:31-41; perf/gcp/criu-try.sh:15-26,72-73"
+    },
+    {
+     "topic": "DDI role",
+     "fact": "The Xcode 26.6 iOS_DDI cryptex provides testmanagerd plus the XCTest and XCUIAutomation frameworks needed by XCUITest/WDA. It cannot be mounted at /System/Developer (sealed volume). patch-ddi.py rewrites the bytes /System/Developer to /var/jb/Developer (same 17 bytes) in the Mach-Os (magics cafebabe, cffaedfe, feedfacf, bebafeca) and re-signs ad hoc with rcodesign sign --binary-identifier <orig ident>. 27 binaries get patched. ddi-install.js uploads everything to /var/jb/Developer and writes the launchd plist com.apple.dt.testmanagerd (Program /var/jb/Developer/usr/libexec/testmanagerd; MachServices com.apple.dt.testmanagerd.control, .runner, .uiprocess; UserName mobile; POSIXSpawnType Interactive). That plist must be loaded with services.load at every boot. The WDA build must come from the same Xcode as the DDI.",
+     "source": "docs/03-webdriveragent.md:21-37,50; ddi/patch-ddi.py:1-32; ddi/ddi-install.js:47-72; ci/wda-up.sh:48"
+    },
+    {
+     "topic": "WDA app fixes",
+     "fact": "Plug-in id becomes com.facebook.WebDriverAgentRunner.xctrunner.tests; add the DDI frameworks the app lacks; sign the executable with get-task-allow; zip timestamps must be >= 1980.",
+     "source": "docs/03-webdriveragent.md:45-51"
+    },
+    {
+     "topic": "WDA HTTP routes used",
+     "fact": "GET /status; POST /session {capabilities:{alwaysMatch:{bundleId, shouldWaitForQuiescence:false}}}; POST {S}/element and {S}/elements {using, value}; POST {S}/element/{id}/click; POST {S}/element/{id}/value {value:[chars], text, frequency}; GET {S}/element/{id}/attribute/{name}, /rect, /text; GET {S}/screenshot (base64 PNG in value); POST {S}/wda/dragfromtoforduration; POST {S}/wda/keys {value:[...]}; POST {S}/wda/apps/launch and /wda/apps/terminate {bundleId}; GET {S}/window/size; alert routes. Send Content-Length, never chunked ('Transfer-Encoding is not supported'). Use no 300 s header timeout. Typing frequency should be 15 keys/s (60 drops keys).",
+     "source": "tests/testapp.mjs:52-104; tests/the-internet-wda.mjs:76-84,180,333-343; tests/my-demo-app.mjs:73-80; tests/http.mjs:3-35; docs/03-webdriveragent.md:94-97"
+    },
+    {
+     "topic": "vsock CID collision",
+     "fact": "Two VMs with the same CID make QEMU exit with 'vhost-vsock: unable to set guest cid: Address already in use'. Fix: a unique CID per VM, or a netns per VM with sysctl net.vsock.child_ns_mode=local (Linux >= 7.0). Host setup: modprobe vhost_vsock && chmod 666 /dev/vhost-vsock at every boot.",
+     "source": "docs/05-pitfalls.md:31,116; ci/vphone-snapshot.sh:112-114; ci/provision/cloud-init.yaml:26"
+    },
+    {
+     "topic": "other pitfalls",
+     "fact": "vphoned is deaf on about 1 boot in 15-20: detect it and reboot. Parallel requests queue inside vphoned and time out, so serialize (one at a time). The screen.unlock default timeout of 10 s is too short; use 60000. Apps get killed by the scene-create watchdog: set FBLaunchWatchdogScale=40 and kickstart SpringBoard. Apps needing Apple-provisioned entitlements lose them when vphoned re-signs. The guest looks jailbroken. App Store builds are FairPlay-encrypted.",
+     "source": "docs/05-pitfalls.md:21,23,41,99-101; ci/vphoned.js:49-51"
+    },
+    {
+     "topic": "CRIU snapshots",
+     "fact": "Needs a QEMU with VPHONE_VSOCK_DETACH=1 (patches 0004 and 0006): QMP stop closes /dev/vhost-vsock and cont reopens it with the same CID. CRIU config: 'ghost-limit 16G', 'link-remap', 'tcp-close'. podman container checkpoint --create-image IMG --tcp-established --file-locks; podman container restore --name N --file-locks IMG. vphone-ci-run.sh resume exits 3 when there is nothing to resume.",
+     "source": "ci/vphone-snapshot.sh:110-122,85,153; ci/vphone-ci-run.sh:12-16,54-81,138-142; docs/05-pitfalls.md:117-127"
+    }
+   ],
+   "unknowns": [
+    "Full vphoned method catalog and response JSON shapes beyond the fields used here (result.msg, bundle_path, data_path, entitlements, processes[].pid/name, files.read size/content). The authoritative source is vphone-linux / vphone-cli (tools/vphoned.sh), which is not in this repo.",
+    "logs.syslog parameters other than 'seconds' (0.1-60) and its reply format: only mentioned in docs/05-pitfalls.md:39, never called in code.",
+    "apps.launch parameters: only a timing is mentioned (docs/04-measurements.md:79).",
+    "Whether vphoned offers screenshot, tap or HID input RPCs: this repo uses WDA for all UI interaction. A 'screenshot' timing at docs/04-measurements.md:79 does not name the method.",
+    "Exact flags that run-vphone.sh passes to QEMU (machine, vsock device, guest-cid, memory-backend in /dev/shm). It lives in vphone-linux at commit 5c4e0ec and is not in this repo.",
+    "Format of the vphoned error object beyond {code, message}; whether HTTP status codes other than 200 are used for RPC errors.",
+    "How vphoned's apps.install signing preserves entitlements: stated in docs only (docs/03-webdriveragent.md:16-17).",
+    "The contents of wda/prepare-wda.py and wda/make-xctestconfig.swift were not read in detail (the XCTestConfiguration fields are summarized from docs/03:55-58)."
+   ],
+   "recommendation": "Talk to vphoned natively in Rust over AF_VSOCK, without a socat bridge. Use a raw libc socket or the `vsock` crate. Before connect, setsockopt(fd, 40 /*AF_VSOCK*/, 2, u64 4 MiB) and setsockopt(fd, 40, 0, u64 4 MiB), as in ci/vphoned.js:17-19,69.\n\nWrite the HTTP/1.1 request by hand: Host: localhost, Connection: close, Content-Type and Content-Length only when there is a body. Never shutdown(Write): vphoned drops half-closed connections. Parse the headers, then stop at Content-Length or decode chunked. Do not wait for EOF; vphoned lingers about 30 s.\n\nSerialize all calls behind a tokio Mutex (one in flight per VM). Increment the id per call.\n\nSuggested API:\n- `struct Vphoned { cid: u32, port: u32 /*1339*/, lock: Mutex<()>, next_id: AtomicU64 }`\n- `async fn request(&self, method: &str, path: &str, body: Option<(&[u8], &str)>, timeout: Duration) -> Result<HttpReply>`\n- `async fn rpc(&self, method: &str, params: serde_json::Value, timeout: Duration) -> Result<serde_json::Value>` posts {method, params, id} to /v1/rpc and maps the \"error\" object {code, message} to a typed error.\n- `async fn health(&self) -> Result<bool>` treats any body containing \"status\" as up. Do not treat health_check_timed_out as dead.\n- `async fn upload(&self, guest_path: &str, data: &[u8]) -> Result<()>` sends PUT /v1/files/content?path=<urlencoded>, expects 200, timeout 600 s or more.\n- `async fn read_file_chunked(&self, path, offset, limit) -> Result<Vec<u8>>` uses files.read {binary:true} with base64 content, chunks of 3000 bytes or less to stay under the 8-16 KB reply-loss limit.\n- `install_ipa(local) -> AppInfo` uploads to /var/root/Library/Caches/<name>, calls apps.install {path}, then apps.info {bundle_id} to get bundle_path and data_path.\n\nFor logs:\n- `syslog(seconds <= 60)` loops logs.syslog.\n- `crashes(bundle_id)` calls logs.crashes; `crash(path)` calls logs.crash.\n- `serial_log()` tails $WORK/serial.log.\n\nVM launcher:\n1. Preflight: fallocate MEM in /dev/shm; check /dev/vhost-vsock is accessible.\n2. Create the qcow2 overlay (back it with Disk.qcow2 when the reference has one).\n3. Seed the GPU cache.\n4. Spawn run-vphone.sh with env GFX=1 WINDOW=0 SMP=8 MEM=8G LP_NUM_THREADS=SMP-2 VK_DRIVER_FILES=<Mesa 26.0.8 lvp ICD> HOME/XDG_CACHE_HOME=<job dir>, plus the extra arg -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:<port>-:8100 and optionally -qmp unix:<job>/qmp.sock,server=on,wait=off.\n5. Allocate a unique CID and port per VM.\n\nReadiness state machine (port of wda-up.sh):\n1. Poll health every 2 s up to 900 s, aborting if QEMU dies.\n2. screen.unlock {timeout_ms:60000}, 3 tries.\n3. services.load of /var/jb/Developer/LaunchDaemons/com.apple.dt.testmanagerd.plist with override:true.\n4. Optionally FBLaunchWatchdogScale plus kickstart SpringBoard.\n5. location.services and location.set.\n6. apps.info for data_path, then upload the xctestconfiguration to <data>/tmp/.\n7. Launch with the exact script.eval FrontBoard script.\n8. Poll /status every 1 s, check processes.list every 3rd tick, apply the 75 s/90 s bounds, run the terminate and relaunch path, up to 4 attempts.\n\nImplement screenshot, tap, swipe, type and UI tree as a WDA HTTP client on 127.0.0.1:<port>:\n- GET /session/{id}/screenshot (base64 PNG).\n- POST /session/{id}/element/{eid}/click, or POST /wda/tap for coordinates.\n- POST /wda/dragfromtoforduration for swipes.\n- POST /element/{eid}/value with frequency 15, or /wda/keys.\n- For the UI tree, GET /source (not used in this repo; standard in WDA).\n\nThe HTTP client must send Content-Length and have no 300 s header timeout. Expose a QMP helper (stop, cont, screendump) as a fallback screenshot path that does not need WDA.",
+   "key": "vphone-ios-runner"
+  },
+  {
+   "summary": "vphone-linux (MIT glue) boots a vphone-cli iOS VM bundle (Disk.img, nvram.bin, OpenAVB/OpenSEP or AVPBooter ROMs, SEPStorage, config.plist) on Linux using a forked QEMU with a custom `-M vresearch101` machine. On x86_64 it runs under TCG. On Apple Silicon Linux it can use KVM, but only with a patched kernel (linux-aurora-kvm). A paravirtual GPU (reims-vgpu plus metal2vulkan, statically linked into QEMU) renders through host Vulkan. The tools for macbox fall into two control planes. (1) QMP: `screendump`, plus `input-send-event` for absolute pointer and buttons, which drives the guest's usb-touchscreen, and `send-key`. (2) vphoned, vphone-cli's guest daemon: HTTP/1.1 over vsock port 1339, with `GET /v1/health`, `POST /v1/rpc` (JSON-RPC-like) and `GET/PUT /v1/files/content`. Its RPC methods cover install/launch/terminate/uninstall, screenshot (base64 JPEG), tap/swipe/button, syslog, crash logs, files, processes, services, settings and shutdown. The submodules (qemu, reims-vgpu, metal2vulkan) are empty in this checkout, and vphoned's server source is not in the repo, so device internals and the full vphoned API cannot be checked here.",
+   "facts": [
+    {
+     "topic": "QEMU launch: machine",
+     "fact": "exec \"$QEMU\" -M \"vresearch101,ecid=$ecid,sep-rom=$VM/$seprom_name[,serial=$SERIAL][,gfx-device=apple-gfx-mmio,memory-backend=ram0,gfx-modes=${GFX_MODES:-$GFX_RES@60}]\" ...; ecid read from $VM/ecid (hex, whitespace stripped); serial from $VM/serial if present. Optional taskset -c $VPHONE_CPUS (defaults to /sys/devices/cpu_core/cpus on hybrid Intel).",
+     "source": "YahiaAngelo_vphone-linux/run-vphone.sh:30-40,95,235-241"
+    },
+    {
+     "topic": "QEMU launch: ROM names",
+     "fact": "ROM filenames are read from config.plist romImages.avpBooter / romImages.avpSEPBooter (python plistlib). The fallbacks are AVPBooter.vresearch1.bin and AVPSEPBooter.vresearch1.bin. new-vm.sh bundles use OpenAVB.bin / OpenSEP.bin.",
+     "source": "YahiaAngelo_vphone-linux/run-vphone.sh:34-37; docs/CREATE-ON-LINUX.md:51"
+    },
+    {
+     "topic": "QEMU launch: accel",
+     "fact": "ACCEL=kvm -> `-accel kvm,kernel-irqchip=off`; otherwise `-accel tcg,tb-size=${TB_SIZE:-2048}`",
+     "source": "YahiaAngelo_vphone-linux/run-vphone.sh:46-50"
+    },
+    {
+     "topic": "QEMU launch: cpu/mem/bios/drives",
+     "fact": "`-smp $SMP,maxcpus=$((SMP+1)) -m $MEM -bios $VM/$rom_name -drive file=$VM/nvram.bin,if=pflash,format=raw,offset=16384,file.locking=off`, then a pflash drive for Disk.img, then `-drive file=$VM/Disk.img,if=none,id=root-pci,format=raw,file.locking=off`, then `-drive file=$VM/nvram.bin,if=none,id=aux-pci,format=raw,offset=16384,file.locking=off -serial mon:stdio`. If SEPStorage exists: `-drive file=$VM/SEPStorage,if=none,id=sep-storage,format=raw,file.locking=off`. Defaults: SMP=8, MEM=8G. maxcpus=SMP+1 because the SEP is an extra CPU.",
+     "source": "YahiaAngelo_vphone-linux/run-vphone.sh:27-28,61-83; docs/ARCHITECTURE.md:65-66"
+    },
+    {
+     "topic": "QEMU launch: qcow2 overlay",
+     "fact": "If $VM/Disk.qcow2 exists (created with `qemu-img create -f qcow2 -F raw -b ...`), the pflash is `file=$VM/Disk.img,if=pflash,format=raw,readonly=on,file.locking=off` and the root disk is `file=$VM/Disk.qcow2,if=none,id=root-pci,format=qcow2`.",
+     "source": "YahiaAngelo_vphone-linux/run-vphone.sh:51-60"
+    },
+    {
+     "topic": "QEMU launch: GPU",
+     "fact": "With GFX=1, GFX_RES defaults to $VM/gfx-res or 1290x2796. Adds `-object memory-backend-file,id=ram0,size=$MEM,mem-path=/dev/shm,share=on,align=2M` (on 16 KiB-page hosts: `memory-backend-memfd,id=ram0,size=$MEM,share=on,seal=on`), `-global apple-gfx-mmio.resolution=$GFX_RES` and `-global apple-gfx-mmio.process-isolation=${GFX_ISOLATION:-on}`. Optional `-global apple-gfx-mmio.pixels-per-inch=$GFX_PPI`. The script checks that /dev/shm has room for MEM. Env: REIMS_VGPU_WINDOW=${WINDOW:-0}, REIMS_VGPU_WINDOW_TITLE, VK_DRIVER_FILES (NVIDIA ICD, or lavapipe on WSL), REIMS_VGPU_CENSUS_DIR=$PWD/runs/census.",
+     "source": "YahiaAngelo_vphone-linux/run-vphone.sh:85-163"
+    },
+    {
+     "topic": "QEMU launch: display",
+     "fact": "Always `-display none`. The only visible output is reims-vgpu's own SDL3 window when REIMS_VGPU_WINDOW=1 (WINDOW=1). There is no VNC/SPICE option in the launcher.",
+     "source": "YahiaAngelo_vphone-linux/run-vphone.sh:186; docs/ARCHITECTURE.md:136"
+    },
+    {
+     "topic": "QEMU launch: TCG/USB env switches",
+     "fact": "Exported env vars: VPHONE_TARGET_PAGE_BITS=14, VPHONE_TLB_RANGE_PAGES=1, VPHONE_XPAGE_LINKS=1, VPHONE_RET_PREFETCH=2, QEMU_TLB_UNSYNCED=2, VPHONE_XHCI_NONREMOVABLE=0x1fe. The last one is required for iOS to accept the touchscreen as the built-in digitizer.",
+     "source": "YahiaAngelo_vphone-linux/run-vphone.sh:164-185"
+    },
+    {
+     "topic": "QEMU launch: vsock",
+     "fact": "CID=${CID:-3} (0 = no vsock), VSOCK=${VSOCK:-vhost}, VSOCK_DIR=${VSOCK_DIR:-/tmp/vphone-vsock}. vhost: `-device vhost-vsock-pci,guest-cid=$CID` (needs /dev/vhost-vsock on the host). uds: `-device virtio-vsock-uds-pci,guest-cid=$CID,uds-path=$VSOCK_DIR/$CID.sock` (only in the unmerged QEMU branch vsock-uds). VSOCK=auto probes `$QEMU -device help` for \"virtio-vsock-uds-pci\".",
+     "source": "YahiaAngelo_vphone-linux/run-vphone.sh:188-216; docs/ARCHITECTURE.md:117-121"
+    },
+    {
+     "topic": "QEMU launch: debug/QMP",
+     "fact": "LOG -> `-D file`, DFLAGS -> `-d flags`, TRACE -> `-trace`, GDB=<port> -> `-gdb tcp:127.0.0.1:$GDB -S`. QMP is not on by default: pass extra args such as `-qmp unix:$R/qmp.sock,server,nowait` (boot-test.sh does this). QMP serves one client at a time. setup/create-vm.sh adds QMP only if VPHONE_FIRST_BOOT_QMP is set.",
+     "source": "YahiaAngelo_vphone-linux/run-vphone.sh:227-230; tools/boot-test.sh:36-39; docs/TOOLS.md:8-9; docs/SETUP.md:19-22"
+    },
+    {
+     "topic": "Machine devices",
+     "fact": "The vresearch101 machine has these built in: GICv3 + GICv2m, PL011, RTC, cfg/bdif/AES, and PCIe with Apple virtio-blk (root), xHCI (usb-kbd on root port 1; usb-hub on root port 2 with usb-touchscreen 05ac:8108 on port 2.1), vhost-vsock and virtio-net. apple-gfx-mmio: GPU at 0x30200000 (SPI 0x11), IOSurface mapper at 0x30210000 (SPI 0x10). Machine options: ecid, serial, sep-rom, gfx-device, gfx-modes ('/'-separated, e.g. 1290x2796@60), memory-backend.",
+     "source": "YahiaAngelo_vphone-linux/docs/ARCHITECTURE.md:13-16,36-38,86-90,130-133"
+    },
+    {
+     "topic": "Launcher wrapper",
+     "fact": "setup/start-vm.sh runs `GFX=1 WINDOW=$WINDOW_OPT CID=$CID setsid run-vphone.sh $VM > $VM/serial.log 2>&1 < /dev/null &`. It then polls `vphoned.sh GET /v1/health` for '\"status\":\"ok\"' (up to 90 tries, 10 s apart) and calls screen.unlock until the reply contains '\"locked\":false'. Options: --no-window (headless), --cid N, --stop (RPC system.shutdown {force:true}). VM library: ~/vphone-setup-work/devices/NAME; the CID is stored in $VM/cid.",
+     "source": "YahiaAngelo_vphone-linux/setup/start-vm.sh:56-57,93,140-160; setup/lib/common.sh:14"
+    },
+    {
+     "topic": "vphoned transport",
+     "fact": "vphoned listens on guest vsock port 1339 and speaks HTTP/1.1. Requests must carry `Host: localhost` or vphoned refuses them. The client must keep its write side open: vphoned drops a half-closed connection before answering. Host send buffer: set SO_VM_SOCKETS_BUFFER_MAX_SIZE and then SO_VM_SOCKETS_BUFFER_SIZE to 4 MiB (4<<20). Otherwise host-to-guest bodies over 256 KiB stall, because iOS sends a credit update only near its 512 KiB window. socat form: VSOCK-CONNECT:$cid:1339,setsockopt=40:2:x0000400000000000,setsockopt=40:0:x0000400000000000",
+     "source": "YahiaAngelo_vphone-linux/tools/vphoned.sh:9-34; tools/app-logs.py:50; tools/install-ipa.py:21-29"
+    },
+    {
+     "topic": "vphoned UDS (hybrid vsock) handshake",
+     "fact": "With VSOCK=uds: connect AF_UNIX to $VSOCK_DIR/$CID.sock and send `CONNECT 1339\\n`. The reply is a line `OK <n>\\n` (Firecracker style), and then the HTTP exchange runs as normal. guest-get.py reads that line byte by byte up to '\\n'.",
+     "source": "YahiaAngelo_vphone-linux/tools/guest-get.py:7-13; run-vphone.sh:189-190; docs/ARCHITECTURE.md:119"
+    },
+    {
+     "topic": "vphoned RPC envelope",
+     "fact": "Request: `POST /v1/rpc HTTP/1.1\\r\\nHost: localhost\\r\\nContent-Type: application/json\\r\\nConnection: close\\r\\nContent-Length: N\\r\\n\\r\\n{\"method\":M,\"params\":{...},\"id\":1}`. Response: HTTP with Content-Length. The body is {\"type\":\"response\",\"id\":1,\"result\":{...}} or {\"type\":\"response\",\"id\":1,\"error\":{\"code\":str,\"message\":str}}. Errors come with HTTP 400, e.g. code \"invalid_operation\" with message \"Unknown method: X\", or code \"unavailable\".",
+     "source": "YahiaAngelo_vphone-linux/tools/guest-dt-scale.py:127-161"
+    },
+    {
+     "topic": "vphoned health",
+     "fact": "`GET /v1/health` returns a JSON body containing name==\"vphoned\", status==\"ok\" and capabilities (a list, e.g. containing \"clock\"). `GET /v1/device` also exists (example only, shape unknown).",
+     "source": "YahiaAngelo_vphone-linux/tools/window/vphone-window.py:129-131,196-200; tools/vphoned.sh:5-6"
+    },
+    {
+     "topic": "vphoned file upload",
+     "fact": "`PUT /v1/files/content?path=<guest path>[&mode=755] HTTP/1.1` with Host: localhost, Content-Type: application/octet-stream, Content-Length and a raw body. A 200 status means success. install-ipa uploads to /var/root/Library/Caches/<basename>.ipa.",
+     "source": "YahiaAngelo_vphone-linux/tools/install-ipa.py:71-79; tools/vphoned-update.sh:48-51"
+    },
+    {
+     "topic": "vphoned file download",
+     "fact": "`GET /v1/files/content?path=<urlquoted>` streams with Content-Length, but on vhost-vsock it stops after 64 KiB. The workaround is RPC files.read {path, binary:true, limit:N}, which returns result {content: base64, size, truncated}.",
+     "source": "YahiaAngelo_vphone-linux/tools/guest-get.py:19; tools/guest-read.py:1-24; README.md:122-123"
+    },
+    {
+     "topic": "vphoned RPC: apps",
+     "fact": "apps.install {path:<guest ipa path>}: vphoned signs the app in the guest, so no Apple ID is needed. apps.launch {bundle_id}. apps.terminate {bundle_id}. apps.uninstall {bundle_id, force:true}: without force it asks.",
+     "source": "YahiaAngelo_vphone-linux/tools/install-ipa.py:83,87; docs/APP-DEVELOPMENT.md:139-150"
+    },
+    {
+     "topic": "vphoned RPC: screen/input",
+     "fact": "screen.screenshot {} returns result.data = base64 JPEG. input.tap {x,y} in screen POINTS (430x932 on iPhone 16 Pro). input.swipe {x1,y1,x2,y2,seconds,steps}. input.button {name: home|power|wake|volume-up|volume-down}. device.screen returns {width,height,scale?} in points. display.metrics returns {available,source,reason,display_id,bounds,reference_bounds,point_scale}. screen.unlock {} returns a result containing locked:false. notify.state {name} returns {state:0|1}, e.g. com.apple.springboard.lockstate. display.orientation returns fold_angle. display.posture {position: open|book|closed}.",
+     "source": "YahiaAngelo_vphone-linux/docs/APP-DEVELOPMENT.md:136-141; tools/window/vphone-window.py:245-345; tools/guest-dt-scale.py:169-215"
+    },
+    {
+     "topic": "vphoned RPC: logs",
+     "fact": "logs.syslog {seconds, process, max_lines} blocks for `seconds` and returns {entries:[{date,level,subsystem,category,message,...}], truncated}. app-logs.py sets its socket timeout to seconds+60. logs.crashes {bundle_id} lists crash reports. logs.crash {path} reads one.",
+     "source": "YahiaAngelo_vphone-linux/tools/app-logs.py:68-80; docs/APP-DEVELOPMENT.md:126-127"
+    },
+    {
+     "topic": "vphoned RPC: misc",
+     "fact": "files.list {path} returns {entries:[{name}]}. files.write {path, content, encoding:\"base64\"?}. files.remove. files.chmod {path, mode:\"755\"}. processes.list returns {processes:[...]}. processes.kill {pid, signal, force}. services.load {paths:[plist]}, services.unload, services.disable {label, force}, services.kickstart {label, kill, force}, services.profile.apply {profile, allow, force}. settings.set {domain,key,value,type}. script.eval {source}. time.clock {time:<epoch float>} returns {automatic, changed}. setup.status returns data_migration_done. setup.skip {force:true}. system.shutdown {force:true}. agent.apply_update {sha256}.",
+     "source": "YahiaAngelo_vphone-linux/tools/guestbench/run.py:75-127; tools/guest-top.py:60; docs/TROUBLESHOOTING.md:63-64; tools/service-profile.py:75; tools/auto-lock-never.py:68; tools/window/vphone-window.py:220; setup/create-vm.sh:598-626; setup/start-vm.sh:93; tools/vphoned-update.sh:67; docs/PERFORMANCE.md:310"
+    },
+    {
+     "topic": "QMP screen + input",
+     "fact": "Screenshot: {\"execute\":\"screendump\",\"arguments\":{\"filename\":P,\"format\":\"png\"|\"ppm\"}}. Tap: input-send-event events [{type:abs,data:{axis:x,value:int(x/1290*32767)}},{type:abs,data:{axis:y,value:int(y/2796*32767)}}], then sleep 50 ms, then {type:btn,data:{down:true,button:left}}, then sleep 120 ms, then down:false. Swipe: press, 20 abs moves over 300 ms, release. Home: middle-button press/release, which QEMU turns into Cmd+H. Keys: send-key {keys:[{type:qcode,data:K}]}. Coordinates are on the 1290x2796 grid whatever GFX_RES is. Handshake: read the greeting line, then qmp_capabilities.",
+     "source": "YahiaAngelo_vphone-linux/tools/qmp.py:16-87; docs/TOOLS.md:13-14,49"
+    },
+    {
+     "topic": "Touch/Home semantics",
+     "fact": "usb-touchscreen has 4 fingers, but QEMU's absolute pointer drives finger 0 only. A drag that starts in the bottom 1% and rises at least 12% of the screen, or a middle click, sends Cmd+H on the USB keyboard (VPHONE_TOUCH_HOME=0 disables this).",
+     "source": "YahiaAngelo_vphone-linux/docs/ARCHITECTURE.md:88-98"
+    },
+    {
+     "topic": "Window control socket",
+     "fact": "reims-vgpu window control socket at REIMS_VGPU_WINDOW_CONTROL (default $XDG_RUNTIME_DIR/vphone-window-$CID.sock). Line protocol: `toolbar ATLAS PX id,id,...`, `toolbar off`, `rotate 0|90|180|270`; the window replies `button ID`.",
+     "source": "YahiaAngelo_vphone-linux/run-vphone.sh:221-225; docs/TOOLS.md:76-78"
+    },
+    {
+     "topic": "Snapshots",
+     "fact": "There is no savevm/loadvm/migration support or tooling anywhere in the repo. Disk-only alternatives: QEMU `-snapshot` (documented in the KVM doc), or a Disk.qcow2 overlay over Disk.img. Never boot two VMs on one Disk.img: drives use file.locking=off, and a second VM corrupts APFS. vphone-cli's own 'snapshots' are stopped-state disk/SEP/NVRAM file copies.",
+     "source": "YahiaAngelo_vphone-linux/docs/KVM.md:116-117; run-vphone.sh:51-60; README.md:127-128; linux-create/overlay/VPhoneCommand/Firmware/VPhoneCustomFirmwareInstaller.swift:365"
+    },
+    {
+     "topic": "Host requirements (x86)",
+     "fact": "Minimum: x86_64 with 8 threads (12+ recommended), 16 GB RAM (32 recommended), a Vulkan GPU with VK_EXT_external_memory_host (only NVIDIA tested; AMD needs /dev/udmabuf), 100 GB disk on btrfs/XFS. Distros: Fedora/Debian 13+/Ubuntu 25.04+/Arch, or WSL2. No KVM needed on x86 (TCG). Also needed: /dev/shm >= MEM free, /dev/vhost-vsock read/write (modprobe vhost_vsock), vm.max_map_count >= 1048576, cargo, meson/ninja. With fewer cores use SMP=4.",
+     "source": "YahiaAngelo_vphone-linux/docs/SETUP.md:40-60; tools/check-host.sh:6-35"
+    },
+    {
+     "topic": "KVM path",
+     "fact": "KVM works only on an Apple Silicon Mac running Linux (Omarchy-M, linux-aurora kernel; tested on an M1 Pro with 16 GB) with the patched linux-aurora-kvm kernel. The patch adds KVM_CAP_ARM_HVC_TO_USER(253), IMPDEF_SYSREG_TO_USER(254), FAULT_TO_USER(255), TIMER_TO_USER(256), GIC_SYSREG_TO_USER(257), APPLE_FAST(258) and KVM_ARM_SET_WRITE_PROTECT. QEMU refuses a mismatched fast-path version (VR_NO_FAST=1 overrides it, slowly). Run: `ACCEL=kvm SMP=6 MEM=6G GFX=1 WINDOW=1 VSOCK=vhost CID=3 ./run-vphone.sh vms/<name>`. Host setup: udmabuf list_limit 65536 / size_limit_mb 2048, and drirc heap_memory_percent=1 for qemu-system-aarch64. The kvm/ dir holds the kernel package, its patch and KVM test tools (kvm-exits-test.c, hvc-stress, fetchtest).",
+     "source": "YahiaAngelo_vphone-linux/docs/KVM.md:12-22,64-117; kvm/README.md:5-14"
+    },
+    {
+     "topic": "Memory/CPU",
+     "fact": "Defaults are SMP=8 and MEM=8G. KVM uses MEM=6G and SMP=6, and the GPU stack needs about 4 GB more. new-vm.sh config.plist: 8 CPUs, 8 GiB, 1290x2796 screen.",
+     "source": "YahiaAngelo_vphone-linux/run-vphone.sh:27-28; docs/KVM.md:16-17,108-110; docs/CREATE-ON-LINUX.md:52"
+    },
+    {
+     "topic": "Apple artifacts",
+     "fact": "Two IPSWs are needed, plus vphone-cli's release zip for the ROMs and vphoned. iPhone17,3_26.6.2_23G90_Restore.ipsw (11.3 GB) and cloudOS 26.4 beta 23E5207q (1.2 GB, the newest cloudOS with vphone600ap). The manual flow puts them in ./ipsws/. setup scripts use VSETUP_CACHE=~/.cache/vphone (firmware, GPU driver), VSETUP_RELEASE=~/vphone-setup-work/vphone-release and VSETUP_DEVICES=~/vphone-setup-work/devices. The GPU driver AppleParavirtGPUMetalIOGPUFamily.bundle is extracted with tools/gpu-driver-from-cloudos.sh. Creating a VM needs root, usbmuxd-32k, usbip, about 60 GB and about an hour.",
+     "source": "YahiaAngelo_vphone-linux/docs/CREATE-ON-LINUX.md:69-130; setup/lib/common.sh:13-15; README.md:119-120"
+    },
+    {
+     "topic": "VM bundle layout",
+     "fact": "The bundle holds OpenAVB.bin, OpenSEP.bin, config.plist, ecid, udid-prediction.txt, Disk.img (sparse, 64 GiB), nvram.bin (32 MiB + 16 KiB) and SEPStorage (512 KiB). Optional: serial, gfx-res, cid, Disk.qcow2.",
+     "source": "YahiaAngelo_vphone-linux/docs/CREATE-ON-LINUX.md:48-56; run-vphone.sh:40,94"
+    },
+    {
+     "topic": "Build",
+     "fact": "build.sh: `git submodule update --init qemu reims-vgpu metal2vulkan` (not recursive); `make -C reims-vgpu`; QEMU configure `--target-list=aarch64-softmmu --enable-pvg --enable-lzfse --enable-slirp --enable-libssh --enable-zstd --enable-nettle --enable-gnutls --enable-gtk --enable-sdl --disable-werror --disable-qom-cast-debug` with PKG_CONFIG_PATH=reims-vgpu/target/dist-vulkan/lib/pkgconfig; then `ninja -C qemu/build qemu-system-aarch64`.",
+     "source": "YahiaAngelo_vphone-linux/build.sh:9-36"
+    },
+    {
+     "topic": "License",
+     "fact": "Glue (scripts, tools, docs, linux-create, most of kvm/) is MIT. The QEMU fork is GPL-3.0 overall with AGPL-3.0 parts, and the KVM backend is AGPL-3.0-or-later. reims-vgpu and metal2vulkan are GPL-2.0-or-later OR LGPL-3.0-or-later. The kernel patch is GPL-2.0. Anyone distributing the QEMU binary takes on GPL-3.0/AGPL-3.0 obligations. No Apple content is shipped.",
+     "source": "YahiaAngelo_vphone-linux/LICENSE:1-3; docs/LICENSING.md:6-18,28-32"
+    },
+    {
+     "topic": "Speed/timings",
+     "fact": "Under TCG, vphoned answers 1-2 minutes after start and unlock comes after 3-5 minutes. A cold app launch took about 19-20 s and a warm one 4-8 s. Under KVM, vphoned answers in about 60 s. Install round trip: about 3 s on TCG, about 1 s on KVM.",
+     "source": "YahiaAngelo_vphone-linux/README.md:75-77,114-118; docs/KVM.md:3-6; docs/APP-DEVELOPMENT.md:7-8,40-41"
+    }
+   ],
+   "unknowns": [
+    "vphoned server source and the full API (vphone-cli Research/vphoned_http_api.md) are not in this repo. Methods and params above come only from client call sites, so other methods, their exact params and full response schemas are unknown. This includes `GET /v1/device`, the `device.snapshot` result, any UI/accessibility tree, text typing, open-URL and app listing.",
+    "No UI hierarchy/accessibility-tree method or text-input RPC appears anywhere in the repo. Keyboard input is only QMP send-key qcodes to usb-kbd.",
+    "The qemu, reims-vgpu and metal2vulkan submodules are empty in this clone. The vresearch101 device internals, the virtio-net default netdev (networking is 'untested') and whether -nic/-netdev is accepted cannot be verified.",
+    "Whether QMP screendump returns real frames with GFX=0 or in headless GFX=1 WINDOW=0 is not verified. boot-test.sh supports WINDOW=0 and the tools screendump, but there is no explicit statement.",
+    "Whether QEMU savevm/loadvm or migration works with apple-gfx, SEP or vhost-vsock is never mentioned. Assume unsupported.",
+    "The exact body of the uds 'OK <n>' line (what n means) is not documented beyond the Firecracker-style form.",
+    "The input.tap response shape, the screen.screenshot JPEG resolution/scale, and whether screen.screenshot has params (quality/format) are unknown.",
+    "No VNC server on the host side. trollvnc appears only as an optional guest daemon that vphone-cli's CFW can inject, and its port/config is unknown.",
+    "Running inside a nested Linux sandbox (container) needs /dev/vhost-vsock and /dev/shm sizing. Whether that works without privileges is undocumented."
+   ],
+   "recommendation": "Build macbox's vphone backend on two transports. Do not invent a new protocol.\n\n1) Launcher: build the QEMU argv in Rust, mirroring run-vphone.sh exactly, or simply exec run-vphone.sh with env vars (GFX=1 WINDOW=0 CID=N VSOCK=vhost MEM SMP ACCEL) and always append `-qmp unix:<run>/qmp.sock,server,nowait`. Use a per-session Disk.qcow2 overlay (or `-snapshot`) for cheap resets. That is the only 'snapshot' mechanism available. Enforce one VM per Disk.img and a unique CID per VM.\n\nSuggested API:\n- `fn launch(vm: &Path, opts: &LaunchOpts) -> Result<VmHandle>`, where LaunchOpts has smp, mem, accel (Tcg|Kvm), gfx_res, cid, vsock (Vhost|Uds), qmp_path and overlay: bool.\n- `async fn wait_ready(&self, timeout) -> Result<Health>`: poll GET /v1/health for status==\"ok\", then RPC screen.unlock until locked==false.\n\n2) vphoned client, HTTP/1.1 over AF_VSOCK (tokio-vsock or the vsock crate) on port 1339:\n- Set SO_VM_SOCKETS_BUFFER_MAX_SIZE and SO_VM_SOCKETS_BUFFER_SIZE (level AF_VSOCK=40, opts 2 and 0) to 4 MiB before connect.\n- Always send `Host: localhost` and `Connection: close`, and never shut down the write half early.\n- Read headers to CRLFCRLF, then exactly Content-Length bytes.\n- With VSOCK=uds: connect to the unix socket at $VSOCK_DIR/$CID.sock, write `CONNECT 1339\\n` and read one line starting with `OK`.\n\nFunctions:\n- `async fn rpc(&self, method: &str, params: serde_json::Value) -> Result<serde_json::Value>`: envelope {method, params, id}. Check type==\"response\" and map error{code,message}.\n- `async fn health(&self) -> Result<Health{name,status,capabilities:Vec<String>}>`\n- `async fn put_file(&self, guest_path: &str, bytes: &[u8], mode: Option<&str>) -> Result<()>`: PUT /v1/files/content?path=..&mode=..\n- `async fn read_file(&self, path, limit) -> Result<Vec<u8>>`: files.read {binary:true, limit}. Do not use GET on vhost.\n- `install_ipa(ipa)`: put_file to /var/root/Library/Caches/<name>.ipa, then apps.install {path}.\n- `launch(bundle_id)`: apps.launch. Also `terminate`, and `uninstall(force=true)`.\n- `screenshot_jpeg()`: screen.screenshot, decode result.data.\n- `tap(x,y)` and `swipe(x1,y1,x2,y2,seconds,steps)` in POINTS, using device.screen for width/height.\n- `button(name)`: input.button.\n- `logs(process, seconds, max_lines)`: logs.syslog, with socket timeout = seconds+60.\n- `crashes(bundle_id)` / `crash(path)`, `processes()`, `shutdown()`: system.shutdown {force:true}.\n\n3) QMP client (serde_json line protocol over a UnixStream) as a fallback and for pixel-exact work:\n- Handshake: read greeting, then qmp_capabilities.\n- `screendump(path, \"png\")`.\n- `tap_px(x,y)`: abs axis values scaled to 0..32767 on the 1290x2796 grid, btn left down, sleep about 120 ms, up.\n- `swipe_px`: 20 interpolated moves over about 300 ms.\n- `home()`: middle-button click.\n- `send_key(qcodes)`.\nSerialize QMP access, since it allows one client at a time.\n\nUI tree and text typing have no vphoned support in this repo. Expose them as unsupported, or try script.eval only after checking vphone-cli's vphoned_http_api.md.\n\nHost gating:\n- For x86 the backend needs /dev/vhost-vsock, /dev/shm >= MEM, vm.max_map_count >= 1048576 and a Vulkan GPU with VK_EXT_external_memory_host (lavapipe on WSL).\n- KVM only works on Apple Silicon Linux with the linux-aurora-kvm kernel. Treat KVM as optional and TCG as the default (slow: allow 1-5 minutes to unlock and 20 s cold app launches).\n\nLicensing: macbox should talk to QEMU only as a separate process over QMP/vsock (as the MIT glue does) to avoid GPL/AGPL linkage. Do not redistribute Apple IPSWs or ROMs; download them from Apple's CDN at run time.",
+   "key": "vphone-linux"
+  },
+  {
+   "summary": "WSM (\"Windows Subsystem for macOS\", HemantKArya/WSM) runs macOS Tahoe 26.3 (x86_64) under a patched QEMU on Windows. It uses WHPX for acceleration, OpenCore and OVMF to boot, and AppleSMC with QEMU's published OSK string. It is a Rust workspace: wsm-core is the library, wsm-cli builds the `wsm` binary, wsmd is a per-user daemon, and wsm-builder turns the installer ISO into a base image. Each instance is a qcow2 overlay on a read-only base. All commands in the guest run over SSH on a loopback hostfwd port. The CLI uses system OpenSSH, and wsmd keeps a libssh2 connection pool. QMP, the serial console and the migration stream are AF_UNIX socket files. Suspend is QMP `stop` then `migrate` to a unix socket that the host copies into state.bin. Resume is `-incoming unix:` with the file fed back in, then `cont`. Base images are built with no human input by watching the serial console for marker strings, staged with tar archives on raw disks and launchd daemons in the guest. The repo has no LICENSE file, but the workspace Cargo.toml declares `license = \"MIT\"`. Treat it as design reference only. A Linux/KVM port is mostly simpler: most WHPX workarounds go away. The Rust code does not compile on Linux as written, and nothing in the repo tests macOS under TCG.",
+   "facts": [
+    {
+     "topic": "license",
+     "fact": "No LICENSE/COPYING file exists at the repo root (ls shows only .gitattributes, .gitignore, .python-version, Cargo.toml/lock, README.md, RESULTS.md, pyproject.toml, uv.lock and dirs). The workspace manifest still declares `[workspace.package] license = \"MIT\"`. Crates do not set `license.workspace = true` in their own Cargo.toml files. pyproject.toml has no license field. Legally, treat it as all-rights-reserved (no grant file) and learn the design only.",
+     "source": "HemantKArya_WSM/Cargo.toml:8"
+    },
+    {
+     "topic": "architecture",
+     "fact": "Workspace members: crates/wsm-core, crates/wsm-cli, crates/wsmd, crates/wsm-builder. Edition 2024, resolver 3.",
+     "source": "HemantKArya_WSM/Cargo.toml:1-3"
+    },
+    {
+     "topic": "architecture/wsm-core",
+     "fact": "wsm-core modules: afunix (Winsock AF_UNIX sockets), hostinfo (CPU vendor, GPU, disk), ipc (named pipe), manifest (instance TOML), opencore (FAT ESP plist editing), paths, proto (CLI<->daemon JSON), provider (QEMU argv/env/spawn), qmp, seed (ustar config disk), ssh (OpenSSH CLI wrapper + readiness), suspend (save/feed). Deps: fatfs 0.3, plist 1, interprocess =2.4.7, widestring, toml, sha2.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/lib.rs:1-13; HemantKArya_WSM/crates/wsm-core/Cargo.toml"
+    },
+    {
+     "topic": "architecture/wsmd",
+     "fact": "wsmd is the per-user daemon. It binds a named pipe `\\\\.\\pipe\\wsm-<16hex hash of home+USERDOMAIN+USERNAME>` with SDDL `D:P(A;;GA;;;OW)(A;;GA;;;SY)` and writes `<home>/wsmd.json` = {pipe, token(32 hex), pid, protocol:2}. It runs idle_sweep every 20 s and handles one thread per connection. Modules: manager.rs (lifecycle), ssh_pool.rs (ssh2/libssh2 pool), serial.rs (serial hub), dav.rs (WebDAV bridge).",
+     "source": "HemantKArya_WSM/crates/wsmd/src/main.rs:77-104; HemantKArya_WSM/crates/wsm-core/src/ipc.rs:22-44"
+    },
+    {
+     "topic": "architecture/protocol",
+     "fact": "CLI->daemon request is one JSON line: {\"token\":..., \"cmd\":..., \"name\":..., \"args\":{...}}. Replies are JSON lines shaped as Response {stdout?:[u8], stderr?:[u8], exit_code?:i32, progress?:string, ok?:bool, msg:string, data:any}. Zero or more progress lines come first, then one final line. PROTOCOL_VERSION=2. Daemon cmds: ping, list, create, delete, status{probe}, start{wait:\"none\"|\"ssh\", cold}, suspend, shutdown, kill, mount, share{folder}, gui{action}, lease{delta}, quit, exec (streaming), serial (raw byte relay after a single ok line).",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/proto.rs:10-46; HemantKArya_WSM/crates/wsmd/src/main.rs:30-68"
+    },
+    {
+     "topic": "architecture/exec streaming",
+     "fact": "For exec, the daemon replies {ok:true} first. The client then sends Input JSON lines {data:[u8], eof:bool} as stdin. The daemon emits {stdout:[bytes]} / {stderr:[bytes]} lines and finally {ok:true, exit_code:N}. The pool opens a libssh2 session to 127.0.0.1:<ssh_port> (8 s connect timeout, nodelay, set_timeout 8000) with userauth_pubkey_file. It runs channel.exec(shell_join(argv)) in non-blocking mode and drains streams 0 and 1. It keeps up to 4 idle sessions per instance and reconnects only before exec, so a mutation never runs twice.",
+     "source": "HemantKArya_WSM/crates/wsmd/src/manager.rs:442-476; HemantKArya_WSM/crates/wsmd/src/ssh_pool.rs:9-111"
+    },
+    {
+     "topic": "architecture/wsm-cli",
+     "fact": "`wsm` subcommands: shell [--serial|--ssh], exec [--root] -- argv, run --detach -- argv, jobs, kill ID, start [--cold] [--no-wait], stop [--shutdown|--kill], suspend, resume, gui start|stop|logout|status|prewarm, status, list, logs [--file qemu.err.log] [--tail 60], create [--gpu] [--base] [--ram] [--vcpus], delete, doctor [--fix], cp SRC DST [-r] (':' prefix = guest), mount [W:] [--sshfs], unmount, share DIR [--as], unshare, base build|build-lite|lite-data|import|export|list, uninstall, quit. Global --name/-n default \"default\".",
+     "source": "HemantKArya_WSM/crates/wsm-cli/src/main.rs:20-190"
+    },
+    {
+     "topic": "architecture/wsm-builder",
+     "fact": "wsm-builder holds base import/export/verify (sha256 sidecar `<file>.sha256`, `qemu-img info --output=json`, rejects qcow2 with a backing-filename) and build.rs, the reproducible ISO->base builder with stages 0-4 plus a lite variant. Guest scripts are embedded with include_bytes!.",
+     "source": "HemantKArya_WSM/crates/wsm-builder/src/lib.rs:1-46; HemantKArya_WSM/crates/wsm-builder/src/build.rs:1-48"
+    },
+    {
+     "topic": "instance layout",
+     "fact": "Instance dir is <home>/instances/<name>/ and contains manifest.toml, disk.qcow2, OVMF_VARS.fd, state.bin, state.json, keys/ (id_ed25519), logs/, qemu.pid, data.qcow2 (lite), config.img, qmp.sock, serial.sock, migrate.sock, opencore.img. Home is WSM_HOME, else the exe dir when package-manifest.json is present, else %LOCALAPPDATA%\\wsm. Runtime is <home>/runtime and bases are in <home>/bases.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/paths.rs:7-44; HemantKArya_WSM/crates/wsmd/src/manager.rs:129"
+    },
+    {
+     "topic": "manifest",
+     "fact": "Manifest (TOML, version 1) fields: name, base, ram_mib (2048 core / 4096 gpu or lite), vcpus (half host threads clamped 2..=8), gpu, kind (\"lite\"|\"\"), ssh_port, mac `52:54:00:xx:xx:xx`, smbios_serial `C02`+9 upper hex, smbios_uuid (random 8-4-4-4-12), smbios_mlb `C02`+14 upper hex, user \"dev\", idle_minutes 15, oc_image, oc_vcpus, accel default \"whpx,hyperv=off\", display \"1920x1080\". ROM = 6 MAC bytes. Validation: gpu RAM <= 4096, RAM >= 1024, vcpus 1..=16.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/manifest.rs:7-97"
+    },
+    {
+     "topic": "qemu argv",
+     "fact": "build_argv assembles the arguments in this order: `-L <runtime>/qemu/pc-bios -name wsm-<name> -machine q35 -accel <m.accel> -cpu <CPU_MODEL> -smp N,sockets=1,cores=N,threads=1 -m <ram>M -global ICH9-LPC.disable_s3=1 -global ICH9-LPC.disable_s4=1`. GPU instances add `-global ICH9-LPC.acpi-pci-hotplug-with-bridge-support=off -device pcie-root-port,bus=pcie.0,addr=0x1,slot=1,x-speed=16,x-width=32`. Then `-device isa-applesmc,osk=... -drive if=pflash,format=raw,readonly=on,file=OVMF_CODE.fd -drive if=pflash,format=raw,file=<inst>/OVMF_VARS.fd -smbios type=1,serial=<serial>,uuid=<uuid> -smbios type=2 -device ich9-ahci,id=sata,addr=0x2 -drive id=opencore,if=none,format=raw,snapshot=on,file=<opencore.img> -device ide-hd,bus=sata.2,drive=opencore,bootindex=1 -drive id=disk,if=none,format=qcow2,discard=unmap,detect-zeroes=unmap,file=disk.qcow2 -device ide-hd,bus=sata.3,drive=disk,rotation_rate=1`. If config.img exists: `-drive id=cfg,if=none,format=raw,snapshot=on,file=config.img -device ide-hd,bus=sata.4,drive=cfg`. If data.qcow2 exists: `-drive id=data,if=none,format=qcow2,discard=unmap,detect-zeroes=unmap,file=data.qcow2 -device ide-hd,bus=sata.5,drive=data,rotation_rate=1`. Network: `-netdev user,id=net0,ipv6=off,hostfwd=tcp:127.0.0.1:<ssh_port>-:22 -device virtio-net-pci,netdev=net0,id=net0,mac=<mac>,addr=0x3`.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/provider.rs:59-98"
+    },
+    {
+     "topic": "qemu argv (display/gpu/control)",
+     "fact": "Display and control arguments: GPU instances get `-vga none -device {\"driver\":\"apple-gfx-pci\",\"id\":\"gfx\",\"bus\":\"pcie.0\",\"addr\":\"0x4\",\"displays\":1,\"resolution\":\"1920x1080\",\"romfile\":\"<rt>/qemu/ReimsVgpu.rom\",\"display-modes\":[\"1920x1080@60\",\"1280x720@60\"]}` (a JSON -device). Non-GPU instances get `-device VGA`, because OpenCore needs a GOP. Then `-device qemu-xhci,id=xhci,addr=0x5,p2=8,p3=6,conditional-intr-mapping=on -device usb-kbd,id=kbd,bus=xhci.0 -device usb-tablet,id=tablet,bus=xhci.0 -display none -monitor none -chardev socket,id=ser0,path=<inst>/serial.sock,server=on,wait=off -serial chardev:ser0 -msg timestamp=on -qmp unix:<inst>/qmp.sock,server=on,wait=off -no-shutdown`. Resume adds `-incoming unix:<inst>/migrate.sock`.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/provider.rs:99-123"
+    },
+    {
+     "topic": "cpu model",
+     "fact": "CPU_MODEL = \"Haswell-noTSX,stepping=3,vendor=GenuineIntel,+ssse3,+sse4.2,+popcnt,+avx,+avx2,+aes,+xsave,+xsaveopt,-arat,-pcid,-tsc-deadline,enforce\". One model is used for every profile and for the builder, because a base installed under one model must boot under the same one.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/provider.rs:52-54"
+    },
+    {
+     "topic": "applesmc osk",
+     "fact": "APPLESMC = \"isa-applesmc,osk=ourhardworkbythesewordsguardedpleasedontsteal(c)AppleComputerInc\"",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/provider.rs:56-57"
+    },
+    {
+     "topic": "qemu env",
+     "fact": "QEMU process environment: WSM_WHPX_ALLOW_MIGRATION=1, PATH prefixed with the runtime qemu dir using ';', TMP/TEMP set to the logs dir. GPU instances also get REIMS_VGPU_WINDOW=1, REIMS_VGPU_LOG=info, REIMS_VGPU_STATS=1 and REIMS_VGPU_LAB_LOG_DIR=<logs>. stdout goes to logs/qemu.out.log and stderr to logs/qemu.err.log, rotated with 5 generations, as are serial.log and serial-timed.log. On Windows the creation flags are CREATE_NO_WINDOW|CREATE_NEW_PROCESS_GROUP. The PID is written to qemu.pid.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/provider.rs:126-188"
+    },
+    {
+     "topic": "firmware/runtime files",
+     "fact": "Runtime layout: qemu/qemu-system-x86_64.exe, qemu/qemu-img.exe, qemu/pc-bios, firmware/OVMF_CODE.fd, firmware/OVMF_VARS.fd (copied per instance), qemu/ReimsVgpu.rom, tools/7z.exe, firmware/opencore-<intel|amd>.img. The vendor is picked from PROCESSOR_IDENTIFIER; anything other than Intel uses the amd template.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/provider.rs:29-47; HemantKArya_WSM/crates/wsm-core/src/hostinfo.rs:28-47"
+    },
+    {
+     "topic": "opencore per-instance",
+     "fact": "For each instance the template image is copied. The FAT partition is found from the MBR (types 01/04/06/0B/0C/0E/EF), or the image is treated as a bare FAT volume. EFI/OC/config.plist is edited with the fatfs and plist crates. PlatformInfo/Generic SystemSerialNumber, MLB, SystemUUID (uppercase) and ROM (MAC bytes) are set. Any Kernel/Patch whose Comment contains `cores_per_package` gets Replace = [0xBA, vcpus, 0, 0, 0] (`mov edx, imm32`). Misc/Boot ShowPicker=false and Timeout=0 are set, and Misc/Debug Target=0. Lite instances also set NVRAM/Add/7C436110-AB2A-4BBB-A880-FE41995C9F82 csr-active-config = 0x67 (LE u32). The builder appends `-s` to boot-args for single-user mode. The image is regenerated when vcpus changes.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/opencore.rs:53-212; HemantKArya_WSM/crates/wsmd/src/manager.rs:142-154,253-257"
+    },
+    {
+     "topic": "opencore AMD/WHPX patches",
+     "fact": "The AMD-host OpenCore template needs: ScanPolicy=0x10F0103, Booter.Quirks.ProvideCustomSlide=true, OSX-KVM 'Enable early serial output on RELEASE kernel', kernel patches that NOP `wrmsr SYSENTER_EIP/ESP` (0x176/0x175), AMD_Vanilla cpuid_cores_per_package (= vCPU count) and _cpuid_set_cache_info, the AMD_Vanilla MSR patches, and removal of the non-monotonic time panic. Patch 5 is needed because Hyper-V does not widen these MSRs for Intel-vendor guests on AMD, while KVM does (svm.c sysenter_eip_hi). Patch 6 is needed because WHPX does not exit CPUID leaves 2/4/5 to QEMU. Patch 7 is needed because Hyper-V #GPs Intel-only MSRs without exiting to QEMU.",
+     "source": "HemantKArya_WSM/docs/AMD-OPENCORE-PATCHES.md:5-16; HemantKArya_WSM/RESULTS.md:56-76"
+    },
+    {
+     "topic": "guest exec transport",
+     "fact": "Commands run in the guest over SSH only; no guest agent or vsock is used. QEMU slirp provides hostfwd tcp:127.0.0.1:<port>-:22. The CLI path uses Windows OpenSSH: `ssh -i <key> -p <port> -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL -o LogLevel=ERROR -o BatchMode=yes -o ConnectTimeout=10 <user>@127.0.0.1 '<cmd>'`. scp is used with -P. With a single argv element the command is sent verbatim as a shell snippet; with several, each word not in [A-Za-z0-9-_./=:,@%+] is single-quoted ('\\'' escaping). Root exec (lite) logs in as user root with the same key. The serial console (`login -fp <user>` on /dev/console with boot-arg serial=3) is a fallback.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/ssh.rs:28-86; HemantKArya_WSM/guest/wsm-serial.sh:1-11; HemantKArya_WSM/crates/wsmd/src/manager.rs:457-459"
+    },
+    {
+     "topic": "readiness detection",
+     "fact": "Readiness is checked in two steps. First, banner(port): TCP connect to 127.0.0.1:port with a 1 s timeout, then read_exact 4 bytes with a 1.5 s read timeout and check they equal `SSH-`. This is needed because slirp accepts the forwarded connection before sshd listens. Second, a full ssh probe runs READY_PROBE = `if [ -f /Library/LaunchDaemons/com.wsm.firstboot.plist ]; then sudo -n test -f /var/db/wsm/firstboot.done; else true; fi` and is killed after 8 s. start() polls every 250 ms with limits of 60 s (resume) or 120 s (cold) and fails early if the QEMU PID dies. QMP readiness is connect retries every 50 ms for up to 30 s. Cold boot reaches SSH in about 21-37 s and resume in about 2.3 s.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/ssh.rs:88-132; HemantKArya_WSM/crates/wsmd/src/manager.rs:308-322,341-350"
+    },
+    {
+     "topic": "QMP client",
+     "fact": "QMP client: connect to the unix socket, read the greeting line, send `{\"execute\":\"qmp_capabilities\",\"arguments\":{}}`. Each command is written as `{\"execute\":cmd,\"arguments\":args}\\n`. Lines are read until one has `return` (ok) or `error`; event lines are skipped. status() = query-status .status. Commands used: stop, cont, migrate-set-parameters, migrate, query-migrate, migrate_cancel, quit, system_powerdown, query-status.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/qmp.rs:13-46"
+    },
+    {
+     "topic": "suspend (save)",
+     "fact": "save(): bind an AF_UNIX listener at migrate.sock and spawn a sink thread that accepts one connection and writes it to state.part with a 100 ms read timeout. Then QMP: `stop`, `migrate-set-parameters {\"downtime-limit\":600000}`, `migrate {\"uri\":\"unix:<migrate.sock>\"}`, and poll `query-migrate` every 100 ms until status == completed (failed/cancelled -> error; after 120 s -> migrate_cancel). The downtime limit is raised because WHPX in their fork reports all RAM dirty and precopy never converges. QEMU on Windows never closes the socket after completion, so the sink stops at the first idle read once QMP says completed. Then fsync, rename to state.bin, QMP `quit` (kill after 8 s), and write state.json. If save fails, they send `cont` so the VM stays running. GPU instances cannot migrate because apple-gfx registers a blocker, so they shut down instead.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/suspend.rs:31-111; HemantKArya_WSM/crates/wsmd/src/manager.rs:353-400"
+    },
+    {
+     "topic": "suspend file: URI",
+     "fact": "They save through a socket because `migrate file:` fails on Windows (\"Failed to set FD nonblocking\"). This is a Windows-only limitation.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/suspend.rs:1-3; HemantKArya_WSM/RESULTS.md:227"
+    },
+    {
+     "topic": "resume",
+     "fact": "Resume happens only if state.json matches the current disk length and mtime (ns), ram_mib, vcpus and gpu (state_is_fresh). Steps: spawn QEMU with `-incoming unix:<migrate.sock>`, then a feeder thread connects (retrying for 15 s) and writes state.bin in 4 MiB chunks, keeping the stream open. Then QMP query-status is polled every 50 ms until paused|running (internal-error or >30 s fails), followed by QMP `cont`. state.bin/state.json are then deleted because the guest diverges. A failed restore renames the file to state.bin.failed. After resume, a background thread waits for SSH and runs `sudo -n /bin/date -u \"$(/bin/date -u -r <host_epoch> +%m%d%H%M%Y.%S)\"` because guest time froze during the suspend.",
+     "source": "HemantKArya_WSM/crates/wsmd/src/manager.rs:201-298,572-588; HemantKArya_WSM/crates/wsm-core/src/suspend.rs:113-129"
+    },
+    {
+     "topic": "WHPX QEMU patches",
+     "fact": "Six QEMU patches are needed for WHPX only: 01 allow migration when WSM_WHPX_ALLOW_MIGRATION is set and give all vCPUs the max TSC on restore; 02 restore the in-kernel APIC from Hyper-V's page; 03 clear InternalActivityState for APs after incoming; 04 WHvSuspendPartitionTime while paused (\"as kvmclock does under KVM\"); 05 carry pending exceptions (#PF+CR2) like KVM vcpu events; 06 take the BQL around ioapic_eoi_broadcast. The QEMU build is configured with `--enable-whpx --disable-kvm --disable-hvf --enable-pvg`.",
+     "source": "HemantKArya_WSM/src/patches/01-qemu-whpx-allow-migration.patch:1; HemantKArya_WSM/src/patches/04-qemu-whpx-pause-time.patch:1-20; HemantKArya_WSM/src/build/build-qemu.sh:47-51"
+    },
+    {
+     "topic": "shutdown/kill",
+     "fact": "shutdown: ssh `sudo shutdown -h now` plus QMP system_powerdown. QMP query-status is polled every 500 ms for up to 60 s until it reports \"shutdown\" (-no-shutdown keeps QEMU alive), then quit_qemu (QMP quit, wait 8 s, then taskkill /F). kill: taskkill the recorded PID and drop the saved state.",
+     "source": "HemantKArya_WSM/crates/wsmd/src/manager.rs:403-439"
+    },
+    {
+     "topic": "idle policy",
+     "fact": "A lease counter and last-activity time are kept per instance. idle_sweep (every 20 s) suspends non-GPU instances that have no leases and have been idle for idle_minutes (default 15).",
+     "source": "HemantKArya_WSM/crates/wsmd/src/manager.rs:478-507; HemantKArya_WSM/crates/wsmd/src/main.rs:88-94"
+    },
+    {
+     "topic": "create",
+     "fact": "create: name must match [A-Za-z0-9_-]. It runs `qemu-img create -q -f qcow2 -F qcow2 -b <base> disk.qcow2`; for a lite base (`base-lite-*.qcow2`) it also creates data.qcow2 backed by `<base>-data.qcow2`. It copies OVMF_VARS, generates opencore.img, runs `ssh-keygen -q -t ed25519 -N '' -C wsm -f keys/id_ed25519`, and for lite also a host key. It writes config.img and picks a free loopback port for ssh by binding 127.0.0.1:0.",
+     "source": "HemantKArya_WSM/crates/wsmd/src/manager.rs:82-140; HemantKArya_WSM/crates/wsm-core/src/ssh.rs:155-180"
+    },
+    {
+     "topic": "config disk (cloud-init analogue)",
+     "fact": "config.img is a raw ustar archive padded to 1 MiB (512-byte headers with uid/gid 0, uname/gname root, standard checksum). Members: wsm-config.json {\"user\":..,\"hostname\":\"wsm-<name>\"}, authorized_keys (0600), and optionally ssh_host_ed25519_key. It is attached as a raw SATA disk with snapshot=on. The guest finds it by scanning /dev/rdiskN with dd of the first block and grep '^wsm-config.json', then runs `tar -xf /dev/rdiskN`.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/seed.rs:1-55; HemantKArya_WSM/guest/wsm-firstboot.sh:12-20"
+    },
+    {
+     "topic": "guest firstboot",
+     "fact": "com.wsm.firstboot (launchd, KeepAlive while unsuccessful) does the following. It sets scutil HostName/LocalHostName/ComputerName and runs ssh-keygen -A. It runs `sysadminctl -addUser <u> -UID 501 -admin -password <random24> -shell /bin/zsh` and installs authorized_keys. It writes sudoers NOPASSWD and /etc/ssh/sshd_config.d/010-wsm.conf (PasswordAuthentication no, KbdInteractiveAuthentication no, PermitRootLogin no, AllowUsers <u>). It writes /etc/kcpassword for GUI autologin, touches /var/db/.AppleSetupDone and runs `pmset -a sleep 0 ...`. Headless instances also disable user agents. The done marker is /var/db/wsm/firstboot.done.",
+     "source": "HemantKArya_WSM/guest/wsm-firstboot.sh:1-96"
+    },
+    {
+     "topic": "base build pipeline",
+     "fact": "The full base is built in five stages (0-4). Stage 0: `7z e -y -o<work> <iso> \"Install macOS Tahoe/BaseSystem/BaseSystem.dmg\"`, then `qemu-img convert -f dmg -O qcow2` to basesystem.qcow2, and `qemu-img create -f qcow2 target.qcow2 64G`. Stage 1: boot BaseSystem single-user (OpenCore boot-args + `-s`) with a seed tar disk. Over serial they wait for `-sh-3.2#` or `root#`, retry `echo WSM-READY-$((6*7))` until 42 appears, run `mount -uw /`, find the seed disk via dd/grep '^wsm-build' and tar -xf it, then run stage1.sh, which installs the com.wsm.build LaunchDaemon (RunAtLoad, output to /dev/console), and `halt`. Stage 2: boot BaseSystem + ISO (raw, snapshot) + target + a job disk (wsm-job.env MODE=install TARGET_BYTES). build.sh finds the disk whose size equals TARGET_BYTES, runs `diskutil eraseDisk APFS WSM GPT`, mounts the installer HFS partition, and runs `startosinstall --agreetolicense --volume /Volumes/WSM`. The host waits up to 45 min for 'WSM-BUILD: startosinstall exit 0'. It then waits up to 90 min for a 'Kernel boot args:' line without autoinstall/-restore/-rootdmg-ramdisk/-bsdmgroot/auth-root-dmg=/lca-boot-mode=, sleeps 120 s, and sends QMP system_powerdown. Stage 3 (inject, MODE=inject): copy the firstboot/init/serial/gui scripts and plists onto the 'WSM - Data' volume, write private/var/db/com.apple.xpc.launchd/disabled.plist (trim list, com.openssh.sshd=false i.e. enabled), set METAL_ERROR_MODE=5, add TCC grants (kTCCServiceSystemPolicyAllFiles/NetworkVolumes for sshd-keygen-wrapper), patch zshenv path_helper, remove host keys/kcpassword/.AppleSetupTermsOfService, touch .AppleSetupDone, zero free space, and halt. Stage 4: `qemu-img convert -c -O qcow2`, sha256, write bases/base-tahoe-26.3-<sha12>.qcow2 plus .sha256 and .json, and mark it read-only. Builder VMs omit -no-shutdown, so a guest halt ends QEMU; that is how a stage signals it is done. They use a fixed throwaway SMBIOS identity, 4 vCPU and 4096 MiB.",
+     "source": "HemantKArya_WSM/crates/wsm-builder/src/build.rs:1-16,44-49,147-161,177-242,363-553; HemantKArya_WSM/guest/build/build.sh:1-187; HemantKArya_WSM/guest/build/stage1.sh:1-13"
+    },
+    {
+     "topic": "lite base",
+     "fact": "Lite base: BaseSystem only, no installer run (~8 min). Single-user provisioning (setup.sh) installs init/serial/sshd LaunchDaemons and moves out the GUI/installer daemons. A format boot then creates a 64G data template (APFS WSMData + WSMLocal) and waits for 'WSM-LITE: FORMATTED'. Output: base-lite-tahoe-26.3-<sha12>.qcow2 + -data.qcow2. Lite instances need SIP csr 0x67. sshd runs from launchd with `/usr/sbin/sshd -D -f /System/Library/WSM/run/sshd_config` once init.sh writes sshd_config.ready.",
+     "source": "HemantKArya_WSM/crates/wsm-builder/src/build.rs:555-717; HemantKArya_WSM/guest/lite/setup.sh:1-28; HemantKArya_WSM/guest/lite/sshd.sh:1-6"
+    },
+    {
+     "topic": "serial hub",
+     "fact": "wsmd is the only client of serial.sock. It reconnects every 50 ms for up to 60 s and logs to serial.log, plus serial-timed.log with `[%8.3f]` seconds-since-spawn prefixes. It keeps a 64 KiB ring, sends the last 8 KiB backlog to newly attached clients, and relays client input to QEMU. Serial Enter is CR (\\r).",
+     "source": "HemantKArya_WSM/crates/wsmd/src/serial.rs:10-94; HemantKArya_WSM/crates/wsm-builder/src/build.rs:346-351"
+    },
+    {
+     "topic": "detached jobs",
+     "fact": "`wsm run --detach` runs a shell script over SSH. It creates $HOME/.wsm/jobs/<yymmdd-HHMMSS-$$>/ with cmd, pid and log, and uses perl fork + setpgrp(0,0) + exec so the job survives sshd killing the session's process group. `jobs` lists them with kill -0. `kill` sends kill -- -pid, then SIGKILL after 3 s.",
+     "source": "HemantKArya_WSM/crates/wsm-cli/src/jobs.rs:1-55"
+    },
+    {
+     "topic": "host sharing",
+     "fact": "`wsm share` serves a host folder over WebDAV on the host. The guest reaches it at http://10.0.2.2:<port>/<128-bit token> (slirp host alias). `wsm mount` exposes the guest home to Windows via a WebDAV-over-SFTP bridge.",
+     "source": "HemantKArya_WSM/crates/wsmd/src/manager.rs:536-570"
+    },
+    {
+     "topic": "accel measurements",
+     "fact": "The QEMU build reports `-accel help` \u2192 tcg, whpx. Alpine boot: WHPX 7.0-8.9 s vs TCG 12.5-19.1 s; CPU loop 1.01 s vs 8.59 s (WHPX 8.5x faster). macOS was never measured under TCG. kernel-irqchip=on (default) is the only mode that boots macOS on their WHPX QEMU; irqchip=off gave no SSH within 90 s.",
+     "source": "HemantKArya_WSM/RESULTS.md:10-18,453,477"
+    },
+    {
+     "topic": "scope",
+     "fact": "The project's own round-3 task explicitly excludes a Linux host, virtiofs/9p, and userfaultfd/postcopy snapshots.",
+     "source": "HemantKArya_WSM/docs/dev/ROUND3_TASK.md:27-28"
+    },
+    {
+     "topic": "portability of code",
+     "fact": "The Rust code is Windows-only as written. afunix::Listener is defined only under cfg(windows) but suspend.rs uses it unconditionally, so non-Windows builds fail. The non-Windows afunix::connect just bails. pid_alive on non-Windows shells out to `tasklist`, kill uses `taskkill`, restrict_to_owner uses icacls, PATH is joined with ';', and the binaries are named *.exe.",
+     "source": "HemantKArya_WSM/crates/wsm-core/src/afunix.rs:98-141; HemantKArya_WSM/crates/wsm-core/src/provider.rs:31-32,130,195-245; HemantKArya_WSM/crates/wsm-core/src/suspend.rs:33"
+    }
+   ],
+   "unknowns": [
+    "Whether macOS Tahoe x86_64 boots at all under TCG with this CPU model. The repo has no TCG macOS test, only Alpine timings (RESULTS.md:10-18). CPU_MODEL ends with `enforce` and asks for +avx2/+aes/+xsaveopt; whether the macbox QEMU version's TCG supports all of these, or `enforce` aborts, is not in the source. Test it with `-cpu ...,enforce` on the target QEMU.",
+    "The exact contents of the shipped OpenCore templates (opencore-intel.img / opencore-amd.img: full config.plist, kexts, boot-args). They are release assets, not in the repo. Only the edits and the AMD patch list are documented. The OVMF_CODE/VARS provenance is 'bundled with the QEMU build' (OSX-KVM OVMF in the X2 experiments).",
+    "Whether the apple-gfx-pci device of reims-vgpu (aljus7/reims-vgpu, --enable-pvg) builds or runs on a Linux host with Vulkan. The build script is Windows/MSYS2-only and the repo never tests Linux.",
+    "The guest boot-args in the template beyond `-v keepsyms=1 serial=3 debug=0x108` (seen in a test string at build.rs:728) are not shown.",
+    "The contents of guest/lite/init.sh (115 lines: how the per-boot sshd_config and root login are prepared for lite) and of dav.rs (WebDAV implementation) were not read in detail.",
+    "Whether the WSM AMD kernel patches (SYSENTER NOP, cores_per_package, MSR patches) are needed or harmful under KVM. The docs only state that KVM widens SYSENTER MSRs (RESULTS.md:64). The rest is inference.",
+    "The repo has no XCUITest/accessibility, screenshot API, tap/swipe, or iOS-simulator handling. Its GUI support is only the reims-vgpu desktop window plus usb-kbd/usb-tablet devices, so nothing here covers macbox's iOS observe/control needs."
+   ],
+   "recommendation": "Use WSM as a design blueprint for a 'macOS build VM' backend in macbox. Do not copy its code: there is no LICENSE file, despite the Cargo `license = \\\"MIT\\\"` metadata.\n\nLinux/KVM translation (most of this is simpler than WSM):\n(1) accel: use `-accel kvm` (or `-enable-kvm`) instead of `whpx,hyperv=off`. None of the six WHPX patches are needed on KVM: KVM already migrates the in-kernel APIC, vcpu events and TSC, and kvmclock pauses time. Stock QEMU (with --enable-kvm) is fine for the headless profile.\n(2) CPU: keep a stable Intel-vendor model (Haswell-noTSX or the OSX-KVM-style `Skylake-Client,-hle,-rtm,kvm=on,vendor=GenuineIntel,+invtsc,vmware-cpuid-freq=on`) and never change it after a base is installed. On AMD Linux hosts you still need AMD_Vanilla patches, but likely not the WHPX-specific SYSENTER and cpuid-leaf-4 ones. Verify this empirically; it is not proven by WSM.\n(3) Suspend: migrate straight to a file instead of WSM's socket-drain workaround. Use QMP `stop`, then `migrate {\\\"uri\\\":\\\"file:/path/state.bin\\\"}` (QEMU >= 8.2), or `exec:cat > file` on older QEMU. Restore with `-incoming file:...` or `-incoming defer` + `migrate-incoming`, then `cont`. Keep WSM's freshness check (disk len+mtime, RAM, vCPUs) and the post-resume clock sync.\n(4) TCG: treat it as unsupported or best-effort. Nothing in the repo shows macOS booting under TCG, and TCG was 8.5x slower even on Alpine. Probe `/dev/kvm` and fail with a clear message, with an opt-in `--accel tcg` experimental path that drops `enforce` and the AVX2 flags if needed.\n(5) Inside a Linux sandbox, use unix sockets for QMP/serial (`-qmp unix:...,server=on,wait=off`, `-chardev socket,id=ser0,path=...,server=on,wait=off -serial chardev:ser0`) and slirp `hostfwd=tcp:127.0.0.1:<port>-:22`.\n\nSuggested Rust shape:\n- `struct MacVmSpec { name, base: PathBuf, disk: PathBuf, ovmf_code, ovmf_vars, opencore_img, ram_mib: u32, vcpus: u32, mac: [u8;6], smbios_serial, smbios_uuid, ssh_port: u16, qmp_sock, serial_sock, accel: Accel /* Kvm|Tcg */, incoming: Option<PathBuf> }`\n- `fn build_qemu_argv(spec: &MacVmSpec) -> Vec<String>`\n- `struct Qmp; impl Qmp { fn connect(sock: &Path, timeout: Duration) -> Result<Self>; fn execute(&mut self, cmd: &str, args: serde_json::Value) -> Result<serde_json::Value>; fn status(&mut self) -> Result<String> }` (skip async event lines; handshake with qmp_capabilities).\n- `fn suspend_to_file(qmp: &mut Qmp, state: &Path) -> Result<SaveStats>` (stop, migrate file:, poll query-migrate until completed/failed, quit).\n- `fn resume_from_file(spec: &MacVmSpec, state: &Path) -> Result<Child>` (spawn with -incoming, wait for paused|running, cont).\n- `fn wait_ssh_ready(port: u16, key: &Path, user: &str, probe: &str, limit: Duration) -> Result<()>` (4-byte `SSH-` banner check, then a bounded auth+probe).\n- `fn ssh_exec(target: &SshTarget, argv: &[String], stdin: impl Read) -> Result<ExecResult>` (use russh or ssh2 with a small pool; quote words like WSM's shell_join).\n- `fn write_config_disk(path: &Path, files: &[(&str, &[u8], u32)]) -> Result<()>` (ustar padded to 1 MiB, found in the guest by its first-block name).\n- `fn patch_opencore(img: &Path, id: &Identity, vcpus: u32, edits: impl FnOnce(&mut plist::Value)) -> Result<()>` (fatfs + plist on the ESP).\n- Base builder: a serial-console expect loop (`Console::wait_any(mark, patterns, timeout)`, `send(line + \\\"\\\\r\\\")`) driving single-user BaseSystem seed \u2192 startosinstall job disk \u2192 inject \u2192 `qemu-img convert -c`.\n\nKeep these WSM ideas: per-instance overlay on a read-only base, a config disk instead of cloud-init, the firstboot launchd service with a done-marker checked by the readiness probe, disabling S3/S4 plus `pmset sleep 0`, and remote-login TCC grants so SSH can reach protected folders.\n\nFor macbox's iOS-control features (screenshot/tap/UI tree), WSM gives nothing directly. Its QMP channel could serve `screendump` and `input-send-event` against usb-tablet/usb-kbd for macOS-guest GUI control, but that is outside what the repo implements.",
+   "key": "wsm"
+  },
+  {
+   "summary": "appium/WebDriverAgent (WDA) is an XCTest UI-test bundle. Its never-ending test, testRunner, starts an in-process HTTP server (default port 8100) that serves a WebDriver/W3C-style JSON API with WDA-specific /wda/* extensions, plus a raw MJPEG screen stream (default port 9100). Every JSON reply uses the same envelope: {\"sessionId\": <id or null>, \"value\": ...}. Errors set a non-200 HTTP status and put {\"error\",\"message\",\"traceback\"} inside \"value\". Routes need a session unless they are registered with .withoutSession. A session route is served at /session/:sessionID/<path>; a .withoutSession route is served at /<path>. Many routes are registered both ways. WDA has no route that installs an app: it can only launch, activate, terminate and query apps that are already installed (by bundleId), plus launchUnattached through LSApplicationWorkspace. For macbox this means installing has to happen elsewhere (for example in the vphone-linux or device-side tooling), while WDA covers screenshot, tap, swipe, type, UI tree and app lifecycle.",
+   "facts": [
+    {
+     "topic": "server/port",
+     "fact": "HTTP API default port range starts at 8100 and covers 100 ports (DefaultStartingPort=8100, DefaultPortRange=100). WDA tries each port in turn until one binds.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Utilities/FBConfiguration.m:26-28, WebDriverAgentLib/Routing/FBWebServer.m:93-111"
+    },
+    {
+     "topic": "server/port",
+     "fact": "Port override order: the process argument `--port <n>` is checked first, then the environment variable USE_PORT. Either one fixes a single port. The environment variable USE_IP picks the interface to bind to.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Utilities/FBConfiguration.m:123-146,465-474"
+    },
+    {
+     "topic": "server/port",
+     "fact": "At startup WDA logs its URL as `ServerURLHere->http://<ip>:<port><-ServerURLHere`, which can be parsed to discover the URL. The host is USE_IP, else the wifi IP, else 127.0.0.1.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Routing/FBWebServer.m:29-30,125-126"
+    },
+    {
+     "topic": "server/extra routes",
+     "fact": "GET /health (standalone) returns HTML `<!DOCTYPE html><html><title>Health Check</title><body><p>I-AM-ALIVE</p></body></html>`. GET /wda/shutdown returns the plain string \"Shutting down\" and then stops the server. GET /calibrate is deprecated.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Routing/FBWebServer.m:269-303"
+    },
+    {
+     "topic": "runner",
+     "fact": "The server is started from the XCTest method -[UITestingUITests testRunner], which runs `[[FBWebServer alloc] init]` and then `startServing`. WDA therefore has to be run as an XCUITest (XCTest runtime / testmanagerd), not as a plain app. setUp reads the environment variables ENABLE_AUTOMATIC_SCREEN_RECORDINGS and ENABLE_AUTOMATIC_SCREENSHOTS.",
+     "source": "appium_WebDriverAgent/WebDriverAgentRunner/UITestingUITests.m:1-80"
+    },
+    {
+     "topic": "routing/session prefix",
+     "fact": "FBRoute GET/POST/DELETE default to requiresSession=YES, and their path is prefixed with `/session/:sessionID`. `.withoutSession` sets requiresSession=NO and drops the prefix. The empty path \"\" maps to `/session/:sessionID` (GET returns session info; DELETE deletes the session).",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Routing/FBRoute.m:29,86-121,124-128"
+    },
+    {
+     "topic": "routing/invalid session",
+     "fact": "A session route called with an unknown sessionID raises FBSessionDoesNotExistException, which maps to noSuchDriver: HTTP 404, error \"invalid session id\".",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Routing/FBRoute.m:153-172; WebDriverAgentLib/Routing/FBExceptionHandler.m:22-24; WebDriverAgentLib/Routing/FBCommandStatus.m:76,75-76(msg list)"
+    },
+    {
+     "topic": "request parsing",
+     "fact": "The request body is parsed as JSON into `request.arguments`; invalid or empty JSON becomes {}. Query string items and path params (for example sessionID, uuid, and query `format`) go into `request.parameters`.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Routing/FBWebServer.m:244-249; WebDriverAgentLib/Routing/FBHTTPServer.m:669-682"
+    },
+    {
+     "topic": "response envelope",
+     "fact": "Every JSON response is {\"sessionId\": activeSession.identifier or null, \"value\": <value or null>}. On error, value = {\"error\": <string>, \"message\": <string or \"\">, \"traceback\": <string or \"\">}. Headers: Content-Type `application/json;charset=UTF-8`, pretty-printed JSON. The HTTP status comes from the command status.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Routing/FBResponsePayload.m:107-122; WebDriverAgentLib/Routing/FBResponseJSONPayload.m:39-55"
+    },
+    {
+     "topic": "error codes",
+     "fact": "error string -> HTTP status: \"unknown error\" 500; \"unable to capture screen\" 500; \"no such element\" 404; \"invalid element state\" 400; \"invalid argument\" 400; \"stale element reference\" 404; \"invalid selector\" 400; \"no such alert\" 404; \"unexpected alert open\" 500; \"unknown method\" 405; \"session not created\" 500; \"invalid coordinates\" 400; \"unsupported operation\" 500; \"unknown command\" 404; \"timeout\" 408; \"element not visible\" 400; \"invalid session id\" 404.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Routing/FBCommandStatus.m:11-78"
+    },
+    {
+     "topic": "unknown routes",
+     "fact": "Unmatched GET/POST/DELETE /* (no session needed) returns the \"unknown command\" error with HTTP 404.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBUnknownCommands.m:26-29; WebDriverAgentLib/Routing/FBCommandStatus.m:64-65"
+    },
+    {
+     "topic": "GET /status",
+     "fact": "Registered as GET /status, withoutSession and standalone. value = {\"ready\":true, \"message\":\"WebDriverAgent is ready to accept commands\", \"state\":\"success\", \"os\":{\"name\",\"version\",\"sdkVersion\",\"testmanagerdVersion\"}, \"ios\":{\"simulatorVersion\" (simulator only), \"ip\": wifiIP or null}, \"build\":{\"time\",\"productBundleIdentifier\" (default com.facebook.WebDriverAgentRunner, or env WDA_PRODUCT_BUNDLE_IDENTIFIER), optional \"upgradedAt\", optional \"version\"}, \"device\": \"iphone\"|\"ipad\"|\"apple tv\"|\"Unknown\"}. The top-level sessionId is the active session or null.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBSessionCommands.m:52,173-229,459-470"
+    },
+    {
+     "topic": "GET /wda/healthcheck",
+     "fact": "Session not required. Returns value null on OK, or \"unknown error\" \"Health check failed\".",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBSessionCommands.m:55,231-237"
+    },
+    {
+     "topic": "POST /session",
+     "fact": "Session not required. The body must contain a \"capabilities\" dictionary, otherwise HTTP 500 \"session not created\" with message \"'capabilities' is mandatory to create a new session\". Capabilities are W3C {\"alwaysMatch\":{...},\"firstMatch\":[{...}]}, and the `appium:` prefix is stripped. Example: {\"capabilities\":{\"alwaysMatch\":{\"bundleId\":\"com.x.y\",\"arguments\":[],\"environment\":{},\"shouldWaitForQuiescence\":true,\"forceAppLaunch\":true}}}. Creating a session kills any existing one first.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBSessionCommands.m:44,91-127,247-260; WebDriverAgentLib/Utilities/FBProtocolHelpers.m:16-19,119-145"
+    },
+    {
+     "topic": "POST /session response",
+     "fact": "value = {\"sessionId\": <id>, \"capabilities\": {\"device\": \"iphone\"|..., \"sdkVersion\": <iOS version>}}. The id also appears in the top-level envelope \"sessionId\", so read value.sessionId (or the top-level sessionId).",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBSessionCommands.m:126,446-453,474-489; WebDriverAgentLib/Routing/FBResponsePayload.m:109"
+    },
+    {
+     "topic": "session capabilities",
+     "fact": "Capability keys: bundleId, initialUrl, forceAppLaunch (default true), shouldWaitForQuiescence (default true), arguments, environment, appLaunchStateTimeoutSec, maxTypingFrequency, shouldUseSingletonTestManager, disableAutomaticScreenshots, shouldTerminateApp, eventloopIdleDelaySec, useNativeCachingStrategy, forceSimulatorSoftwareKeyboardPresence, plus settings such as shouldUseCompactResponses, elementResponseAttributes, waitForIdleTimeout, accessibilityDeadline and defaultAlertAction. Omitting bundleId creates a session with no app under test.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Utilities/FBCapabilities.m:11-24; WebDriverAgentLib/Commands/FBSessionCommands.m:262-358"
+    },
+    {
+     "topic": "session lifecycle",
+     "fact": "GET /session/:id returns the session info. DELETE /session/:id (standalone) kills the session and returns value null.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBSessionCommands.m:50-51,162-171"
+    },
+    {
+     "topic": "screenshot",
+     "fact": "GET /screenshot (no session) and GET /session/:id/screenshot are both standalone. value = base64 string (NSDataBase64EncodingOptions 0, no line breaks) of a PNG image. The capture is re-encoded to PNG through FBImageProcessor with uti UTTypePNG. Failure returns HTTP 500 \"unable to capture screen\".",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBScreenshotCommands.m:21-22,29-38; WebDriverAgentLib/Categories/XCUIDevice+FBHelpers.m:196-200; WebDriverAgentLib/Utilities/FBScreenshot.m:48-95"
+    },
+    {
+     "topic": "screenshot quality",
+     "fact": "Setting screenshotQuality: 1 or 2 = JPEG source, 3 = HEIC source, other values = PNG. The default is 3. The final output is still re-encoded as PNG.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Utilities/FBScreenshot.m:48-59,90; WebDriverAgentLib/Utilities/FBConfiguration.m:346"
+    },
+    {
+     "topic": "tap",
+     "fact": "POST /session/:id/wda/tap (session required; there is NO /wda/tap/0 route and no session-less variant). Body {\"x\":<num>,\"y\":<num>} in screen points relative to the active app. If both are omitted it taps the app or element itself. Sending only one of x/y gives HTTP 400 \"invalid argument\" \"Both x and y coordinates must be provided\". The element variant is POST /session/:id/wda/element/:uuid/tap. Success value is null.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBElementCommands.m:118-119,502-512,699-772"
+    },
+    {
+     "topic": "doubleTap/touchAndHold",
+     "fact": "POST /session/:id/wda/doubleTap takes {\"x\",\"y\"}. POST /session/:id/wda/touchAndHold takes {\"x\",\"y\",\"duration\": seconds}.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBElementCommands.m:90-102,302-343"
+    },
+    {
+     "topic": "drag/swipe",
+     "fact": "POST /session/:id/wda/dragfromtoforduration takes body {\"fromX\",\"fromY\",\"toX\",\"toY\",\"duration\"}. duration is in SECONDS and is the press duration before the drag. Coordinates are relative to the active app (the element variant uses /wda/element/:uuid/dragfromtoforduration). Errors return HTTP 400 \"invalid element state\".",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBElementCommands.m:109-110,449-478"
+    },
+    {
+     "topic": "swipe by direction",
+     "fact": "POST /session/:id/wda/swipe takes {\"direction\":\"up\"|\"down\"|\"left\"|\"right\", optional \"velocity\", optional \"x\",\"y\"}. A missing direction gives HTTP 400 \"Missing 'direction' parameter\".",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBElementCommands.m:81-82,480-500"
+    },
+    {
+     "topic": "W3C actions",
+     "fact": "POST /session/:id/actions (session required) takes body {\"actions\":[{\"type\":\"pointer\",\"id\":\"finger1\",\"parameters\":{\"pointerType\":\"touch\"},\"actions\":[{\"type\":\"pointerMove\",\"duration\":0,\"x\":100,\"y\":200},{\"type\":\"pointerDown\",\"button\":0},{\"type\":\"pause\",\"duration\":100},{\"type\":\"pointerMove\",\"duration\":500,\"x\":100,\"y\":600},{\"type\":\"pointerUp\",\"button\":0}]}]}. Source types: pointer, key, none. Pointer item types: pointerMove, pointerDown, pointerUp, pointerCancel, pause. Key item types: keyDown, keyUp. pointerType is mouse, pen or touch. origin defaults to \"viewport\"; \"pointer\" or an element dict are also accepted. Durations are in milliseconds. Failure returns HTTP 500 \"unknown error\".",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBTouchActionCommands.m:24,30-39; WebDriverAgentLib/Utilities/FBW3CActionsSynthesizer.m:35-65,295,359; WebDriverAgentLib/Utilities/FBW3CActionsHelpers.m:16,32-45"
+    },
+    {
+     "topic": "typing",
+     "fact": "POST /session/:id/wda/keys (session required) takes {\"value\":[\"h\",\"ello\"], optional \"frequency\": int}. The array is joined with \"\" and typed into the focused element through FBTypeText. Errors return HTTP 400 \"invalid element state\". Element-specific typing is POST /session/:id/element/:uuid/value.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBElementCommands.m:67,123,554-564"
+    },
+    {
+     "topic": "pressButton",
+     "fact": "POST /session/:id/wda/pressButton (session required) takes {\"name\":<string, case-insensitive>, optional \"duration\" (used on tvOS only)}. iOS names: \"home\" always. \"volumeup\" and \"volumedown\" on real devices only (not simulator). \"action\" and \"camera\" only where the hardware has them. An unsupported name returns HTTP 500 \"unknown error\" listing the supported buttons.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBCustomCommands.m:69,344-353; WebDriverAgentLib/Categories/XCUIDevice+FBHelpers.m:61-86,313-356"
+    },
+    {
+     "topic": "homescreen",
+     "fact": "POST /wda/homescreen has NO session variant registered (withoutSession only), so call it with no /session prefix. Body {}. It switches to the system app (SpringBoard). Success value is null; failure returns HTTP 500 \"unknown error\".",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBCustomCommands.m:47,119-127; WebDriverAgentLib/Categories/XCUIDevice+FBHelpers.m:137-140"
+    },
+    {
+     "topic": "lock/unlock",
+     "fact": "POST /wda/lock and POST /wda/unlock, and GET /wda/locked, exist both with and without a session.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBCustomCommands.m:50-55"
+    },
+    {
+     "topic": "apps launch",
+     "fact": "POST /session/:id/wda/apps/launch takes {\"bundleId\":<str>, optional \"shouldWaitForQuiescence\":bool, optional \"arguments\":[str], optional \"environment\":{str:str}, optional \"asAppUnderTest\":bool}. Success value is null.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBSessionCommands.m:45,129-137"
+    },
+    {
+     "topic": "apps activate/terminate/state/list",
+     "fact": "POST /session/:id/wda/apps/activate takes {\"bundleId\"} and returns value null. POST /session/:id/wda/apps/terminate takes {\"bundleId\"} and returns value true if the app was running and was terminated, else false. POST /session/:id/wda/apps/state takes {\"bundleId\"} and returns an integer XCUIApplicationState (the source compares states >= RunningBackground/RunningForeground). GET /session/:id/wda/apps/list returns the active apps info.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBSessionCommands.m:46-49,139-160; WebDriverAgentLib/Routing/FBSession.m:475-498"
+    },
+    {
+     "topic": "launchUnattached",
+     "fact": "POST /wda/apps/launchUnattached (session not required) takes {\"bundleId\"} and launches through LSApplicationWorkspace. Failure returns HTTP 500 \"LSApplicationWorkspace failed to launch app\".",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBCustomCommands.m:78,412-419"
+    },
+    {
+     "topic": "open URL",
+     "fact": "POST /session/:id/url takes {\"url\":<str>, optional \"bundleId\", optional \"idleTimeoutMs\"}. A missing url gives HTTP 400 \"URL is required\".",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBSessionCommands.m:43,66-89"
+    },
+    {
+     "topic": "activeAppInfo",
+     "fact": "GET /wda/activeAppInfo (with or without a session) returns value {\"pid\":int, \"bundleId\":str, \"name\":str or \"unknown\", \"processArguments\":{...}}.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBCustomCommands.m:60-61,255-267"
+    },
+    {
+     "topic": "page source",
+     "fact": "GET /source?format=json (with or without a session). format may be xml (the default), json or description, case-insensitive; any other value gives HTTP 400. Optional query parameter excluded_attributes is a comma-separated list. scope applies to xml only. Uses session.activeApplication, falling back to XCUIApplication.fb_activeApplication.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBDebugCommands.m:26-27,36-72"
+    },
+    {
+     "topic": "page source JSON node",
+     "fact": "Each node has: \"type\" (element type with the XCUIElementType prefix removed, for example \"Button\", \"Application\"), \"rawIdentifier\" (str or null), \"name\" (str or null), \"value\" (str or null), \"label\" (str or null), \"rect\" {\"x\",\"y\",\"width\",\"height\"} (numbers), \"customActions\" (str or null). It also has these STRING-valued attributes: \"frame\" (NSStringFromCGRect, for example \"{{0, 0}, {390, 844}}\"), \"nativeFrame\", \"traits\", \"isEnabled\", \"isVisible\", \"isAccessible\", \"isNativeAccessibilityElement\", \"isFocused\" (the booleans are serialised as the strings \"0\"/\"1\"), \"placeholderValue\" (text inputs only), and \"minValue\"/\"maxValue\" (slider-like elements only). \"children\" is an array present only when the node has children. The keys passed to excluded_attributes are the unprefixed names (enabled, visible, accessible, nativeAccessibilityElement, focused, frame, nativeFrame, traits, placeholderValue, minValue, maxValue).",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Categories/XCUIApplication+FBHelpers.m:44-61,190-312; WebDriverAgentLib/Categories/XCUIElement+FBWebDriverAttributes.m:283-291; WebDriverAgentLib/Utilities/FBElementTypeTransformer.m:18,144-147"
+    },
+    {
+     "topic": "accessible source",
+     "fact": "GET /wda/accessibleSource (with or without a session) returns a reduced tree from accessibilityInfoForElement with keys value, label, type, rawIdentifier, name and children.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBDebugCommands.m:28-29,74-79; WebDriverAgentLib/Categories/XCUIApplication+FBHelpers.m:314-345"
+    },
+    {
+     "topic": "window size",
+     "fact": "GET /window/size (no session) and GET /session/:id/window/size return value {\"width\",\"height\"} in points, adjusted for orientation. GET /session/:id/window/rect (session only) returns {\"x\",\"y\",\"width\",\"height\"}.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBElementCommands.m:57-59,566-599"
+    },
+    {
+     "topic": "screen info",
+     "fact": "GET /wda/screen (with or without a session) returns value {\"screenSize\":{\"width\",\"height\"}, \"statusBarSize\":{\"width\",\"height\"}, \"displayId\":int, \"scale\":float}. Multiply by scale to convert points to the screenshot's pixels.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBCustomCommands.m:56-57,164-219"
+    },
+    {
+     "topic": "device info",
+     "fact": "GET /wda/device/info (with or without a session) returns {currentLocale, timeZone, name, model, uuid, userInterfaceIdiom, userInterfaceStyle, isSimulator, thermalState}.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBCustomCommands.m:83,85,526-559"
+    },
+    {
+     "topic": "find elements",
+     "fact": "POST /session/:id/element and POST /session/:id/elements, plus element sub-routes /element/:uuid/{click,value,clear,rect,text,attribute/:name,...}. Element references are {\"element-6066-11e4-a52e-4f735466cecf\":uuid, \"ELEMENT\":uuid}.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBFindElementCommands.m:41-49; WebDriverAgentLib/Commands/FBElementCommands.m:60-73; WebDriverAgentLib/Utilities/FBProtocolHelpers.m:13-26"
+    },
+    {
+     "topic": "settings",
+     "fact": "GET /session/:id/appium/settings and POST /session/:id/appium/settings with {\"settings\":{...}}. The POST returns the current settings. Keys include mjpegServerScreenshotQuality, mjpegServerFramerate, mjpegScalingFactor, mjpegFixOrientation, screenshotQuality, snapshotMaxDepth, defaultActiveApplication, waitForIdleTimeout, animationCoolOffTimeout, maxTypingFrequency, respectSystemAlerts and others.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBSessionCommands.m:58-59,239-255; WebDriverAgentLib/Utilities/FBSettings.m:11-45"
+    },
+    {
+     "topic": "MJPEG stream",
+     "fact": "A separate raw TCP server on port 9100 by default. Override with the argument `--mjpeg-server-port <n>`, else the environment variable MJPEG_SERVER_PORT. It binds to USE_IP when that is set, otherwise to all interfaces. Environment MJPEG_SCALING_FACTOR (percent) and MJPEG_SERVER_SCREENSHOT_QUALITY are read at init.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Utilities/FBConfiguration.m:27,148-161,454-463; WebDriverAgentLib/Routing/FBWebServer.m:130-148,167-178"
+    },
+    {
+     "topic": "MJPEG protocol",
+     "fact": "After the client sends any bytes (any HTTP GET), the server writes `HTTP/1.0 200 OK\\r\\nServer: WDA MJPEG Server\\r\\nConnection: close\\r\\nMax-Age: 0\\r\\nExpires: 0\\r\\nCache-Control: no-cache, private\\r\\nPragma: no-cache\\r\\nContent-Type: multipart/x-mixed-replace; boundary=--BoundaryString\\r\\n\\r\\n`. Then each frame is `--BoundaryString\\r\\nContent-type: image/jpeg\\r\\nContent-Length: <n>\\r\\n\\r\\n<jpeg bytes>\\r\\n\\r\\n`.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Utilities/FBMjpegServer.m:32,151-154,198-216"
+    },
+    {
+     "topic": "MJPEG defaults",
+     "fact": "mjpegScalingFactor=100 (percent), mjpegServerScreenshotQuality=25, mjpegServerFramerate=10. The frame rate is capped at MAX_FPS=60, and 0 means 60. At most 4 pending frames per client, after which frames are dropped. Failed captures back off for 1 to 10 seconds.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Utilities/FBConfiguration.m:64-66; WebDriverAgentLib/Utilities/FBMjpegServer.m:24-38,105-106,136"
+    },
+    {
+     "topic": "app install",
+     "fact": "There is no install route. A case-insensitive grep for install/installApp in WebDriverAgentLib/Commands, WebDriverAgentLib/Routing and WebDriverAgentRunner finds only a comment in FBExceptions.h about the application not being installed. WDA can only launch, activate and terminate already-installed bundle IDs.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Routing/FBExceptions.h:54; WebDriverAgentLib/Commands/FBSessionCommands.m:43-59"
+    },
+    {
+     "topic": "video",
+     "fact": "POST /wda/video/start, POST /wda/video/stop and GET /wda/video exist both with and without a session.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBVideoCommands.m:27-33"
+    },
+    {
+     "topic": "alerts",
+     "fact": "GET /alert/text, POST /alert/accept and POST /alert/dismiss exist both with and without a session. POST /alert/text and GET /wda/alert/buttons need a session.",
+     "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBAlertViewCommands.m:24-31"
+    }
+   ],
+   "unknowns": [
+    "Whether WDA can run at all inside vphone-linux. It is an XCUITest bundle that needs the XCTest runtime and testmanagerd (it reports testmanagerdVersion), normally started with xcodebuild test or a tool like go-ios/tidevice. This repo does not show how to start it without Xcode or macOS.",
+    "The exact numeric values of XCUIApplicationState returned by /wda/apps/state. They come from Apple's XCTest headers and are not defined in this repo.",
+    "The exact shape of each element in GET /wda/apps/list (XCUIApplication fb_activeAppsInfo) was not read.",
+    "How FBTypeText handles special keys (for example the Unicode WebDriver key codes such as \ue007 for Enter) inside the /wda/keys value array was not verified.",
+    "No /wda/tap/0 route exists in this version. Older WDA forks had /wda/tap/:uuid; this repo uses /wda/tap and /wda/element/:uuid/tap.",
+    "There is no documented or official way to install an IPA through WDA. Installing must use another channel (installd/AFC through usbmuxd, ideviceinstaller, or vphone-specific tooling)."
+   ],
+   "recommendation": "Build a small `wda` client module in Rust on reqwest (blocking or tokio) plus serde_json.\n\n1. Envelope: `#[derive(Deserialize)] struct WdaResp<T> { #[serde(rename=\"sessionId\")] session_id: Option<String>, value: T }`. On a non-2xx status, parse `value` as `struct WdaErr { error: String, message: String, traceback: String }` into `enum WdaError { InvalidSessionId, NoSuchElement, InvalidArgument(String), Unknown(String), Http(u16, String) }`. If the error is \"invalid session id\" (HTTP 404), recreate the session once and retry.\n\n2. Client struct: `pub struct Wda { base: Url /* http://127.0.0.1:8100 */, mjpeg_port: u16 /* 9100 */, session: Mutex<Option<String>> }`.\n\n3. Functions:\n- `fn status(&self) -> Result<Value>` calls GET /status (no session). Also use it as the readiness poll.\n- `fn ensure_session(&self, bundle_id: Option<&str>) -> Result<String>` POSTs /session with `{\"capabilities\":{\"alwaysMatch\":{\"bundleId\":..,\"shouldWaitForQuiescence\":false}}}` and reads `value.sessionId`.\n- `fn screenshot_png(&self) -> Result<Vec<u8>>` calls GET /screenshot (no session needed) and base64-decodes `value`. The result is PNG, in pixels at device scale.\n- `fn window_size(&self) -> Result<(f64,f64)>` calls GET /window/size.\n- `fn screen(&self) -> Result<ScreenInfo{width,height,scale}>` calls GET /wda/screen. Use the scale to map screenshot pixels to tap points.\n- `fn tap(&self, x: f64, y: f64)` POSTs /session/{sid}/wda/tap with `{\"x\",\"y\"}` in POINTS.\n- `fn swipe(&self, x1,y1,x2,y2, dur_s: f64)` POSTs /session/{sid}/wda/dragfromtoforduration with `{\"fromX\",\"fromY\",\"toX\",\"toY\",\"duration\"}`. dur_s is the press duration in seconds; 0.1 to 0.5 works well.\n- `fn actions(&self, v: Value)` POSTs /session/{sid}/actions for precise W3C gestures (durations in ms).\n- `fn type_text(&self, s: &str)` POSTs /session/{sid}/wda/keys with `{\"value\":[s]}`.\n- `fn press_button(&self, name: &str)` POSTs /session/{sid}/wda/pressButton with `{\"name\":\"home\"}`. Note that volumeup/volumedown are not available on simulator.\n- `fn home(&self)` POSTs /wda/homescreen with no session prefix and body `{}`.\n- `fn launch(&self, bundle: &str, args: &[String], env: &HashMap<String,String>)` POSTs /session/{sid}/wda/apps/launch with `{\"bundleId\",\"arguments\",\"environment\"}`.\n- `fn activate(&self, bundle)` POSTs /session/{sid}/wda/apps/activate.\n- `fn terminate(&self, bundle) -> bool` POSTs /session/{sid}/wda/apps/terminate.\n- `fn app_state(&self, bundle) -> u64` POSTs /session/{sid}/wda/apps/state.\n- `fn active_app(&self)` calls GET /wda/activeAppInfo.\n- `fn ui_tree(&self) -> Result<UiNode>` calls GET /source?format=json, with optional `&excluded_attributes=...`.\n\n4. Tree type: `struct UiNode { #[serde(rename=\"type\")] kind: String, name: Option<String>, label: Option<String>, value: Option<String>, #[serde(rename=\"rawIdentifier\")] raw_identifier: Option<String>, rect: Rect{x,y,width,height: f64}, #[serde(rename=\"isEnabled\")] is_enabled: Option<String>, #[serde(rename=\"isVisible\")] is_visible: Option<String>, #[serde(default)] children: Vec<UiNode> }`. The is* flags are the STRINGS \"0\"/\"1\", not booleans; convert with `== \"1\"`.\n\n5. MJPEG: `fn mjpeg_stream(&self) -> impl Stream<Item=Vec<u8>>`. Open TCP to port 9100, send `GET / HTTP/1.0\\r\\n\\r\\n`, skip the response headers, then repeatedly read `--BoundaryString\\r\\n` and the part headers, parse Content-Length, read that many JPEG bytes, and consume the trailing `\\r\\n\\r\\n`.\n\n6. Install is NOT part of WDA. Implement `install_ipa` separately through the vphone/device channel (for example an AFC+installd implementation or vphone-linux tooling), and keep WDA for observe and control only.\n\n7. Readiness: either poll GET /status until value.ready==true, or scrape the runner log for the `ServerURLHere->...<-ServerURLHere` marker to find the port when USE_PORT/--port is not set.",
+   "key": "webdriveragent"
+  }
+ ],
+ "critic": {
+  "corrections": [
+   {
+    "key": "rcodesign",
+    "issue": "The scope syntax is wrong. The report lists the documented scope as `main`, but the parser only accepts `@main` for the main scope. A bare `main:` prefix is parsed as a bundle-relative Path scope.",
+    "corrected_fact": "split_scoped_value splits on the first ':'. A value with no colon gets scope \"@main\". SettingsScope::try_from treats only the exact string \"@main\" as Main. Any other '@'-prefixed string is a multi-arch index or cpu_type, and everything else is a Path, optionally `path@<arch>`. So macbox must pass `-e @main:/abs/ent.plist`, never `-e main:...`. A bare path with no colon also works, but only if the path itself has no ':' in it. The doc comment at cli/mod.rs:2176 that says `main` is stale.",
+    "source": "indygreg_apple-platform-rs/apple-codesign/src/cli/mod.rs:1193-1203; apple-codesign/src/signing_settings.rs:184-212"
+   },
+   {
+    "key": "vphone-linux",
+    "issue": "Gap: how the host reaches WDA or any TCP port in the guest. The report says networking is unverifiable because the submodules are empty, and does not mention that the launcher forwards extra QEMU args.",
+    "corrected_fact": "run-vphone.sh appends \"$@\" after its own args (`exec \"$QEMU\" -M \"$machine\" \"${args[@]}\" \"$@\"`), so extra QEMU flags pass straight through. vphone-ios-runner uses this to add `-nic \"user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:${WDA_PORT}-:8100\"`, and WDA then answers on http://127.0.0.1:$WDA_PORT. An equivalent form is `-netdev user,id=n0,hostfwd=tcp:127.0.0.1:8100-:8100 -device virtio-net-pci,netdev=n0,romfile=`. vphone-linux's README still lists networking as 'Untested'.",
+    "source": "YahiaAngelo_vphone-linux/run-vphone.sh:239,241; YahiaAngelo_vphone-linux/README.md:126; sarut0bi_vphone-ios-runner/ci/vphone-ci-run.sh:143-147; sarut0bi_vphone-ios-runner/perf/gcp/criu-try.sh:39-40"
+   },
+   {
+    "key": "vphone-ios-runner",
+    "issue": "apps.launch params are listed as unknown, but they are present in vphone-linux.",
+    "corrected_fact": "apps.launch takes params {\"bundle_id\": \"<id>\"} plus an optional \"url\" (e.g. calshow://). Passing a URL skips vphoned's slow running-apps listing.",
+    "source": "YahiaAngelo_vphone-linux/tools/install-ipa.py:86-88; YahiaAngelo_vphone-linux/tools/switch-latency.sh:11; YahiaAngelo_vphone-linux/docs/TOOLS.md:88"
+   },
+   {
+    "key": "vphone-ios-runner",
+    "issue": "It is listed as unknown whether vphoned has screenshot or input RPCs.",
+    "corrected_fact": "vphoned has them. screen.screenshot with params {} returns result.data as a base64 JPEG; the client uses timeout=60. input.tap takes {x,y} in points. input.swipe takes {x1,y1,x2,y2,seconds,steps}, e.g. seconds=.7, steps=20. input.button takes {name}. device.screen returns {width,height}, e.g. {\"width\":430,\"height\":932}.",
+    "source": "YahiaAngelo_vphone-linux/tools/window/vphone-window.py:315-331; YahiaAngelo_vphone-linux/docs/APP-DEVELOPMENT.md:139-141; YahiaAngelo_vphone-linux/tools/window/test_vsock.py:294"
+   },
+   {
+    "key": "vphone-linux",
+    "issue": "The logs.syslog entry leaves out the server-side cap on `seconds`.",
+    "corrected_fact": "logs.syslog takes params {seconds, process, max_lines}; app-logs.py uses max_lines=5000. It returns {entries:[{date,level,subsystem,category,message}], truncated}. vphoned rejects seconds outside 0.1-60 with \"seconds must be 0.1\u201360\", so longer captures need repeated calls of 60 s or less. Set the client socket timeout to seconds+60.",
+    "source": "YahiaAngelo_vphone-linux/tools/app-logs.py:45-80; sarut0bi_vphone-ios-runner/docs/05-pitfalls.md:39"
+   },
+   {
+    "key": "vphone-ios-runner",
+    "issue": "The recommendation says to use 'POST /wda/tap for coordinates' with no session prefix. That route is session-only.",
+    "corrected_fact": "Tap is POST /session/{sid}/wda/tap with body {x,y} in points. The route is registered without .withoutSession, so the bare /wda/tap returns 404 'unknown command'. Screenshots can use the session-less GET /screenshot; the runner itself uses GET {S}/screenshot. Every WDA request with a body must carry Content-Length, because WDA rejects chunked bodies with 'Transfer-Encoding is not supported'.",
+    "source": "appium_WebDriverAgent/WebDriverAgentLib/Commands/FBElementCommands.m:119; sarut0bi_vphone-ios-runner/tests/http.mjs:12-15; sarut0bi_vphone-ios-runner/tests/testapp.mjs:76"
+   },
+   {
+    "key": "vphone-linux",
+    "issue": "Several details of the vphoned HTTP framing are imprecise: when to send Content-Type, how to read the response, and how hybrid-vsock replies are framed.",
+    "corrected_fact": "Content-Type and Content-Length are sent only when there is a body; GET /v1/health sends just the Host and Connection: close headers. In UDS hybrid mode the 'OK <n>' line arrives in front of the HTTP status line, and vphoned.sh strips everything up to the first blank line. Stop reading at Content-Length and do not wait for EOF: vphoned keeps the socket open for about 30 s after replying. Python guest-read.py reads to EOF and only works because of its 600 s timeout. GET /v1/files/content closes without a reply after its first 64 KiB chunk.",
+    "source": "YahiaAngelo_vphone-linux/tools/vphoned.sh:11-12,30-39; YahiaAngelo_vphone-linux/tools/window/vphone-window.py:129-131; YahiaAngelo_vphone-linux/tools/guest-read.py:1-3; sarut0bi_vphone-ios-runner/docs/05-pitfalls.md:37"
+   },
+   {
+    "key": "vphone-linux",
+    "issue": "The install path and the xtool output path were not tied together end to end.",
+    "corrected_fact": "Running `xtool dev build --ipa` in the package directory writes xtool/<Product>.ipa, unsigned. install-ipa.py uploads it with PUT /v1/files/content?path=/var/root/Library/Caches/<basename>.ipa, then calls apps.install {path}, where vphoned signs the app in the guest, then apps.launch {bundle_id}. Use `dev build --ipa`, not `dev run`. xtool persists the artifact to URL(\"xtool\")/<lastPathComponent>.",
+    "source": "YahiaAngelo_vphone-linux/docs/APP-DEVELOPMENT.md:77-92; YahiaAngelo_vphone-linux/tools/install-ipa.py:71-88; xtool-org_xtool/Sources/PackLib/Packer.swift:130; xtool-org_xtool/Sources/XToolSupport/DevCommand.swift:184"
+   },
+   {
+    "key": "vphone-linux",
+    "issue": "The QMP fallback details were checked against the source. They are correct but missing optional parameters.",
+    "corrected_fact": "qmp.py swipe takes optional MS (default 300) and STEPS (default 20), and sends an abs move followed by a 50 ms sleep before pressing. Its `key` op sends one send-key per qcode with 0.3 s between them. Home is a middle-button press, a 0.1 s sleep, then release. The coordinate grid is fixed at W,H = 1290,2796 and scaled to 0..32767.",
+    "source": "YahiaAngelo_vphone-linux/tools/qmp.py:16,41-86"
+   }
+  ],
+  "still_unknown": [
+   "How to build or obtain a WDA build and wda.xctestconfiguration without macOS. The runner takes a prebuilt WDA and an NSKeyedArchiver config built on macOS (docs/03-webdriveragent.md:53-60), and the config must come from the same Xcode as the DDI. Neither repo shows how to produce it on Linux.",
+   "Neither repo has a vphoned RPC for the UI hierarchy, accessibility or text typing. The UI tree and typing are only available through WDA (GET /source?format=json, POST /session/{sid}/wda/keys) or QMP send-key qcodes.",
+   "The shape of the GET /v1/device and device.snapshot responses, and the full vphoned method catalog. The server source and vphone-cli's vphoned_http_api.md are not in the checked-out repos.",
+   "The resolution and scale of screen.screenshot's JPEG, and whether it accepts quality or format params.",
+   "The numeric values of WDA's XCUIApplicationState come from Apple headers and are not in the repo.",
+   "Whether QMP screendump returns real frames under GFX=1 WINDOW=0 headless with lavapipe. The runner only uses screendump to write a .ppm, which suggests it works but is not an explicit test.",
+   "The exact Linux socket option constants for SO_VM_SOCKETS_BUFFER_MAX_SIZE (2) and SO_VM_SOCKETS_BUFFER_SIZE (0) come from socat args and Python's socket module names. Neither repo states the numeric mapping from kernel headers.",
+   "rmcp 3.13.0 has not been compiled or checked against crates.io."
+  ]
+ }
+}

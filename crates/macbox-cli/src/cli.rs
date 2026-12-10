@@ -1,0 +1,525 @@
+//! Command-line surface (clap derive).
+
+use std::net::SocketAddr;
+use std::path::PathBuf;
+
+use clap::{ArgAction, Args, Parser, Subcommand, ValueEnum};
+
+/// Build, sign and drive Apple apps from a Linux sandbox.
+#[derive(Debug, Parser)]
+#[command(name = "macbox", version, about, propagate_version = true)]
+pub struct Cli {
+    /// Path to macbox.toml (default: ./macbox.toml, $MACBOX_CONFIG, ~/.config/macbox/macbox.toml).
+    #[arg(long, global = true, value_name = "PATH")]
+    pub config: Option<PathBuf>,
+
+    /// Device backend for device commands.
+    #[arg(long, global = true, value_enum, env = "MACBOX_BACKEND", default_value_t = BackendKind::Vphone)]
+    pub backend: BackendKind,
+
+    /// Machine-readable JSON on stdout.
+    #[arg(long, global = true)]
+    pub json: bool,
+
+    /// More logging on stderr (-v info, -vv debug, -vvv trace). RUST_LOG overrides.
+    #[arg(short, long, global = true, action = ArgAction::Count)]
+    pub verbose: u8,
+
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+/// Which [`macbox_core::DeviceBackend`] device commands talk to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum BackendKind {
+    /// iOS under QEMU (vphone-linux) in this sandbox.
+    Vphone,
+    /// iOS Simulator on this Mac (`xcrun simctl`).
+    Sim,
+    /// iOS Simulator on a remote Mac over SSH (`[remote]` in macbox.toml).
+    SimSsh,
+    /// A Linux Electron build (`macbox build` of an Electron project), run under $DISPLAY or a
+    /// private Xvfb and driven over CDP. The app lives inside this macbox process, so use it
+    /// with `mcp`, `view --install`, `bench --artifact` or `serve`; points are CSS pixels.
+    Electron,
+}
+
+/// Target platform override for `build` / `sign` / `install`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum PlatformArg {
+    Ios,
+    Macos,
+    /// Linux builds (Electron projects, run with `--backend electron`).
+    Linux,
+}
+
+impl From<PlatformArg> for macbox_core::Platform {
+    fn from(p: PlatformArg) -> Self {
+        match p {
+            PlatformArg::Ios => macbox_core::Platform::Ios,
+            PlatformArg::Macos => macbox_core::Platform::Macos,
+            PlatformArg::Linux => macbox_core::Platform::Linux,
+        }
+    }
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Check that the build/sign toolchain is installed and report host capabilities
+    /// (KVM, memory, the resolved vphone accelerator and a resource recommendation).
+    Doctor,
+    /// Show or create macbox.toml.
+    #[command(subcommand)]
+    Config(ConfigCmd),
+    /// Build an app project (Electron, xtool iOS, SwiftPM macOS, or cargo macOS).
+    Build(BuildArgs),
+    /// Code-sign an .app / .ipa / Mach-O with rcodesign.
+    Sign {
+        path: PathBuf,
+        /// Platform of the artifact (default: inferred from the bundle layout).
+        #[arg(long, value_enum)]
+        platform: Option<PlatformArg>,
+    },
+    /// Notarize with Apple's notary service (needs sign.api_key_file).
+    Notarize {
+        path: PathBuf,
+        /// Staple the notarization ticket afterwards.
+        #[arg(long)]
+        staple: bool,
+    },
+    /// Boot the device (or restore it from a snapshot).
+    Boot,
+    /// Report device readiness.
+    Status,
+    /// Install an .ipa / .app on the device.
+    Install {
+        path: PathBuf,
+        /// Platform of the artifact (default: inferred from the bundle layout).
+        #[arg(long, value_enum)]
+        platform: Option<PlatformArg>,
+    },
+    /// Launch an installed app.
+    Launch { bundle_id: String },
+    /// Terminate a running app.
+    Terminate { bundle_id: String },
+    /// Capture the screen to a file.
+    Screenshot {
+        /// Output file (default: screenshot.png or screenshot.jpg, matching the image format).
+        #[arg(short, long, value_name = "FILE")]
+        output: Option<PathBuf>,
+    },
+    /// Tap at a point (device points).
+    #[command(allow_negative_numbers = true)]
+    Tap { x: f64, y: f64 },
+    /// Tap the first UI element whose label, identifier or value equals TEXT.
+    TapElement { text: String },
+    /// Swipe from (X1,Y1) to (X2,Y2) in device points.
+    #[command(allow_negative_numbers = true)]
+    Swipe {
+        x1: f64,
+        y1: f64,
+        x2: f64,
+        y2: f64,
+        /// Gesture duration in seconds.
+        #[arg(long, default_value_t = 0.3)]
+        duration: f64,
+    },
+    /// Type text into the focused element.
+    Type { text: String },
+    /// Press a hardware button (home, power, volume-up, volume-down, ...).
+    Button { name: String },
+    /// Print the accessibility hierarchy of the foreground app.
+    UiTree {
+        /// Only print this many levels (0 = root only).
+        #[arg(long)]
+        depth: Option<usize>,
+    },
+    /// Fetch device / app log lines.
+    Logs {
+        /// Only lines from this process name.
+        #[arg(long)]
+        process: Option<String>,
+        /// Collection / look-back window in seconds.
+        #[arg(long, default_value_t = 5.0)]
+        seconds: f64,
+        /// Maximum number of lines.
+        #[arg(long, default_value_t = 500)]
+        limit: usize,
+    },
+    /// VM snapshots (vphone backend only).
+    #[command(subcommand)]
+    Snapshot(SnapshotCmd),
+    /// Shut the device down.
+    Shutdown,
+    /// Serve the macbox MCP tools over stdio.
+    Mcp,
+    /// Benchmark the selected backend (hyperfine-style), or compare saved reports.
+    Bench(BenchArgs),
+    /// Serve a live view of the device screen (HTML viewer, MJPEG, WebSocket with input).
+    View(ViewArgs),
+    /// Run the macboxd multi-session HTTP API in this process (same as the `macboxd` binary).
+    Serve(ServeArgs),
+}
+
+/// `macbox bench`. Scenario names: boot, status, install, launch, screenshot,
+/// screenshot-fps[:SECS], tap (tap-to-pixel-change), ui-tree, build, build-clean.
+#[derive(Debug, Args)]
+pub struct BenchArgs {
+    /// Measured runs per scenario (default 10; p95 is reported from 20).
+    #[arg(long, value_name = "N")]
+    pub runs: Option<u32>,
+    /// Unmeasured warmup runs per scenario (default 1).
+    #[arg(long, value_name = "N")]
+    pub warmup: Option<u32>,
+    /// Scenario to run; repeatable and/or comma-separated. Default: status, screenshot,
+    /// screenshot-fps:5, ui-tree, install, launch and tap (each skipped when its input is
+    /// missing), plus build when --project is given.
+    #[arg(long = "scenario", value_name = "NAME")]
+    pub scenarios: Vec<String>,
+    /// Bundle id for the launch scenario.
+    #[arg(long, value_name = "ID")]
+    pub bundle_id: Option<String>,
+    /// .ipa / .app / Linux build dir for the install scenario (with --backend electron it is
+    /// also installed and launched once before the run, so the app is on screen).
+    #[arg(long, value_name = "PATH")]
+    pub artifact: Option<PathBuf>,
+    /// Project directory for the build scenarios.
+    #[arg(long, value_name = "DIR")]
+    pub project: Option<PathBuf>,
+    /// Point to tap for the tap-to-pixel-change scenario, in device points.
+    #[arg(long, value_name = "X,Y")]
+    pub tap: Option<String>,
+    /// Write the JSON report here (and the Markdown summary next to it, as .md, unless
+    /// --markdown is given).
+    #[arg(long, value_name = "FILE")]
+    pub out: Option<PathBuf>,
+    /// Write the Markdown summary here.
+    #[arg(long, value_name = "FILE")]
+    pub markdown: Option<PathBuf>,
+    /// Compare saved JSON reports instead of running (prints a side-by-side Markdown table).
+    #[arg(long, num_args = 1.., value_name = "REPORT")]
+    pub compare: Vec<PathBuf>,
+}
+
+/// `macbox view`.
+#[derive(Debug, Args)]
+pub struct ViewArgs {
+    /// Address to serve the viewer on.
+    #[arg(long, default_value = "127.0.0.1:7701")]
+    pub listen: SocketAddr,
+    /// Allow a non-loopback --listen address. The viewer has no authentication and accepts
+    /// input (tap, swipe, text) for the device: put it behind an authenticating proxy.
+    #[arg(long)]
+    pub allow_remote: bool,
+    /// Install this artifact before serving (with --backend electron: required to see an app).
+    #[arg(long, value_name = "PATH")]
+    pub install: Option<PathBuf>,
+    /// Launch this bundle id before serving (electron: launched automatically after --install).
+    #[arg(long, value_name = "ID")]
+    pub launch: Option<String>,
+}
+
+/// `macbox serve`.
+#[derive(Debug, Args)]
+pub struct ServeArgs {
+    /// macboxd.toml (see docs/SERVER.md). Without it, server defaults apply and session
+    /// defaults come from macbox.toml (--config).
+    #[arg(long, value_name = "PATH")]
+    pub server_config: Option<PathBuf>,
+    /// Override `listen` (default 127.0.0.1:7700).
+    #[arg(long)]
+    pub listen: Option<SocketAddr>,
+    /// Override `data_dir`.
+    #[arg(long, value_name = "DIR")]
+    pub data_dir: Option<PathBuf>,
+    /// Run without API tokens (every client is owner "insecure-dev"). Local testing only.
+    /// Tokens otherwise come from MACBOXD_TOKENS_FILE / MACBOXD_TOKEN.
+    #[arg(long)]
+    pub insecure_dev: bool,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ConfigCmd {
+    /// Print the effective configuration.
+    Show,
+    /// Write a default macbox.toml.
+    Init {
+        /// Where to write (default: --config, else ./macbox.toml).
+        #[arg(short, long, value_name = "PATH")]
+        output: Option<PathBuf>,
+        /// Overwrite an existing file.
+        #[arg(long)]
+        force: bool,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SnapshotCmd {
+    /// Save a QEMU internal snapshot of the running VM.
+    Save { name: String },
+}
+
+#[derive(Debug, Args)]
+pub struct BuildArgs {
+    /// Project directory.
+    #[arg(default_value = ".")]
+    pub dir: PathBuf,
+    /// Optimized release build.
+    #[arg(long)]
+    pub release: bool,
+    /// Produce an .ipa (iOS projects).
+    #[arg(long)]
+    pub ipa: bool,
+    /// Build for this platform (ios = xtool; macos = SwiftPM, cargo or an Electron .app;
+    /// linux = an unpacked Electron build, the Electron default).
+    #[arg(long, value_enum)]
+    pub platform: Option<PlatformArg>,
+    /// Force the project kind instead of detecting it (xtool-ios, swiftpm-macos, cargo-macos,
+    /// electron).
+    #[arg(long)]
+    pub kind: Option<String>,
+    /// Target triple override (Electron: linux, aarch64-apple-darwin, x86_64-apple-darwin,
+    /// universal-apple-darwin).
+    #[arg(long)]
+    pub triple: Option<String>,
+    /// Sign the result with rcodesign per [sign] in macbox.toml.
+    #[arg(long)]
+    pub sign: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    fn parse(args: &[&str]) -> Cli {
+        Cli::try_parse_from(std::iter::once("macbox").chain(args.iter().copied())).expect("parses")
+    }
+
+    #[test]
+    fn clap_definition_is_valid() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn global_flags_anywhere() {
+        let c = parse(&[
+            "status",
+            "--json",
+            "--backend",
+            "sim-ssh",
+            "-vv",
+            "--config",
+            "x.toml",
+        ]);
+        assert!(c.json);
+        assert_eq!(c.backend, BackendKind::SimSsh);
+        assert_eq!(c.verbose, 2);
+        assert_eq!(c.config.as_deref(), Some(std::path::Path::new("x.toml")));
+        assert!(matches!(c.command, Command::Status));
+    }
+
+    #[test]
+    fn backend_default_is_vphone() {
+        // MACBOX_BACKEND may be set in the developer's shell; only assert when it is not.
+        if std::env::var_os("MACBOX_BACKEND").is_none() {
+            assert_eq!(parse(&["boot"]).backend, BackendKind::Vphone);
+        }
+        assert!(Cli::try_parse_from(["macbox", "--backend", "android", "boot"]).is_err());
+    }
+
+    #[test]
+    fn tap_and_swipe() {
+        match parse(&["tap", "10", "20.5"]).command {
+            Command::Tap { x, y } => assert_eq!((x, y), (10.0, 20.5)),
+            other => panic!("{other:?}"),
+        }
+        match parse(&["swipe", "1", "2", "3", "-4", "--duration", "1.5"]).command {
+            Command::Swipe {
+                x1,
+                y1,
+                x2,
+                y2,
+                duration,
+            } => {
+                assert_eq!((x1, y1, x2, y2, duration), (1.0, 2.0, 3.0, -4.0, 1.5))
+            }
+            other => panic!("{other:?}"),
+        }
+        match parse(&["swipe", "1", "2", "3", "4"]).command {
+            Command::Swipe { duration, .. } => assert_eq!(duration, 0.3),
+            other => panic!("{other:?}"),
+        }
+        assert!(Cli::try_parse_from(["macbox", "tap", "1"]).is_err());
+        assert!(Cli::try_parse_from(["macbox", "tap", "a", "b"]).is_err());
+    }
+
+    #[test]
+    fn build_args() {
+        match parse(&["build", "--release", "--ipa", "--platform", "ios", "--sign"]).command {
+            Command::Build(b) => {
+                assert_eq!(b.dir, PathBuf::from("."));
+                assert!(b.release && b.ipa && b.sign);
+                assert_eq!(b.platform, Some(PlatformArg::Ios));
+            }
+            other => panic!("{other:?}"),
+        }
+        match parse(&["build", "proj", "--kind", "cargo-macos"]).command {
+            Command::Build(b) => {
+                assert_eq!(b.dir, PathBuf::from("proj"));
+                assert_eq!(b.kind.as_deref(), Some("cargo-macos"));
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn config_and_snapshot() {
+        assert!(matches!(
+            parse(&["config", "show"]).command,
+            Command::Config(ConfigCmd::Show)
+        ));
+        match parse(&["config", "init", "--force", "-o", "a.toml"]).command {
+            Command::Config(ConfigCmd::Init { output, force }) => {
+                assert!(force);
+                assert_eq!(output, Some(PathBuf::from("a.toml")));
+            }
+            other => panic!("{other:?}"),
+        }
+        match parse(&["snapshot", "save", "ready"]).command {
+            Command::Snapshot(SnapshotCmd::Save { name }) => assert_eq!(name, "ready"),
+            other => panic!("{other:?}"),
+        }
+        assert!(Cli::try_parse_from(["macbox", "snapshot"]).is_err());
+    }
+
+    #[test]
+    fn logs_defaults_and_overrides() {
+        match parse(&["logs"]).command {
+            Command::Logs {
+                process,
+                seconds,
+                limit,
+            } => {
+                assert_eq!((process, seconds, limit), (None, 5.0, 500));
+            }
+            other => panic!("{other:?}"),
+        }
+        match parse(&[
+            "logs",
+            "--process",
+            "SpringBoard",
+            "--seconds",
+            "2",
+            "--limit",
+            "10",
+        ])
+        .command
+        {
+            Command::Logs {
+                process,
+                seconds,
+                limit,
+            } => {
+                assert_eq!(
+                    (process.as_deref(), seconds, limit),
+                    (Some("SpringBoard"), 2.0, 10)
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn misc_commands() {
+        match parse(&["screenshot", "-o", "s.jpg"]).command {
+            Command::Screenshot { output } => assert_eq!(output, Some(PathBuf::from("s.jpg"))),
+            other => panic!("{other:?}"),
+        }
+        match parse(&["ui-tree", "--depth", "3"]).command {
+            Command::UiTree { depth } => assert_eq!(depth, Some(3)),
+            other => panic!("{other:?}"),
+        }
+        match parse(&["tap-element", "Log in"]).command {
+            Command::TapElement { text } => assert_eq!(text, "Log in"),
+            other => panic!("{other:?}"),
+        }
+        match parse(&["install", "App.ipa", "--platform", "ios"]).command {
+            Command::Install { path, platform } => {
+                assert_eq!(path, PathBuf::from("App.ipa"));
+                assert_eq!(platform, Some(PlatformArg::Ios));
+            }
+            other => panic!("{other:?}"),
+        }
+        match parse(&["notarize", "A.app", "--staple"]).command {
+            Command::Notarize { staple, .. } => assert!(staple),
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(parse(&["mcp"]).command, Command::Mcp));
+        assert!(matches!(
+            parse(&["type", "hello world"]).command,
+            Command::Type { .. }
+        ));
+        assert!(matches!(
+            parse(&["button", "home"]).command,
+            Command::Button { .. }
+        ));
+        assert!(Cli::try_parse_from(["macbox"]).is_err());
+    }
+
+    #[test]
+    fn bench_view_serve_and_electron() {
+        match parse(&[
+            "bench",
+            "--runs",
+            "5",
+            "--warmup",
+            "0",
+            "--scenario",
+            "boot",
+            "--scenario",
+            "screenshot,ui-tree",
+            "--tap",
+            "10,20",
+            "--out",
+            "r.json",
+        ])
+        .command
+        {
+            Command::Bench(b) => {
+                assert_eq!((b.runs, b.warmup), (Some(5), Some(0)));
+                assert_eq!(b.scenarios, ["boot", "screenshot,ui-tree"]);
+                assert_eq!(b.tap.as_deref(), Some("10,20"));
+                assert_eq!(b.out, Some(PathBuf::from("r.json")));
+                assert!(b.compare.is_empty());
+            }
+            other => panic!("{other:?}"),
+        }
+        match parse(&["bench", "--compare", "a.json", "b.json"]).command {
+            Command::Bench(b) => assert_eq!(b.compare.len(), 2),
+            other => panic!("{other:?}"),
+        }
+        match parse(&["view"]).command {
+            Command::View(v) => {
+                assert_eq!(v.listen.to_string(), "127.0.0.1:7701");
+                assert!(!v.allow_remote);
+            }
+            other => panic!("{other:?}"),
+        }
+        match parse(&["serve", "--insecure-dev", "--listen", "127.0.0.1:0"]).command {
+            Command::Serve(s) => {
+                assert!(s.insecure_dev);
+                assert_eq!(s.listen.unwrap().port(), 0);
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(
+            parse(&["--backend", "electron", "status"]).backend,
+            BackendKind::Electron
+        );
+        match parse(&["build", "--platform", "linux"]).command {
+            Command::Build(b) => assert_eq!(b.platform, Some(PlatformArg::Linux)),
+            other => panic!("{other:?}"),
+        }
+    }
+}

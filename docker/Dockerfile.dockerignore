@@ -1,0 +1,24 @@
+# BuildKit picks this file up automatically for `-f docker/Dockerfile` (a Dockerfile-specific
+# ignore file), with the repository root as the build context.
+
+# Build output and VCS metadata.
+**/target
+.git
+.cargo-home
+.claude
+
+# Never send Apple software or secrets into the build context.
+**/*.xip
+**/*.ipsw
+**/*.p12
+**/*.p8
+**/*.mobileprovision
+**/*.xtoolsdk
+**/MacOSX*.sdk.tar.*
+**/darwin.artifactbundle
+sdk/
+vm/
+
+# Example build products.
+examples/**/xtool
+examples/**/.build

@@ -1,0 +1,10 @@
+# Linux dev/test image for the macbox native runtime (arm64 or amd64).
+# Contains NO Apple software: Darwin test binaries are built with clang + ld64.lld
+# against runtime/sdk (our own clean-room headers + libSystem.tbd).
+FROM rust:1-trixie
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      clang lld llvm file binutils python3 gdb-multiarch strace \
+    && rm -rf /var/lib/apt/lists/*
+RUN rustup component add clippy rustfmt
+ENV CARGO_TARGET_DIR=/target
+WORKDIR /src

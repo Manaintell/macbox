@@ -1,0 +1,483 @@
+//! HTTP/WebSocket surface: `GET /`, `/frame`, `/mjpeg`, `/ws`.
+
+use std::convert::Infallible;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use axum::body::{Body, Bytes};
+use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
+use axum::extract::State;
+use axum::http::{header, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Json, Router};
+use futures_util::stream::{SplitSink, SplitStream};
+use futures_util::{SinkExt, StreamExt};
+use tokio::sync::{mpsc, watch};
+use tracing::{debug, info, warn};
+
+use crate::hub::{Frame, StreamHealth, StreamHub};
+use crate::input::{InputEvent, InputReply};
+
+/// Multipart boundary used by `GET /mjpeg`.
+pub const MJPEG_BOUNDARY: &str = "macboxframe";
+/// Largest WebSocket message accepted from a viewer (input events are tiny JSON).
+pub const MAX_WS_MESSAGE: usize = 64 * 1024;
+/// Server ping interval on `/ws`.
+pub const WS_PING_INTERVAL: Duration = Duration::from_secs(15);
+/// Close `/ws` when nothing (pong or other message) was received for this long and no input is
+/// in flight.
+pub const WS_IDLE_TIMEOUT: Duration = Duration::from_secs(45);
+/// Bound on every WebSocket send.
+pub const WS_SEND_TIMEOUT: Duration = Duration::from_secs(10);
+/// Bound on every input call forwarded to the backend.
+pub const INPUT_TIMEOUT: Duration = Duration::from_secs(30);
+/// Pending input events per connection before the reader stops reading (backpressure).
+const INPUT_QUEUE: usize = 8;
+/// WebSocket close codes (RFC 6455 §7.4.1).
+const CLOSE_GOING_AWAY: u16 = 1001;
+const CLOSE_INTERNAL_ERROR: u16 = 1011;
+
+static VIEWER_HTML: &str = include_str!("viewer.html");
+
+/// Build the streaming router (state-free; mount or nest it anywhere).
+///
+/// - `GET /`: self-contained HTML viewer (no external resources). Query `?scale=N` sets the
+///   pixel-to-point divisor used for click-to-tap (e.g. 3 for a 3x iPhone screenshot).
+/// - `GET /frame`: latest image with its own mime type (`image/png` or `image/jpeg`), headers
+///   `X-Frame-Seq`, `X-Frame-Width`, `X-Frame-Height`, `X-Frame-Age-Ms`; 503 + JSON `{"error"}` if no frame.
+///   May wait up to the hub's screenshot timeout when the poller was idle (vphoned: ~60 s).
+/// - `GET /mjpeg`: `multipart/x-mixed-replace; boundary=macboxframe`. Each part carries the
+///   frame's real type: JPEG frames are classic MJPEG; PNG frames are sent as `image/png` parts
+///   (no transcoding). Browsers are only known to render `image/jpeg` parts of a
+///   multipart/x-mixed-replace `<img>`; support for PNG parts varies and is untested here, so
+///   prefer `/` or `/ws` for PNG backends (WDA, simctl).
+/// - `GET /ws`: binary frame messages (a 16-byte header `seq u64 BE, width u32 BE, height u32 BE`
+///   followed by the image bytes); accepts JSON input events, replying `{"ok":bool,"error"?}`
+///   in order.
+///   Closed with 1011 when the stream becomes fatal (see [`crate::FAILURES_BEFORE_FATAL`]).
+///
+/// `/mjpeg` and `/ws` are long-lived: do not wrap them in a request timeout layer.
+pub fn router(hub: Arc<StreamHub>) -> Router {
+    Router::new()
+        .route("/", get(viewer))
+        .route("/frame", get(frame))
+        .route("/mjpeg", get(mjpeg))
+        .route("/ws", get(ws))
+        .with_state(hub)
+}
+
+async fn viewer() -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8")),
+            (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+            (
+                header::CONTENT_SECURITY_POLICY,
+                HeaderValue::from_static(
+                    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; \
+                     img-src blob: data:; connect-src 'self' ws: wss:; base-uri 'none'; form-action 'none'",
+                ),
+            ),
+        ],
+        VIEWER_HTML,
+    )
+        .into_response()
+}
+
+fn num_header(v: impl ToString) -> HeaderValue {
+    HeaderValue::from_str(&v.to_string()).unwrap_or_else(|_| HeaderValue::from_static("0"))
+}
+
+async fn frame(State(hub): State<Arc<StreamHub>>) -> Response {
+    match hub.latest().await {
+        Some(f) => {
+            let shot = &f.screenshot;
+            (
+                [
+                    (
+                        header::CONTENT_TYPE,
+                        HeaderValue::from_static(shot.format.mime()),
+                    ),
+                    (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+                    (
+                        header::HeaderName::from_static("x-frame-seq"),
+                        num_header(f.seq),
+                    ),
+                    (
+                        header::HeaderName::from_static("x-frame-width"),
+                        num_header(shot.width),
+                    ),
+                    (
+                        header::HeaderName::from_static("x-frame-height"),
+                        num_header(shot.height),
+                    ),
+                    (
+                        header::HeaderName::from_static("x-frame-age-ms"),
+                        num_header(f.captured_at.elapsed().map(|d| d.as_millis()).unwrap_or(0)),
+                    ),
+                ],
+                Bytes::from(shot.data.clone()),
+            )
+                .into_response()
+        }
+        None => {
+            let h = hub.health();
+            let msg = h
+                .last_error
+                .unwrap_or_else(|| "no frame captured yet".into());
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                [
+                    (header::RETRY_AFTER, "1"),
+                    (header::CACHE_CONTROL, "no-store"),
+                ],
+                Json(serde_json::json!({ "error": msg })),
+            )
+                .into_response()
+        }
+    }
+}
+
+/// One multipart part: boundary line, headers, image bytes, trailing CRLF.
+pub(crate) fn mjpeg_part(f: &Frame) -> Bytes {
+    let shot = &f.screenshot;
+    let head = format!(
+        "--{MJPEG_BOUNDARY}\r\nContent-Type: {}\r\nContent-Length: {}\r\nX-Frame-Seq: {}\r\n\r\n",
+        shot.format.mime(),
+        shot.data.len(),
+        f.seq
+    );
+    let mut out = Vec::with_capacity(head.len() + shot.data.len() + 2);
+    out.extend_from_slice(head.as_bytes());
+    out.extend_from_slice(&shot.data);
+    out.extend_from_slice(b"\r\n");
+    Bytes::from(out)
+}
+
+async fn mjpeg(State(hub): State<Arc<StreamHub>>) -> Response {
+    let rx = hub.subscribe();
+    info!(
+        backend = hub.backend().name(),
+        "macbox-stream: mjpeg viewer connected"
+    );
+    // Latest-only: if the client reads slowly, intermediate frames are skipped, never buffered.
+    let stream = futures_util::stream::unfold((rx, true), |(mut rx, first)| async move {
+        if first {
+            let current = rx.borrow_and_update().clone();
+            if let Some(f) = current {
+                return Some((Ok::<_, Infallible>(mjpeg_part(&f)), (rx, false)));
+            }
+        }
+        loop {
+            rx.changed().await.ok()?;
+            let current = rx.borrow_and_update().clone();
+            if let Some(f) = current {
+                return Some((Ok(mjpeg_part(&f)), (rx, false)));
+            }
+        }
+    });
+    let ctype = format!("multipart/x-mixed-replace; boundary={MJPEG_BOUNDARY}");
+    (
+        [
+            (
+                header::CONTENT_TYPE,
+                HeaderValue::from_str(&ctype)
+                    .unwrap_or_else(|_| HeaderValue::from_static("multipart/x-mixed-replace")),
+            ),
+            (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+            (
+                header::HeaderName::from_static("x-accel-buffering"),
+                HeaderValue::from_static("no"),
+            ),
+        ],
+        Body::from_stream(stream),
+    )
+        .into_response()
+}
+
+async fn ws(State(hub): State<Arc<StreamHub>>, upgrade: WebSocketUpgrade) -> Response {
+    upgrade
+        .max_message_size(MAX_WS_MESSAGE)
+        .max_frame_size(MAX_WS_MESSAGE)
+        .on_upgrade(move |socket| run_ws(hub, socket))
+}
+
+/// Connection liveness shared between the WS tasks.
+struct Liveness {
+    last_seen: Mutex<Instant>,
+    input_in_flight: AtomicBool,
+}
+
+impl Liveness {
+    fn touch(&self) {
+        *self.last_seen.lock().unwrap_or_else(|e| e.into_inner()) = Instant::now();
+    }
+    fn idle_for(&self) -> Duration {
+        self.last_seen
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .elapsed()
+    }
+}
+
+async fn run_ws(hub: Arc<StreamHub>, socket: WebSocket) {
+    let backend = hub.backend().name().to_string();
+    info!(backend = %backend, "macbox-stream: ws viewer connected");
+    let (sink, stream) = socket.split();
+    let frames = hub.subscribe();
+    let health = hub.subscribe_health();
+    let live = Arc::new(Liveness {
+        last_seen: Mutex::new(Instant::now()),
+        input_in_flight: AtomicBool::new(false),
+    });
+    let (job_tx, job_rx) = mpsc::channel::<Result<InputEvent, String>>(INPUT_QUEUE);
+    let (reply_tx, reply_rx) = mpsc::channel::<String>(INPUT_QUEUE);
+
+    let mut writer = tokio::spawn(ws_writer(sink, frames, health, reply_rx, Arc::clone(&live)));
+    let mut reader = tokio::spawn(ws_reader(stream, job_tx, Arc::clone(&live)));
+    let worker = tokio::spawn(input_worker(Arc::clone(&hub), job_rx, reply_tx, live));
+
+    tokio::select! {
+        _ = &mut writer => { reader.abort(); }
+        _ = &mut reader => { writer.abort(); }
+    }
+    worker.abort();
+    info!(backend = %backend, "macbox-stream: ws viewer disconnected");
+}
+
+fn close_msg(code: u16, reason: &str) -> Message {
+    // Close reasons are limited to 123 bytes; cut on a char boundary.
+    let mut end = reason.len().min(123);
+    while !reason.is_char_boundary(end) {
+        end -= 1;
+    }
+    Message::Close(Some(CloseFrame {
+        code,
+        reason: reason[..end].to_string().into(),
+    }))
+}
+
+fn frame_msg(f: &Frame) -> Message {
+    let data = &f.screenshot.data;
+    let mut buf = Vec::with_capacity(crate::hub::WS_HEADER_LEN + data.len());
+    buf.extend_from_slice(&f.ws_header());
+    buf.extend_from_slice(data);
+    Message::Binary(Bytes::from(buf))
+}
+
+async fn send(sink: &mut SplitSink<WebSocket, Message>, msg: Message) -> bool {
+    match tokio::time::timeout(WS_SEND_TIMEOUT, sink.send(msg)).await {
+        Ok(Ok(())) => true,
+        Ok(Err(e)) => {
+            debug!(error = %e, "macbox-stream: ws send failed");
+            false
+        }
+        Err(_) => {
+            warn!("macbox-stream: ws send timed out after {WS_SEND_TIMEOUT:?}");
+            false
+        }
+    }
+}
+
+fn fatal_reason(h: &StreamHealth) -> String {
+    format!(
+        "screen capture failed: {}",
+        h.last_error.as_deref().unwrap_or("unknown error")
+    )
+}
+
+async fn ws_writer(
+    mut sink: SplitSink<WebSocket, Message>,
+    mut frames: watch::Receiver<Option<Frame>>,
+    mut health: watch::Receiver<StreamHealth>,
+    mut replies: mpsc::Receiver<String>,
+    live: Arc<Liveness>,
+) {
+    let initial = health.borrow_and_update().clone();
+    if initial.fatal {
+        let _ = send(
+            &mut sink,
+            close_msg(CLOSE_INTERNAL_ERROR, &fatal_reason(&initial)),
+        )
+        .await;
+        return;
+    }
+    let current = frames.borrow_and_update().clone();
+    if let Some(f) = current {
+        if !send(&mut sink, frame_msg(&f)).await {
+            return;
+        }
+    }
+    let mut ping = tokio::time::interval_at(
+        tokio::time::Instant::now() + WS_PING_INTERVAL,
+        WS_PING_INTERVAL,
+    );
+    ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        tokio::select! {
+            r = frames.changed() => {
+                if r.is_err() {
+                    let _ = send(&mut sink, close_msg(CLOSE_GOING_AWAY, "stream stopped")).await;
+                    return;
+                }
+                let current = frames.borrow_and_update().clone();
+                if let Some(f) = current {
+                    if !send(&mut sink, frame_msg(&f)).await {
+                        return;
+                    }
+                }
+            }
+            r = health.changed() => {
+                if r.is_err() {
+                    let _ = send(&mut sink, close_msg(CLOSE_GOING_AWAY, "stream stopped")).await;
+                    return;
+                }
+                let h = health.borrow_and_update().clone();
+                if h.fatal {
+                    warn!(error = ?h.last_error, "macbox-stream: closing ws viewer on capture failure");
+                    let _ = send(&mut sink, close_msg(CLOSE_INTERNAL_ERROR, &fatal_reason(&h))).await;
+                    return;
+                }
+            }
+            Some(reply) = replies.recv() => {
+                if !send(&mut sink, Message::Text(reply.into())).await {
+                    return;
+                }
+            }
+            _ = ping.tick() => {
+                if !live.input_in_flight.load(Ordering::Relaxed) && live.idle_for() > WS_IDLE_TIMEOUT {
+                    warn!("macbox-stream: ws viewer unresponsive; closing");
+                    let _ = send(&mut sink, close_msg(CLOSE_GOING_AWAY, "ping timeout")).await;
+                    return;
+                }
+                if !send(&mut sink, Message::Ping(Bytes::from_static(b"macbox"))).await {
+                    return;
+                }
+            }
+        }
+    }
+}
+
+async fn ws_reader(
+    mut stream: SplitStream<WebSocket>,
+    jobs: mpsc::Sender<Result<InputEvent, String>>,
+    live: Arc<Liveness>,
+) {
+    while let Some(msg) = stream.next().await {
+        let msg = match msg {
+            Ok(m) => m,
+            Err(e) => {
+                debug!(error = %e, "macbox-stream: ws read error");
+                return;
+            }
+        };
+        live.touch();
+        let job = match msg {
+            Message::Text(t) => InputEvent::parse(t.as_str()),
+            Message::Binary(_) => {
+                Err("binary messages are not accepted; send JSON text input events".into())
+            }
+            Message::Ping(_) | Message::Pong(_) => continue,
+            Message::Close(_) => return,
+        };
+        // Bounded: when the queue is full the reader waits (TCP backpressure to the client).
+        if jobs.send(job).await.is_err() {
+            return;
+        }
+    }
+}
+
+async fn input_worker(
+    hub: Arc<StreamHub>,
+    mut jobs: mpsc::Receiver<Result<InputEvent, String>>,
+    replies: mpsc::Sender<String>,
+    live: Arc<Liveness>,
+) {
+    while let Some(job) = jobs.recv().await {
+        let reply = match job {
+            Err(e) => {
+                debug!(error = %e, "macbox-stream: rejected input event");
+                InputReply::err(e)
+            }
+            Ok(ev) => {
+                live.input_in_flight.store(true, Ordering::Relaxed);
+                let started = Instant::now();
+                let r = tokio::time::timeout(INPUT_TIMEOUT, ev.apply(hub.backend().as_ref())).await;
+                live.input_in_flight.store(false, Ordering::Relaxed);
+                live.touch();
+                hub.notify_input();
+                let took_ms = started.elapsed().as_millis() as u64;
+                match r {
+                    Ok(Ok(())) => {
+                        debug!(kind = ev.kind(), took_ms, "macbox-stream: input forwarded");
+                        InputReply::ok()
+                    }
+                    Ok(Err(e)) => {
+                        warn!(kind = ev.kind(), took_ms, error = %e, "macbox-stream: input failed");
+                        InputReply::err(e.to_string())
+                    }
+                    Err(_) => {
+                        warn!(kind = ev.kind(), "macbox-stream: input timed out");
+                        InputReply::err(format!("{} timed out after {INPUT_TIMEOUT:?}", ev.kind()))
+                    }
+                }
+            }
+        };
+        if replies.send(reply.to_json()).await.is_err() {
+            return;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use macbox_core::{ImageFormat, Screenshot};
+    use std::time::SystemTime;
+
+    #[test]
+    fn mjpeg_part_layout() {
+        let f = Frame {
+            seq: 7,
+            captured_at: SystemTime::now(),
+            screenshot: Arc::new(Screenshot {
+                data: vec![0xFF, 0xD8, 0xFF, 1],
+                format: ImageFormat::Jpeg,
+                width: 1,
+                height: 1,
+            }),
+        };
+        let p = mjpeg_part(&f);
+        let expect_head = b"--macboxframe\r\nContent-Type: image/jpeg\r\nContent-Length: 4\r\nX-Frame-Seq: 7\r\n\r\n";
+        assert!(p.starts_with(expect_head));
+        assert_eq!(
+            &p[expect_head.len()..],
+            &[0xFF, 0xD8, 0xFF, 1, b'\r', b'\n']
+        );
+    }
+
+    #[test]
+    fn close_reason_truncated_on_char_boundary() {
+        let long = "é".repeat(100);
+        match close_msg(1011, &long) {
+            Message::Close(Some(cf)) => {
+                assert!(cf.reason.as_str().len() <= 123);
+                assert_eq!(cf.code, 1011);
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    #[test]
+    fn viewer_is_self_contained() {
+        assert!(VIEWER_HTML.contains("<canvas"));
+        for needle in ["http://", "https://", "<link", "src=\""] {
+            assert!(
+                !VIEWER_HTML.contains(needle),
+                "viewer references external resource via {needle}"
+            );
+        }
+    }
+}
