@@ -1,0 +1,22 @@
+[package]
+name = "car-extract"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Reads every rendition of a compiled asset catalog (Assets.car) and turns it into loose files that non-CoreUI runtimes (Darling) can load; also writes test catalogs."
+
+# Standalone: not a member of the root workspace or of runtime/Cargo.toml.
+[workspace]
+
+[dependencies]
+lzfse_rust = "0.2"
+png = "0.18"
+flate2 = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = 3
+debug = false
