@@ -415,7 +415,7 @@ pub fn build_app_icon_car(src: &IconSource, opts: &CarOptions) -> Result<CarOutp
             img.width, img.height
         )));
     }
-    if let Some(i) = img.rgba.chunks_exact(4).position(|p| p[3] != 255) {
+    if let Some(i) = img.rgba.as_chunks::<4>().0.iter().position(|p| p[3] != 255) {
         let w = img.width as usize;
         return Err(car_err(format!(
             "app icon has transparent pixels (first at x={}, y={}); the App Store rejects icons with \
@@ -489,7 +489,9 @@ pub fn build_app_icon_car(src: &IconSource, opts: &CarOptions) -> Result<CarOutp
     if opts.loose_icons {
         let rgb: Vec<u8> = img
             .rgba
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|p| [p[0], p[1], p[2]])
             .collect();
         for (file, px) in loose_icon_files(&opts.icon_name) {
@@ -691,7 +693,12 @@ fn bitmap_csi(
     let mut bgra = vec![0u8; bpr * height as usize];
     for (y, row) in rgba.chunks_exact(width as usize * 4).enumerate() {
         let dst = &mut bgra[y * bpr..y * bpr + width as usize * 4];
-        for (d, s) in dst.chunks_exact_mut(4).zip(row.chunks_exact(4)) {
+        for (d, s) in dst
+            .as_chunks_mut::<4>()
+            .0
+            .iter_mut()
+            .zip(row.as_chunks::<4>().0)
+        {
             d.copy_from_slice(&[s[2], s[1], s[0], s[3]]);
         }
     }
@@ -1186,12 +1193,16 @@ fn decode_png_rgba(bytes: &[u8]) -> Result<RgbaImage> {
     let rgba: Vec<u8> = match info.color_type {
         png::ColorType::Rgba => data.to_vec(),
         png::ColorType::Rgb => data
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .flat_map(|p| [p[0], p[1], p[2], 255])
             .collect(),
         png::ColorType::Grayscale => data.iter().flat_map(|g| [*g, *g, *g, 255]).collect(),
         png::ColorType::GrayscaleAlpha => data
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .flat_map(|p| [p[0], p[0], p[0], p[1]])
             .collect(),
         png::ColorType::Indexed => return Err(car_err("indexed PNG was not expanded")),
@@ -1399,8 +1410,10 @@ pub fn parse_car(bytes: &[u8]) -> Result<CarSummary> {
                     .map_err(|_| car_err("BITMAPKEYS key"))?,
             );
             let words = v
-                .chunks_exact(4)
-                .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|c| u32::from_le_bytes(*c))
                 .collect();
             s.bitmap_keys.push((key, words));
         }
@@ -1872,9 +1885,9 @@ mod tests {
                     assert_eq!(tl, vec![1001, 1003, 1004, 1006, 1007]);
                     assert_eq!(r.attr(attr::DIMENSION2), Some(1));
                     assert_eq!(r.attr(attr::PART), Some(220));
-                    for (i, p) in pixels.chunks_exact(4).enumerate() {
+                    for (i, p) in pixels.as_chunks::<4>().0.iter().enumerate() {
                         let s = &img.rgba[i * 4..i * 4 + 4];
-                        assert_eq!(p, [s[2], s[1], s[0], s[3]]);
+                        assert_eq!(*p, [s[2], s[1], s[0], s[3]]);
                     }
                 }
                 RenditionBody::MultisizeIndex(list) => {

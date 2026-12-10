@@ -11,7 +11,8 @@
 #   docker       builds the public image for linux/amd64 (no push) and runs
 #                scripts/ci/check-image-policy.sh: no Apple files, clean stdout, healthcheck
 #
-# Actions are pinned by major version. Every job has a timeout.
+# Actions are pinned by major version (exact tag where no major tag exists, e.g. hadolint-action).
+# Every job has a timeout.
 # release.yml runs this whole workflow (workflow_call) before building anything for a tag.
 
 name: CI
@@ -133,11 +134,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: hadolint/hadolint-action@v3
+      - uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: docker/Dockerfile
           config: docker/.hadolint.yaml
-      - uses: hadolint/hadolint-action@v3
+      - uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: docker/Dockerfile.private
           config: docker/.hadolint.yaml

@@ -13,6 +13,8 @@ pub mod process;
 pub mod types;
 
 pub use backend::DeviceBackend;
-pub use config::{Accel, MacboxConfig, RemoteConfig, SdkConfig, SignConfig, VphoneConfig, VsockMode};
+pub use config::{
+    Accel, MacboxConfig, RemoteConfig, SdkConfig, SignConfig, VphoneConfig, VsockMode,
+};
 pub use error::{Error, Result};
 pub use types::*;

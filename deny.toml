@@ -24,7 +24,15 @@ feature-depth = 1
 version = 2
 yanked = "deny"
 # Add RUSTSEC ids here only with a comment explaining why the advisory does not apply.
-ignore = []
+ignore = [
+    # crypto-bigint 0.5.5: non-constant-time arithmetic (fixed in 0.7.9+). Pulled in only via
+    # p256 0.13 -> elliptic-curve 0.13, which requires crypto-bigint ^0.5, so no compatible fix
+    # exists. macbox-publish uses p256 solely to sign App Store Connect API JWTs (ES256) with the
+    # operator's own key, locally, a few times per publish run; an attacker would need precise
+    # timing or microarchitectural observation of that process. Retire this entry when moving
+    # to a p256/elliptic-curve release built on crypto-bigint >= 0.7.9.
+    { id = "RUSTSEC-2026-0387", reason = "crypto-bigint 0.5 via p256 0.13 (ES256 JWT signing only); no compatible fixed release" },
+]
 
 [licenses]
 version = 2

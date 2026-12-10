@@ -7,6 +7,9 @@
 #           pinned base image (SWIFT_IMAGE) instead; security updates must stay installable.
 #   DL3007  "Using latest is prone to errors". Dockerfile.private's BASE_IMAGE default is only a
 #           local placeholder; CI and operators always pass an explicit tag.
+#   DL3006  "Always tag the version of an image explicitly". Base images come from build args
+#           (FROM ${SWIFT_IMAGE} / ${BASE_IMAGE}) whose defaults carry explicit tags
+#           (swift:6.4.2-noble); hadolint does not resolve ARG values.
 #   DL4006  "Set the SHELL option -o pipefail". Stages that pipe set `SHELL [... pipefail]` or use
 #           `set -eu` with no pipes whose failure matters; hadolint cannot see per-stage SHELL in
 #           every case.
@@ -18,6 +21,7 @@
 ignored:
   - DL3008
   - DL3007
+  - DL3006
   - DL3003
   - DL4006
   - SC2086

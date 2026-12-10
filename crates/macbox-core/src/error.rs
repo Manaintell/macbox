@@ -9,7 +9,11 @@ pub enum Error {
 
     /// An external process exited unsuccessfully.
     #[error("command `{command}` failed with exit code {code:?}: {stderr}")]
-    Process { command: String, code: Option<i32>, stderr: String },
+    Process {
+        command: String,
+        code: Option<i32>,
+        stderr: String,
+    },
 
     #[error("timed out after {0:?}: {1}")]
     Timeout(Duration, String),
@@ -39,11 +43,17 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 impl Error {
     pub fn unsupported(backend: impl Into<String>, operation: impl Into<String>) -> Self {
-        Error::Unsupported { backend: backend.into(), operation: operation.into() }
+        Error::Unsupported {
+            backend: backend.into(),
+            operation: operation.into(),
+        }
     }
 
     pub fn tool_missing(tool: impl Into<String>, hint: impl Into<String>) -> Self {
-        Error::ToolMissing { tool: tool.into(), hint: hint.into() }
+        Error::ToolMissing {
+            tool: tool.into(),
+            hint: hint.into(),
+        }
     }
 
     pub fn protocol(msg: impl Into<String>) -> Self {

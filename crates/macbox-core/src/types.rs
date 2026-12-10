@@ -29,7 +29,9 @@ impl std::str::FromStr for Platform {
             "ios" | "iphone" | "iphoneos" => Ok(Platform::Ios),
             "macos" | "mac" | "osx" | "darwin" => Ok(Platform::Macos),
             "linux" => Ok(Platform::Linux),
-            other => Err(crate::Error::Config(format!("unknown platform '{other}' (expected ios|macos|linux)"))),
+            other => Err(crate::Error::Config(format!(
+                "unknown platform '{other}' (expected ios|macos|linux)"
+            ))),
         }
     }
 }
@@ -62,7 +64,10 @@ pub struct Rect {
 
 impl Rect {
     pub fn center(&self) -> Point {
-        Point { x: self.x + self.width / 2.0, y: self.y + self.height / 2.0 }
+        Point {
+            x: self.x + self.width / 2.0,
+            y: self.y + self.height / 2.0,
+        }
     }
 }
 
@@ -164,7 +169,12 @@ impl Screenshot {
             ImageFormat::Jpeg => Self::jpeg_dimensions(&data),
         };
         let (width, height) = dims.unwrap_or((0, 0));
-        Screenshot { data, format, width, height }
+        Screenshot {
+            data,
+            format,
+            width,
+            height,
+        }
     }
 }
 
@@ -245,7 +255,11 @@ fn default_log_limit() -> usize {
 
 impl Default for LogQuery {
     fn default() -> Self {
-        LogQuery { process: None, seconds: default_log_seconds(), limit: default_log_limit() }
+        LogQuery {
+            process: None,
+            seconds: default_log_seconds(),
+            limit: default_log_limit(),
+        }
     }
 }
 
@@ -310,7 +324,11 @@ mod tests {
     fn ui_find() {
         let tree = UiNode {
             role: "Window".into(),
-            children: vec![UiNode { role: "Button".into(), label: Some("Login".into()), ..Default::default() }],
+            children: vec![UiNode {
+                role: "Button".into(),
+                label: Some("Login".into()),
+                ..Default::default()
+            }],
             ..Default::default()
         };
         assert_eq!(tree.find("Login").unwrap().role, "Button");

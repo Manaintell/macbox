@@ -209,7 +209,8 @@ async fn app_without_devtools_times_out() {
     });
     b.install(&linux_artifact(app)).await.unwrap();
     let t0 = std::time::Instant::now();
-    assert!(matches!(b.launch("x").await, Err(Error::Timeout(..))));
+    let r = b.launch("x").await;
+    assert!(matches!(r, Err(Error::Timeout(..))), "{r:?}");
     assert!(t0.elapsed() < Duration::from_secs(5));
 }
 

@@ -156,7 +156,13 @@ pub struct RemoteConfig {
 
 impl Default for RemoteConfig {
     fn default() -> Self {
-        RemoteConfig { host: None, port: 22, identity_file: None, simulator: None, remote_dir: "/tmp/macbox".into() }
+        RemoteConfig {
+            host: None,
+            port: 22,
+            identity_file: None,
+            simulator: None,
+            remote_dir: "/tmp/macbox".into(),
+        }
     }
 }
 
@@ -168,8 +174,8 @@ impl MacboxConfig {
 
     /// Load from an explicit path.
     pub fn load(path: &Path) -> Result<Self> {
-        let text =
-            std::fs::read_to_string(path).map_err(|e| Error::Config(format!("cannot read {}: {e}", path.display())))?;
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| Error::Config(format!("cannot read {}: {e}", path.display())))?;
         let mut cfg = Self::from_toml(&text)?;
         cfg.apply_env();
         Ok(cfg)

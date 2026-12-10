@@ -361,7 +361,7 @@ fn reader_decodes_apple_bitmaps() {
                 assert_eq!(pixels.len(), *bytes_per_row as usize * r.height as usize);
                 if r.height == 1024 {
                     assert_eq!(chunk_rows, &vec![341, 341, 341, 1], "{p}");
-                    let opaque = pixels.chunks_exact(4).all(|px| px[3] == 255);
+                    let opaque = pixels.as_chunks::<4>().0.iter().all(|px| px[3] == 255);
                     eprintln!(
                         "{p}: {} 1024px flags={:#x} opaque={opaque}",
                         r.name, r.flags

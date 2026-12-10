@@ -9,8 +9,8 @@
 #   * `shellcheck -x -S warning` on each file (dialect from the shebang): warnings and errors
 #     fail; info/style findings are not reported (run `shellcheck -x FILE` to see them)
 #
-# shellcheck is required. Set ALLOW_NO_SHELLCHECK=1 to run only the syntax checks when it is not
-# installed (local use only; CI always has it).
+# The shellcheck binary is required. Set ALLOW_NO_SHELLCHECK=1 to run only the syntax checks
+# when it is not installed (local use only; CI always has it).
 #
 # Exit status: 0 when every file passes, 1 otherwise, 2 on usage errors.
 
@@ -45,8 +45,8 @@ fail=0
 for f in "${files[@]}"; do
   first="$(head -n 1 "$f")"
   case "$first" in
-    '#!/bin/sh'*|'#!/usr/bin/env sh'*) dialect=sh; checker=(sh -n) ;;
-    *) dialect=bash; checker=(bash -n) ;;
+    '#!/bin/sh'*|'#!/usr/bin/env sh'*) dialect='sh'; checker=(sh -n) ;;
+    *) dialect='bash'; checker=(bash -n) ;;
   esac
   if ! "${checker[@]}" "$f"; then
     echo "FAIL syntax ($dialect): $f" >&2

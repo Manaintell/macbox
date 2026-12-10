@@ -197,7 +197,8 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 # ---------------------------------------------------------------------------------------------
 # xtool: official AppImage, extracted (no FUSE in containers). Mirrors the last stage of
 # xtool's Dockerfile: `./xtool.AppImage --appimage-extract`, move squashfs-root to
-# /usr/local/xtool, symlink AppRun as /usr/local/bin/xtool.
+# /usr/local/xtool, symlink AppRun as /usr/local/bin/xtool. squashfs-root is extracted with mode
+# 0700 (owner root) and the image runs as `macbox`, so the tree is made world-readable (a+rX).
 # Also pre-seeds the two open-source tarballs `xtool sdk install/build` would otherwise fetch
 # from GitHub (Sources/XToolSupport/SDKBuilder.swift: installToolset / installMacros), so SDK
 # installation works in sandboxes without egress (XTL_TOOLSET_TARBALL / XTL_OAM_TARBALL).
@@ -233,6 +234,7 @@ RUN set -eu; \
     chmod +x xtool.AppImage; \
     ./xtool.AppImage --appimage-extract >/dev/null; \
     mv squashfs-root /usr/local/xtool; \
+    chmod -R a+rX /usr/local/xtool; \
     mkdir -p /opt/xtool/tarballs; \
     curl -fL "https://github.com/xtool-org/darwin-tools-linux-llvm/releases/download/v${XTOOL_DARWIN_TOOLS_VERSION}/toolset-${arch}.tar.gz" \
          -o /opt/xtool/tarballs/toolset.tar.gz; \

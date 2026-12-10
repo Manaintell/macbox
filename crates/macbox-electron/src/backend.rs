@@ -516,7 +516,7 @@ impl ElectronBackend {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .kill_on_drop(true);
-            let mut child = cmd.spawn()?;
+            let mut child = macbox_core::process::spawn(&mut cmd).await?;
             let deadline = Instant::now() + c.xvfb_start_timeout;
             loop {
                 if sock.exists() {
@@ -588,7 +588,7 @@ impl ElectronBackend {
         }
         let desc = macbox_core::process::describe(&cmd);
         tracing::info!(command = %desc, "launching electron app");
-        let mut child = cmd.spawn().map_err(|e| {
+        let mut child = macbox_core::process::spawn(&mut cmd).await.map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
                 Error::NotFound(format!("app executable {}: {e}", exe.display()))
             } else {

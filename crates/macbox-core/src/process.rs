@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::process::Output;
 use std::time::Duration;
 
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 
 use crate::{Error, Result};
 
@@ -32,10 +32,39 @@ pub fn describe(cmd: &Command) -> String {
 
 fn shell_quote(a: &OsStr) -> String {
     let a = a.to_string_lossy();
-    if !a.is_empty() && a.chars().all(|c| c.is_ascii_alphanumeric() || "-_./=:,@%+".contains(c)) {
+    if !a.is_empty()
+        && a.chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_./=:,@%+".contains(c))
+    {
         a.into_owned()
     } else {
         format!("'{}'", a.replace('\'', r"'\''"))
+    }
+}
+
+/// How long [`spawn`] keeps retrying while the executable is busy.
+const BUSY_RETRY_FOR: Duration = Duration::from_secs(2);
+
+/// Spawn `cmd`, retrying for a short while if the executable is busy (`ETXTBSY`).
+///
+/// Linux refuses to exec a file that any process holds open for writing. A file this process
+/// has just written (a generated launcher script, a freshly built binary) can still be open in
+/// a child that another thread forked before the write was closed and that has not exec'd yet
+/// (the descriptor is close-on-exec, so this window is short). The failure is transient, so it
+/// is retried; every other error is returned at once.
+pub async fn spawn(cmd: &mut Command) -> std::io::Result<Child> {
+    let deadline = tokio::time::Instant::now() + BUSY_RETRY_FOR;
+    loop {
+        match cmd.spawn() {
+            Err(e)
+                if e.kind() == std::io::ErrorKind::ExecutableFileBusy
+                    && tokio::time::Instant::now() < deadline =>
+            {
+                tracing::debug!(command = %describe(cmd), "executable busy (ETXTBSY); retrying spawn");
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            r => return r,
+        }
     }
 }
 
@@ -47,22 +76,35 @@ pub async fn run(mut cmd: Command, timeout: Duration) -> Result<Output> {
     tracing::debug!(command = %desc, "running");
     cmd.kill_on_drop(true);
     cmd.stdin(std::process::Stdio::null());
-    let fut = cmd.output();
-    let out = match tokio::time::timeout(timeout, fut).await {
-        Ok(r) => r.map_err(|e| {
+    cmd.stdout(std::process::Stdio::piped());
+    cmd.stderr(std::process::Stdio::piped());
+    let fut = async {
+        let child = spawn(&mut cmd).await.map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
                 let prog = cmd.as_std().get_program().to_string_lossy().into_owned();
                 Error::tool_missing(prog, "install it or add it to PATH")
             } else {
                 Error::Io(e)
             }
-        })?,
+        })?;
+        child.wait_with_output().await.map_err(Error::Io)
+    };
+    let out = match tokio::time::timeout(timeout, fut).await {
+        Ok(r) => r?,
         Err(_) => return Err(Error::Timeout(timeout, desc)),
     };
     if !out.status.success() {
         let stderr = String::from_utf8_lossy(&out.stderr);
-        let stderr = if stderr.trim().is_empty() { String::from_utf8_lossy(&out.stdout) } else { stderr };
-        return Err(Error::Process { command: desc, code: out.status.code(), stderr: truncate(stderr.trim(), 4000) });
+        let stderr = if stderr.trim().is_empty() {
+            String::from_utf8_lossy(&out.stdout)
+        } else {
+            stderr
+        };
+        return Err(Error::Process {
+            command: desc,
+            code: out.status.code(),
+            stderr: truncate(stderr.trim(), 4000),
+        });
     }
     Ok(out)
 }
@@ -109,13 +151,19 @@ mod tests {
     async fn run_timeout() {
         let mut c = Command::new("sleep");
         c.arg("5");
-        assert!(matches!(run(c, Duration::from_millis(100)).await, Err(Error::Timeout(..))));
+        assert!(matches!(
+            run(c, Duration::from_millis(100)).await,
+            Err(Error::Timeout(..))
+        ));
     }
 
     #[tokio::test]
     async fn missing_tool() {
         let c = Command::new("definitely-not-a-real-tool-xyz");
-        assert!(matches!(run(c, Duration::from_secs(1)).await, Err(Error::ToolMissing { .. })));
+        assert!(matches!(
+            run(c, Duration::from_secs(1)).await,
+            Err(Error::ToolMissing { .. })
+        ));
         assert!(require_tool("definitely-not-a-real-tool-xyz", "hint").is_err());
     }
 
