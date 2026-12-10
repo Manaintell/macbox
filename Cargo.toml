@@ -13,6 +13,7 @@ members = [
     "crates/macbox-electron",
     "crates/macbox-stream",
     "crates/macbox-darling",
+    "crates/macbox-publish",
 ]
 
 [workspace.package]
@@ -33,6 +34,7 @@ macbox-server = { path = "crates/macbox-server" }
 macbox-electron = { path = "crates/macbox-electron" }
 macbox-stream = { path = "crates/macbox-stream" }
 macbox-darling = { path = "crates/macbox-darling" }
+macbox-publish = { path = "crates/macbox-publish" }
 
 anyhow = "1"
 async-trait = "0.1"

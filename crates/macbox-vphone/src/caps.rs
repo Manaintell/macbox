@@ -119,9 +119,11 @@ pub struct HostCaps {
     pub page_size: u64,
     /// CPUs this process may use (`available_parallelism`, honours affinity and cgroups).
     pub cpus: u32,
-    /// `MemTotal` from `/proc/meminfo`, MiB.
+    /// `MemTotal` from `/proc/meminfo`, MiB, capped by this process's cgroup memory limit
+    /// (containers see the whole machine in `/proc/meminfo`; see [`cgroup_memory_at`]).
     pub mem_total_mb: Option<u64>,
-    /// `MemAvailable` from `/proc/meminfo`, MiB.
+    /// `MemAvailable` from `/proc/meminfo`, MiB, capped by the cgroup's headroom (limit minus
+    /// working set) when a cgroup memory limit applies.
     pub mem_available_mb: Option<u64>,
     /// Free space on `/dev/shm` (`f_bavail * f_frsize`, as run-vphone.sh:123 computes), MiB.
     pub shm_free_mb: Option<u64>,
@@ -141,10 +143,26 @@ pub struct HostCaps {
 /// [`KvmStatus::Absent`].
 pub fn detect(cfg: &VphoneConfig) -> HostCaps {
     let mut notes = Vec::new();
-    let (mem_total_mb, mem_available_mb) = match std::fs::read_to_string("/proc/meminfo") {
+    let meminfo = match std::fs::read_to_string("/proc/meminfo") {
         Ok(text) => parse_meminfo(&text),
         Err(_) => (None, None),
     };
+    // A container (`docker run --memory`, a Kubernetes limit, a systemd slice) limits memory
+    // through its cgroup, which /proc/meminfo does not reflect.
+    #[cfg(target_os = "linux")]
+    let (mem_total_mb, mem_available_mb) = {
+        let self_cgroup = std::fs::read_to_string("/proc/self/cgroup").ok();
+        match cgroup_memory_at(Path::new("/sys/fs/cgroup"), self_cgroup.as_deref()) {
+            Some(cg) => {
+                let (total, avail, note) = apply_cgroup_memory(meminfo.0, meminfo.1, &cg);
+                notes.extend(note);
+                (total, avail)
+            }
+            None => meminfo,
+        }
+    };
+    #[cfg(not(target_os = "linux"))]
+    let (mem_total_mb, mem_available_mb) = meminfo;
     let arch = std::env::consts::ARCH.to_string();
     let dev_kvm = probe_kvm(&mut notes);
     let caps = HostCaps {
@@ -193,6 +211,159 @@ pub fn parse_meminfo(text: &str) -> (Option<u64>, Option<u64>) {
         }
     }
     (total, avail)
+}
+
+/// Limits at or above this many bytes mean "no limit": cgroup v1 reports an unlimited
+/// `memory.limit_in_bytes` as `PAGE_COUNTER_MAX * PAGE_SIZE` (e.g. 9223372036854771712).
+const CGROUP_UNLIMITED_BYTES: u64 = 1 << 62;
+
+/// A cgroup memory limit, as found by [`cgroup_memory_at`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CgroupMemory {
+    /// The tightest memory limit on the path from this process's cgroup to the root, bytes.
+    pub limit_bytes: u64,
+    /// Memory the limiting cgroup holds that the kernel cannot simply drop: usage minus
+    /// inactive file cache (the "working set" `docker stats` and the kubelet use), bytes.
+    /// `None` when the usage files are unreadable.
+    pub working_set_bytes: Option<u64>,
+    /// The limit file that set `limit_bytes` (for notes and logs).
+    pub source: PathBuf,
+}
+
+/// Parse a cgroup memory limit file (v2 `memory.max`, v1 `memory.limit_in_bytes`) in bytes.
+/// `None` for `max`, the v1 "unlimited" sentinel, or anything unparseable.
+pub fn parse_cgroup_limit(text: &str) -> Option<u64> {
+    let v: u64 = text.trim().parse().ok()?;
+    (v < CGROUP_UNLIMITED_BYTES).then_some(v)
+}
+
+/// The value of `key` in a cgroup `memory.stat` file (`key value` per line).
+pub fn parse_memory_stat(text: &str, key: &str) -> Option<u64> {
+    text.lines().find_map(|line| {
+        let mut parts = line.split_whitespace();
+        (parts.next() == Some(key))
+            .then(|| parts.next()?.parse().ok())
+            .flatten()
+    })
+}
+
+/// The cgroup path of this process for cgroup v2 (`0::<path>`) or, when `controller` is
+/// given, for that cgroup v1 controller (`<id>:<controllers,...>:<path>`), from
+/// `/proc/self/cgroup` text.
+fn self_cgroup_path<'a>(self_cgroup: &'a str, controller: Option<&str>) -> Option<&'a str> {
+    self_cgroup.lines().find_map(|line| {
+        let mut f = line.splitn(3, ':');
+        let (_id, ctrls, path) = (f.next()?, f.next()?, f.next()?);
+        let hit = match controller {
+            None => ctrls.is_empty(),
+            Some(c) => ctrls.split(',').any(|x| x == c),
+        };
+        hit.then_some(path)
+    })
+}
+
+/// Find the memory limit of the cgroup this process runs in, under the cgroup filesystem
+/// mounted at `root` (normally `/sys/fs/cgroup`), given `/proc/self/cgroup` text.
+///
+/// cgroup v2 (`<root>/cgroup.controllers` exists): walks from this process's cgroup up to
+/// `root` and takes the smallest `memory.max`; the working set is that cgroup's
+/// `memory.current` minus `inactive_file` from its `memory.stat`. Inside a container with its
+/// own cgroup namespace, `/proc/self/cgroup` says `0::/` and `root` is the container's cgroup.
+///
+/// cgroup v1: the same walk under `<root>/memory` with `memory.limit_in_bytes`,
+/// `memory.usage_in_bytes` and `total_inactive_file`.
+///
+/// `None` when no limit applies or nothing is readable (behaviour is then unchanged).
+pub fn cgroup_memory_at(root: &Path, self_cgroup: Option<&str>) -> Option<CgroupMemory> {
+    let (base, rel, limit_file, usage_file, inactive_key) =
+        if root.join("cgroup.controllers").exists() {
+            let rel = self_cgroup.and_then(|s| self_cgroup_path(s, None));
+            (
+                root.to_path_buf(),
+                rel,
+                "memory.max",
+                "memory.current",
+                "inactive_file",
+            )
+        } else {
+            let rel = self_cgroup.and_then(|s| self_cgroup_path(s, Some("memory")));
+            (
+                root.join("memory"),
+                rel,
+                "memory.limit_in_bytes",
+                "memory.usage_in_bytes",
+                "total_inactive_file",
+            )
+        };
+    // The process's own cgroup directory; fall back to the mount root when the path is not
+    // visible (no cgroup namespace, or a path outside the namespace such as `/../..`).
+    let leaf = rel
+        .filter(|r| !r.split('/').any(|c| c == ".."))
+        .map(|r| base.join(r.trim_start_matches('/')))
+        .filter(|p| p.is_dir())
+        .unwrap_or_else(|| base.clone());
+    let mut best: Option<(u64, PathBuf)> = None;
+    for dir in leaf.ancestors().take_while(|d| d.starts_with(&base)) {
+        let file = dir.join(limit_file);
+        if let Some(limit) = std::fs::read_to_string(&file)
+            .ok()
+            .as_deref()
+            .and_then(parse_cgroup_limit)
+        {
+            let tighter = match &best {
+                Some((b, _)) => limit < *b,
+                None => true,
+            };
+            if tighter {
+                best = Some((limit, file));
+            }
+        }
+    }
+    let (limit_bytes, source) = best?;
+    let dir = source.parent().unwrap_or(&base);
+    let working_set_bytes = std::fs::read_to_string(dir.join(usage_file))
+        .ok()
+        .and_then(|t| t.trim().parse::<u64>().ok())
+        .map(|usage| {
+            let inactive = std::fs::read_to_string(dir.join("memory.stat"))
+                .ok()
+                .and_then(|s| parse_memory_stat(&s, inactive_key))
+                .unwrap_or(0);
+            usage.saturating_sub(inactive)
+        });
+    Some(CgroupMemory {
+        limit_bytes,
+        working_set_bytes,
+        source,
+    })
+}
+
+/// Cap `/proc/meminfo` totals (MiB) by a cgroup limit. Returns the new total, the new
+/// available figure and a note when the cgroup is the tighter bound.
+pub fn apply_cgroup_memory(
+    mem_total_mb: Option<u64>,
+    mem_available_mb: Option<u64>,
+    cg: &CgroupMemory,
+) -> (Option<u64>, Option<u64>, Option<String>) {
+    let limit_mb = cg.limit_bytes / MIB;
+    let headroom_mb = cg
+        .working_set_bytes
+        .map_or(limit_mb, |ws| cg.limit_bytes.saturating_sub(ws) / MIB);
+    let total = Some(mem_total_mb.map_or(limit_mb, |t| t.min(limit_mb)));
+    let avail = Some(mem_available_mb.map_or(headroom_mb, |a| a.min(headroom_mb)));
+    let caps_meminfo = match mem_total_mb {
+        Some(t) => limit_mb < t,
+        None => true,
+    };
+    let note = caps_meminfo.then(|| {
+        format!(
+            "memory limited to {limit_mb} MiB by cgroup ({}); /proc/meminfo shows {} for the \
+             whole machine",
+            cg.source.display(),
+            mem_total_mb.map_or_else(|| "nothing".to_string(), |t| format!("{t} MiB"))
+        )
+    });
+    (total, avail, note)
 }
 
 /// Interpret `KVM_CHECK_EXTENSION` results for caps 253..=258 (in order). Returns the status
@@ -674,6 +845,179 @@ Hugepagesize:       2048 kB\n";
         );
         // MemAvailable missing on very old kernels.
         assert_eq!(parse_meminfo("MemTotal: 2048 kB"), (Some(2), None));
+    }
+
+    fn write(dir: &Path, name: &str, text: &str) {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join(name), text).unwrap();
+    }
+
+    #[test]
+    fn cgroup_limit_and_stat_parsing() {
+        assert_eq!(parse_cgroup_limit("6442450944\n"), Some(6 << 30));
+        assert_eq!(parse_cgroup_limit("max\n"), None);
+        assert_eq!(parse_cgroup_limit("9223372036854771712\n"), None); // v1 unlimited
+        assert_eq!(parse_cgroup_limit(""), None);
+        assert_eq!(parse_cgroup_limit("-1"), None);
+        assert_eq!(parse_cgroup_limit("garbage"), None);
+        let stat = "anon 100\nfile 900\ninactive_file 700\nactive_file 200\n";
+        assert_eq!(parse_memory_stat(stat, "inactive_file"), Some(700));
+        assert_eq!(parse_memory_stat(stat, "inactive"), None);
+        assert_eq!(
+            parse_memory_stat("inactive_file x\n", "inactive_file"),
+            None
+        );
+        assert_eq!(parse_memory_stat("", "inactive_file"), None);
+    }
+
+    #[test]
+    fn cgroup_v2_namespaced_container() {
+        // `docker run --memory=6g` with a private cgroup namespace (Docker's default on v2).
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        write(r, "cgroup.controllers", "cpu memory\n");
+        write(r, "memory.max", "6442450944\n");
+        write(r, "memory.current", "1073741824\n");
+        write(r, "memory.stat", "anon 1\ninactive_file 536870912\n");
+        let cg = cgroup_memory_at(r, Some("0::/\n")).unwrap();
+        assert_eq!(cg.limit_bytes, 6 << 30);
+        assert_eq!(cg.working_set_bytes, Some(512 << 20));
+        assert_eq!(cg.source, r.join("memory.max"));
+        // Missing /proc/self/cgroup behaves like the namespace root.
+        assert_eq!(cgroup_memory_at(r, None), Some(cg));
+    }
+
+    #[test]
+    fn cgroup_v2_nested_takes_tightest_ancestor() {
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        write(r, "cgroup.controllers", "memory\n");
+        write(r, "memory.max", "max\n");
+        let slice = r.join("user.slice");
+        write(&slice, "memory.max", "2147483648\n");
+        write(&slice, "memory.current", "garbage\n");
+        let leaf = slice.join("app.scope");
+        write(&leaf, "memory.max", "max\n");
+        let cg = cgroup_memory_at(r, Some("0::/user.slice/app.scope\n")).unwrap();
+        assert_eq!(cg.limit_bytes, 2 << 30);
+        assert_eq!(cg.working_set_bytes, None);
+        assert_eq!(cg.source, slice.join("memory.max"));
+        // A path outside the namespace (`/../..`) must not escape the mount: use the root.
+        assert_eq!(cgroup_memory_at(r, Some("0::/../../x\n")), None);
+    }
+
+    #[test]
+    fn cgroup_no_limit_or_unreadable() {
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        // Nothing mounted at all.
+        assert_eq!(cgroup_memory_at(r, Some("0::/\n")), None);
+        assert_eq!(cgroup_memory_at(&r.join("missing"), None), None);
+        // v2 without a limit.
+        write(r, "cgroup.controllers", "memory\n");
+        write(r, "memory.max", "max\n");
+        assert_eq!(cgroup_memory_at(r, Some("0::/\n")), None);
+        // Garbage limit.
+        write(r, "memory.max", "lots\n");
+        assert_eq!(cgroup_memory_at(r, Some("garbage")), None);
+    }
+
+    #[test]
+    fn cgroup_v1_limit_and_unlimited() {
+        let root = tempfile::tempdir().unwrap();
+        let r = root.path();
+        let mem = r.join("memory");
+        write(&mem, "memory.limit_in_bytes", "9223372036854771712\n");
+        let docker = mem.join("docker").join("abc");
+        write(&docker, "memory.limit_in_bytes", "3221225472\n");
+        write(&docker, "memory.usage_in_bytes", "2147483648\n");
+        write(
+            &docker,
+            "memory.stat",
+            "cache 5\ntotal_inactive_file 1073741824\n",
+        );
+        let self_cg = "12:cpu,cpuacct:/docker/abc\n4:memory:/docker/abc\n0::/\n";
+        let cg = cgroup_memory_at(r, Some(self_cg)).unwrap();
+        assert_eq!(cg.limit_bytes, 3 << 30);
+        assert_eq!(cg.working_set_bytes, Some(1 << 30));
+        // Only the unlimited root visible: no limit.
+        assert_eq!(cgroup_memory_at(r, Some("4:memory:/\n")), None);
+    }
+
+    #[test]
+    fn apply_cgroup_caps_meminfo() {
+        let cg = CgroupMemory {
+            limit_bytes: 6 << 30,
+            working_set_bytes: Some(1 << 30),
+            source: PathBuf::from("/sys/fs/cgroup/memory.max"),
+        };
+        // A 64 GiB machine with a 6 GiB container limit.
+        let (t, a, note) = apply_cgroup_memory(Some(64 * 1024), Some(60 * 1024), &cg);
+        assert_eq!((t, a), (Some(6144), Some(5120)));
+        let note = note.unwrap();
+        assert!(
+            note.contains("6144 MiB") && note.contains("65536 MiB"),
+            "{note}"
+        );
+        // A limit above the machine's memory changes nothing and adds no note.
+        let big = CgroupMemory {
+            limit_bytes: 128 << 30,
+            working_set_bytes: None,
+            ..cg.clone()
+        };
+        assert_eq!(
+            apply_cgroup_memory(Some(8192), Some(5000), &big),
+            (Some(8192), Some(5000), None)
+        );
+        // MemAvailable already lower than the headroom stays.
+        assert_eq!(
+            apply_cgroup_memory(Some(64 * 1024), Some(3000), &cg).1,
+            Some(3000)
+        );
+        // No /proc/meminfo: the cgroup is all we know.
+        let (t, a, note) = apply_cgroup_memory(None, None, &cg);
+        assert_eq!((t, a), (Some(6144), Some(5120)));
+        assert!(note.is_some());
+        // Working set above the limit (racy read): zero headroom, no underflow.
+        let over = CgroupMemory {
+            working_set_bytes: Some(7 << 30),
+            ..cg
+        };
+        assert_eq!(
+            apply_cgroup_memory(Some(8192), Some(5000), &over).1,
+            Some(0)
+        );
+    }
+
+    /// With a cgroup limit below the machine's RAM, `recommend` sees the limit.
+    #[test]
+    fn recommend_respects_cgroup_capped_memory() {
+        let cap = |caps: &mut HostCaps, gib: u64| {
+            let cg = CgroupMemory {
+                limit_bytes: gib << 30,
+                working_set_bytes: Some(0),
+                source: PathBuf::from("memory.max"),
+            };
+            let (t, a, _) = apply_cgroup_memory(caps.mem_total_mb, caps.mem_available_mb, &cg);
+            caps.mem_total_mb = t;
+            caps.mem_available_mb = a;
+        };
+        // Uncapped 32 GB host: full TCG budget with the GPU.
+        let full = recommend(&x86());
+        assert!(full.feasible && full.gfx && full.tb_size_mb == TCG_TB_DEFAULT_MB);
+        // The same host in a 6 GiB container: smaller cache and no GPU, just fits.
+        let mut six = x86();
+        cap(&mut six, 6);
+        let r = recommend(&six);
+        assert!(r.feasible && !r.gfx, "{r:?}");
+        assert_eq!(r.tb_size_mb, TCG_TB_SMALL_MB);
+        assert!(r.estimated_host_mb <= 6144);
+        // In a 4 GiB container it does not fit at all.
+        let mut four = x86();
+        cap(&mut four, 4);
+        let r = recommend(&four);
+        assert!(!r.feasible, "{r:?}");
+        assert!(r.warnings.iter().any(|w| w.contains("4096 MiB available")));
     }
 
     #[test]

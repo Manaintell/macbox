@@ -1,0 +1,45 @@
+#!/bin/sh
+# macbox shim for Darling's launcher (/usr/bin/darling). Installed at /usr/local/bin/darling,
+# which comes before /usr/bin on PATH.
+#
+# Why: when no container is running, `darling shell ...` forks darlingserver, and darlingserver
+# keeps the caller's stdin/stdout/stderr open (spawnInitProcess() in src/startup/darling.c of
+# darlinghq/darling v0.1.20260608, lines 780-820, does fork() + execl() without redirecting them). The launcher itself
+# returns in about 1 s, but any caller that reads the command's output through a pipe (E2B
+# commands.run, subprocess pipes, `$(...)`, CI log capture) waits for EOF forever, because the
+# daemon still holds the write end. A pty does not help: under `script -c` the container died
+# when the pty closed.
+#
+# Fix: if this user's container is not running, boot it first with all three fds pointed at a
+# log file and in a new session, then run the real launcher. The container then never holds the
+# caller's pipes.
+REAL=/usr/bin/darling
+
+case "${1:-}" in
+  shutdown|help|--help|-h|--version|version) exec "$REAL" "$@" ;;
+esac
+
+if [ -z "${HOME:-}" ]; then
+  HOME=$(getent passwd "$(id -un)" | cut -d: -f6)
+  export HOME
+fi
+PREFIX="${DPREFIX:-$HOME/.darling}"
+UID_NOW=$(id -u)
+LOG="${DARLING_BOOT_LOG:-/tmp/darling-boot-$UID_NOW.log}"
+
+running() { pgrep -u "$UID_NOW" -f "^darlingserver $PREFIX " >/dev/null 2>&1; }
+
+if ! running; then
+  (
+    flock -w 600 9 || exit 1
+    running && exit 0
+    echo "[$(date -u +%FT%TZ)] booting Darling container for $PREFIX" >&2
+    setsid -w "$REAL" shell true </dev/null >&2
+  ) 9>"/tmp/darling-boot-$UID_NOW.lock" </dev/null >>"$LOG" 2>&1 || {
+    echo "darling (macbox shim): could not boot the container; see $LOG" >&2
+    tail -n 20 "$LOG" >&2
+    exit 1
+  }
+fi
+
+exec "$REAL" "$@"

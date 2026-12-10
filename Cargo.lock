@@ -1088,6 +1088,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "macbox-darling"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "libc",
+ "macbox-core",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "macbox-electron"
 version = "0.1.0"
 dependencies = [
@@ -1122,6 +1135,13 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "macbox-publish"
+version = "0.1.0"
+dependencies = [
+ "macbox-core",
 ]
 
 [[package]]

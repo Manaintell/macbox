@@ -333,6 +333,103 @@ mod tests {
         server.await.unwrap();
     }
 
+    /// Real `AF_VSOCK` over the kernel's loopback transport (CID 1, `vsock_loopback`): a
+    /// listener made with libc, then [`vsock::connect`] (including the buffer setsockopts)
+    /// and a round trip. Where vsock is unavailable (Docker's default seccomp profile refuses
+    /// `socket(AF_VSOCK)` with EPERM; kernels without vsock return EAFNOSUPPORT), it checks that `connect` fails promptly with an error instead.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn vsock_loopback_roundtrip_or_clean_error() {
+        use std::time::Duration;
+        const AF_VSOCK: libc::c_int = 40;
+        const VMADDR_CID_ANY: u32 = u32::MAX;
+        const VMADDR_PORT_ANY: u32 = u32::MAX;
+        const VMADDR_CID_LOCAL: u32 = 1;
+        // SAFETY: plain socket(2).
+        let lfd = unsafe { libc::socket(AF_VSOCK, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0) };
+        let listener = if lfd < 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            // SAFETY: lfd was just created and is owned here.
+            let owned = unsafe { OwnedFd::from_raw_fd(lfd) };
+            // SAFETY: sockaddr_vm is POD.
+            let mut addr: libc::sockaddr_vm = unsafe { std::mem::zeroed() };
+            addr.svm_family = AF_VSOCK as libc::sa_family_t;
+            addr.svm_cid = VMADDR_CID_ANY;
+            addr.svm_port = VMADDR_PORT_ANY;
+            let mut len = std::mem::size_of::<libc::sockaddr_vm>() as libc::socklen_t;
+            // SAFETY: valid fd and sockaddr_vm of the stated length.
+            let ok = unsafe {
+                libc::bind(
+                    lfd,
+                    &addr as *const libc::sockaddr_vm as *const libc::sockaddr,
+                    len,
+                ) == 0
+                    && libc::listen(lfd, 1) == 0
+                    && libc::getsockname(
+                        lfd,
+                        &mut addr as *mut libc::sockaddr_vm as *mut libc::sockaddr,
+                        &mut len,
+                    ) == 0
+            };
+            if ok {
+                Ok((owned, addr.svm_port))
+            } else {
+                Err(io::Error::last_os_error())
+            }
+        };
+        let (lfd, port) = match listener {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("AF_VSOCK listener unavailable ({e}); checking connect fails cleanly");
+                let r = tokio::time::timeout(
+                    Duration::from_secs(10),
+                    vsock::connect(VMADDR_CID_LOCAL, 9, 1 << 20),
+                )
+                .await
+                .expect("vsock connect must not hang");
+                let err = r.expect_err("connect without vsock must fail");
+                eprintln!(
+                    "vsock::connect error: {err} (errno {:?})",
+                    err.raw_os_error()
+                );
+                return;
+            }
+        };
+        let server = std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            // SAFETY: valid listening fd; peer address not needed.
+            let cfd = unsafe {
+                libc::accept(lfd.as_raw_fd(), std::ptr::null_mut(), std::ptr::null_mut())
+            };
+            assert!(cfd >= 0, "accept: {}", io::Error::last_os_error());
+            // SAFETY: cfd was just returned by accept and is owned here.
+            let mut s = unsafe { std::fs::File::from_raw_fd(cfd) };
+            let mut buf = [0u8; 5];
+            s.read_exact(&mut buf).unwrap();
+            assert_eq!(&buf, b"hello");
+            s.write_all(b"world").unwrap();
+        });
+        let mut c = tokio::time::timeout(
+            Duration::from_secs(10),
+            vsock::connect(VMADDR_CID_LOCAL, port, 1 << 20),
+        )
+        .await
+        .expect("vsock connect timed out")
+        .expect("vsock loopback connect");
+        tokio::time::timeout(Duration::from_secs(5), c.write_all(b"hello"))
+            .await
+            .unwrap()
+            .unwrap();
+        let mut buf = [0u8; 5];
+        tokio::time::timeout(Duration::from_secs(5), c.read_exact(&mut buf))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(&buf, b"world");
+        server.join().unwrap();
+    }
+
     #[tokio::test]
     async fn fd_stream_connect_refused() {
         let dir = tempfile::tempdir().unwrap();

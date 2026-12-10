@@ -1,0 +1,19 @@
+#!/bin/sh
+# E2B start command for the macbox-darling template. Boots the Darling container for the sandbox
+# user ("user", prefix /home/user/.darling) with its stdio on a log file (see /usr/local/bin/darling),
+# then writes /tmp/darling-ready. E2B snapshots the sandbox once that file exists, so the
+# running darlingserver is part of the template snapshot.
+set -eu
+MARKER=/tmp/darling-ready
+LOG=/tmp/darling-boot.log
+if [ "$(id -un)" != user ]; then
+  echo "darling-boot: running as $(id -un), switching to user" >>"$LOG"
+  exec runuser -u user -- env HOME=/home/user PATH=/usr/local/bin:/usr/bin:/bin /usr/local/bin/darling-boot
+fi
+export HOME=/home/user
+echo "darling-boot: id=$(id -un) HOME=$HOME" >>"$LOG"
+start=$(date +%s.%N)
+/usr/local/bin/darling shell true </dev/null >>"$LOG" 2>&1
+end=$(date +%s.%N)
+echo "darling-boot: container up in $(awk "BEGIN{printf \"%.2f\", $end - $start}")s" >>"$LOG"
+date -u +%FT%TZ >"$MARKER"
