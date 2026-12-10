@@ -6,7 +6,10 @@
 //! - install / launch / terminate / screenshot / tap / swipe / buttons / logs / shutdown go
 //!   through vphoned; screenshot falls back to a QMP `screendump` if vphoned fails.
 //! - ui_tree / type_text need WebDriverAgent (vphoned has no RPC for either), reached
-//!   through the `-nic ... hostfwd` port forward when `wda_port` is set.
+//!   through the `-nic ... hostfwd` port forward when `wda_port` is set. With `wda_port` set,
+//!   boot also brings WDA up in the guest ([`crate::wda::bring_up`]: install, generated
+//!   `.xctestconfiguration`, FrontBoard launch, wait for `/status`), unless
+//!   `MACBOX_VPHONE_WDA=0`. Options come from `MACBOX_VPHONE_WDA_*` ([`WdaOptions`]).
 //! - [`VphoneBackend::save_snapshot`] is unsupported: vphone's raw writable drives make
 //!   QEMU internal snapshots impossible (see [`crate::launcher`]). Process-level snapshots go
 //!   through CRIU instead: [`VphoneBackend::checkpoint`] / [`VphoneBackend::restore`]
@@ -33,6 +36,7 @@ use crate::criu::{self, CheckpointMeta, CriuSupport};
 use crate::launcher::{self, LaunchMode, LaunchOptions};
 use crate::qmp::{validate_snapshot_name, QmpClient, ScreendumpFormat};
 use crate::vphoned::VphonedClient;
+use crate::wda::{self as wda_up, WdaBringUp, WdaOptions};
 
 const NAME: &str = "vphone";
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -52,6 +56,8 @@ pub struct VphoneBackend {
     /// pid of a QEMU restored by [`VphoneBackend::restore`] (not our child).
     restored_pid: Mutex<Option<u32>>,
     launch_opts: std::result::Result<LaunchOptions, String>,
+    wda_opts: std::result::Result<WdaOptions, String>,
+    wda_bring_up: Mutex<Option<WdaBringUp>>,
     boot_lock: Mutex<()>,
     qmp_lock: Mutex<()>,
     shutdown_grace: Duration,
@@ -86,6 +92,8 @@ impl VphoneBackend {
             child: Mutex::new(None),
             restored_pid: Mutex::new(None),
             launch_opts: LaunchOptions::from_env().map_err(|e| e.to_string()),
+            wda_opts: WdaOptions::from_env(),
+            wda_bring_up: Mutex::new(None),
             boot_lock: Mutex::new(()),
             qmp_lock: Mutex::new(()),
             shutdown_grace: Duration::from_secs(120),
@@ -96,6 +104,32 @@ impl VphoneBackend {
     /// Override the launch options read from the environment at construction.
     pub fn set_launch_options(&mut self, opts: LaunchOptions) {
         self.launch_opts = Ok(opts);
+    }
+
+    /// Override the WebDriverAgent bring-up options read from the environment.
+    pub fn set_wda_options(&mut self, opts: WdaOptions) {
+        self.wda_opts = Ok(opts);
+    }
+
+    /// What the last boot's WebDriverAgent bring-up did, if it ran and succeeded.
+    pub async fn wda_bring_up(&self) -> Option<WdaBringUp> {
+        self.wda_bring_up.lock().await.clone()
+    }
+
+    /// Bring WebDriverAgent up when `wda_port` is set and the bring-up is enabled. Failure is
+    /// an error: setting `wda_port` asks for WDA (`MACBOX_VPHONE_WDA=0` opts out).
+    async fn ensure_wda(&self) -> Result<()> {
+        let Some(client) = self.wda.as_ref() else {
+            return Ok(());
+        };
+        let opts = self.wda_opts.clone().map_err(Error::Config)?;
+        if !opts.enabled {
+            return Ok(());
+        }
+        let r = wda_up::bring_up(&self.vphoned, client, &opts).await?;
+        tracing::info!(?r, "WebDriverAgent up");
+        *self.wda_bring_up.lock().await = Some(r);
+        Ok(())
     }
 
     /// The configuration this backend was built from.
@@ -510,13 +544,66 @@ impl VphoneBackend {
         tail_file(&self.serial_log(), 4000).await
     }
 
+    /// Start the VM if needed and wait for vphoned, then unlock. Caller holds `boot_lock`.
+    async fn boot_vm(&self) -> Result<()> {
+        if self.probe().await? {
+            return self.unlock().await;
+        }
+        let desc = if self.child_running().await? {
+            "run-vphone.sh (already running)".to_string()
+        } else if self.qmp_alive().await {
+            // Launched detached by an earlier process and still booting. Never start a second
+            // QEMU on the same disk: Disk.img uses file.locking=off and APFS would be corrupted.
+            tracing::info!(qmp = %self.cfg.qmp_socket.display(), "QEMU already running; waiting for vphoned");
+            "run-vphone.sh (started elsewhere)".to_string()
+        } else {
+            self.spawn_vm().await?
+        };
+        let timeout = boot_wait(self.cfg.boot_timeout_secs);
+        let deadline = Instant::now() + timeout;
+        loop {
+            if self.probe().await? {
+                break;
+            }
+            {
+                let mut guard = self.child.lock().await;
+                if let Some(c) = guard.as_mut() {
+                    if let Some(status) = c.try_wait()? {
+                        *guard = None;
+                        drop(guard);
+                        return Err(Error::Process {
+                            command: desc,
+                            code: status.code(),
+                            stderr: format!(
+                                "QEMU exited during boot; serial.log tail:\n{}",
+                                self.serial_tail().await
+                            ),
+                        });
+                    }
+                }
+            }
+            if Instant::now() >= deadline {
+                return Err(Error::Timeout(
+                    timeout,
+                    format!(
+                        "waiting for vphoned /v1/health at {}; serial.log tail:\n{}",
+                        self.vphoned.endpoint(),
+                        self.serial_tail().await
+                    ),
+                ));
+            }
+            tokio::time::sleep(self.poll_interval).await;
+        }
+        self.unlock().await
+    }
+
     fn wda(&self, operation: &str) -> Result<&WdaClient> {
         self.wda.as_ref().ok_or_else(|| {
             Error::unsupported(
                 NAME,
                 format!(
                     "{operation} needs WebDriverAgent: vphoned has no UI-tree or text-input RPC. Build WDA \
-                     on macOS once, install it in the guest and set [vphone].wda_port"
+                     on macOS once (docs/VPHONE-WDA.md), set [vphone].wda_port and MACBOX_VPHONE_WDA_APP"
                 ),
             )
         })
@@ -593,55 +680,8 @@ impl DeviceBackend for VphoneBackend {
 
     async fn boot(&self) -> Result<()> {
         let _g = self.boot_lock.lock().await;
-        if self.probe().await? {
-            return self.unlock().await;
-        }
-        let desc = if self.child_running().await? {
-            "run-vphone.sh (already running)".to_string()
-        } else if self.qmp_alive().await {
-            // Launched detached by an earlier process and still booting. Never start a second
-            // QEMU on the same disk: Disk.img uses file.locking=off and APFS would be corrupted.
-            tracing::info!(qmp = %self.cfg.qmp_socket.display(), "QEMU already running; waiting for vphoned");
-            "run-vphone.sh (started elsewhere)".to_string()
-        } else {
-            self.spawn_vm().await?
-        };
-        let timeout = boot_wait(self.cfg.boot_timeout_secs);
-        let deadline = Instant::now() + timeout;
-        loop {
-            if self.probe().await? {
-                break;
-            }
-            {
-                let mut guard = self.child.lock().await;
-                if let Some(c) = guard.as_mut() {
-                    if let Some(status) = c.try_wait()? {
-                        *guard = None;
-                        drop(guard);
-                        return Err(Error::Process {
-                            command: desc,
-                            code: status.code(),
-                            stderr: format!(
-                                "QEMU exited during boot; serial.log tail:\n{}",
-                                self.serial_tail().await
-                            ),
-                        });
-                    }
-                }
-            }
-            if Instant::now() >= deadline {
-                return Err(Error::Timeout(
-                    timeout,
-                    format!(
-                        "waiting for vphoned /v1/health at {}; serial.log tail:\n{}",
-                        self.vphoned.endpoint(),
-                        self.serial_tail().await
-                    ),
-                ));
-            }
-            tokio::time::sleep(self.poll_interval).await;
-        }
-        self.unlock().await
+        self.boot_vm().await?;
+        self.ensure_wda().await
     }
 
     async fn status(&self) -> Result<BackendStatus> {
@@ -1185,5 +1225,51 @@ mod tests {
         let b = VphoneBackend::new(c);
         let e = b.ui_tree().await.unwrap_err();
         assert!(!matches!(e, Error::Unsupported { .. }), "{e}");
+    }
+
+    #[tokio::test]
+    async fn boot_brings_up_wda_when_port_configured() {
+        use crate::wda::tests::{fast, guest, sequence, FakeWda};
+        let wda = FakeWda::start(false).await;
+        let root = tempfile::tempdir().unwrap();
+        let fake = FakeVphoned::start(guest(wda.ready.clone(), true));
+        let mut c = cfg(fake.path(), fake.cid, root.path());
+        c.wda_port = Some(wda.port);
+        let mut b = VphoneBackend::new(c);
+        b.set_wda_options(fast(None));
+        b.boot().await.unwrap();
+        let seq = sequence(&fake);
+        assert_eq!(
+            seq[..4],
+            [
+                "GET /v1/health HTTP/1.1",
+                "screen.unlock",
+                "services.load",
+                "apps.info"
+            ],
+            "{seq:?}"
+        );
+        assert!(seq.iter().any(|m| m == "script.eval"));
+        let r = b.wda_bring_up().await.unwrap();
+        assert_eq!(r.launches, 2);
+
+        // Booting again: WDA already serves, so no WDA RPC is made.
+        let before = fake.recorded().len();
+        b.boot().await.unwrap();
+        let again = &sequence(&fake)[before..];
+        assert_eq!(again, ["GET /v1/health HTTP/1.1", "screen.unlock"]);
+        assert!(b.wda_bring_up().await.unwrap().already_running);
+
+        // Opted out: nothing beyond the unlock either way.
+        wda.ready.store(false, std::sync::atomic::Ordering::SeqCst);
+        let mut off = fast(None);
+        off.enabled = false;
+        b.set_wda_options(off);
+        let before = fake.recorded().len();
+        b.boot().await.unwrap();
+        assert_eq!(
+            sequence(&fake)[before..],
+            ["GET /v1/health HTTP/1.1", "screen.unlock"]
+        );
     }
 }

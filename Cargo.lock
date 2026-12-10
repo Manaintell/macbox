@@ -1434,6 +1434,7 @@ dependencies = [
  "libc",
  "macbox-core",
  "macbox-wda",
+ "macbox-xctest",
  "plist",
  "serde",
  "serde_json",

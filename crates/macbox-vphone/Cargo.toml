@@ -9,6 +9,8 @@ description = "macbox DeviceBackend for iOS running under vphone-linux QEMU (vph
 [dependencies]
 macbox-core.workspace = true
 macbox-wda.workspace = true
+# Generates WebDriverAgent's .xctestconfiguration on the host (src/wda.rs).
+macbox-xctest.workspace = true
 async-trait.workspace = true
 base64.workspace = true
 serde.workspace = true

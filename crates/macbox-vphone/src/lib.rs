@@ -12,7 +12,9 @@
 //! the equivalent QEMU command from [`direct`]), [`caps`] detects host capabilities, resolves
 //! `accel = "auto"` and recommends a resource budget, [`criu`] holds the CRIU
 //! checkpoint/restore recipe, and [`backend`] ties everything into [`VphoneBackend`]. The UI tree and text input are not offered by vphoned; they go through
-//! WebDriverAgent ([`macbox_wda`]) when `wda_port` is configured.
+//! WebDriverAgent ([`macbox_wda`]) when `wda_port` is configured, and [`wda`] brings WDA up
+//! in the guest at boot (install, `.xctestconfiguration` from [`macbox_xctest`], FrontBoard
+//! launch) without a Mac.
 
 pub mod backend;
 pub mod caps;
@@ -22,6 +24,7 @@ pub mod launcher;
 pub mod qmp;
 mod sock;
 pub mod vphoned;
+pub mod wda;
 
 pub use backend::VphoneBackend;
 pub use caps::{detect, recommend, resolve_accel, HostCaps, KvmStatus, Recommendation};
@@ -30,3 +33,4 @@ pub use qmp::{QmpClient, ScreendumpFormat};
 pub use vphoned::{
     Connector, Health, HttpResponse, ScreenSize, UdsConnector, VphonedClient, VsockConnector,
 };
+pub use wda::{WdaBringUp, WdaOptions};
