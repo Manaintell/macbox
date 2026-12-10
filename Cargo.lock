@@ -1091,13 +1091,7 @@ dependencies = [
 name = "macbox-darling"
 version = "0.1.0"
 dependencies = [
- "async-trait",
- "libc",
  "macbox-core",
- "tempfile",
- "tokio",
- "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]
@@ -1105,7 +1099,7 @@ name = "macbox-electron"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "futures-util",
  "libc",
  "macbox-core",
@@ -1125,7 +1119,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "macbox-build",
  "macbox-core",
  "rmcp",
@@ -1209,7 +1203,7 @@ name = "macbox-vphone"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "libc",
  "macbox-core",
  "macbox-wda",
@@ -1226,7 +1220,7 @@ dependencies = [
 name = "macbox-wda"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "macbox-core",
  "reqwest",
  "serde_json",
