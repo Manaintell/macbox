@@ -1,0 +1,1 @@
+tree round trip over the unix socket, 20 runs: min 3.9 ms, median 4.6 ms, max 22.4 ms; nodes 10; in-app main-thread time 2.6 ms

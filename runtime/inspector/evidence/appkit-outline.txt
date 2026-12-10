@@ -1,0 +1,5 @@
+Application "appkit_window" value=null [0,0 1280x800] path=
+  Window "macbox AppKit test" value=null [100,418 420x282] path=0
+    NSView null value=null [100,440 420x260] path=0/0
+      StaticText "Button clicked" value="Button clicked" [140,492 340x28] path=0/0/0
+      Button "Click me" value="1" [240,574 140x36] path=0/0/1

@@ -1,0 +1,45 @@
+libmacbox_inspector.dylib: Mach-O 64-bit x86_64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
+PASS: build (dylib, NotesApp.app, appkit_window)
+PASS: ping answers from NotesApp
+screenshot /tmp/ev/notes-1-launched.png
+xdotool window geometry: 560x442+80+278
+window {'x': 80, 'y': 278, 'width': 560, 'height': 442} xdotool {'x': 80, 'y': 278, 'width': 560, 'height': 442}
+Add note {'x': 452, 'y': 380, 'width': 80, 'height': 32} expected {'x': 452, 'y': 380, 'width': 80, 'height': 32} enabled True visible True
+PASS: tree: Add note Button frame == X window origin + app layout
+TextField centre 270,396  Add note centre 492,396
+PASS: xdotool click at tree centre of Add note -> app logs ADD
+{"role": "StaticText", "label": "Notes: 1", "value": "Notes: 1", "frame": {"x": 100, "y": 426, "width": 300, "height": 24}, "enabled": true, "visible": true, "class": "NSTextField", "path": "0/0/5"}
+PASS: tree shows Notes: 1 after the pixel click
+screenshot /tmp/ev/notes-2-after-pixel-click.png
+PASS: press x3: app logs ADD inspector note 1..3
+{"role": "StaticText", "label": "Notes: 4", "value": "Notes: 4", "frame": {"x": 100, "y": 426, "width": 300, "height": 24}, "enabled": true, "visible": true, "class": "NSTextField", "path": "0/0/5"}
+PASS: tree shows Notes: 4 (1 pixel + 3 press)
+'1. typed via xdotool\n2. inspector note 1\n3. inspector note 2\n4. inspector note 3'
+PASS: final list text contains all four notes
+screenshot /tmp/ev/notes-3-after-press-actions.png
+ADD typed via xdotool
+ADD inspector note 1
+ADD inspector note 2
+ADD inspector note 3
+PASS: errors: unknown label, non-control press, unknown cmd, bad JSON
+PASS: ping answers from appkit_window (env set on the Linux side)
+Application "appkit_window" value=null [0,0 1280x800] path=
+  Window "macbox AppKit test" value=null [100,418 420x282] path=0
+    NSView null value=null [100,440 420x260] path=0/0
+      StaticText "Button clicked" value="Button clicked" [140,492 340x28] path=0/0/0
+      Button "Click me" value="1" [240,574 140x36] path=0/0/1
+PASS: appkit tree: Click me Button + Button clicked label
+PASS: press Click me -> app logs a 2nd click
+PASS: xdotool click at tree centre of Click me -> app logs a 3rd click
+screenshot /tmp/ev/appkit-window.png
+macbox-inspector[51]: not the target (/bin/bash); passing the environment on
+macbox-inspector[53]: not the target (/usr/libexec/path_helper); passing the environment on
+macbox-inspector: listening on /Volumes/SystemRoot/tmp/mbi-e2e.t6kyzf/appkit.sock (pid 51)
+window shown
+button clicked: label=Button clicked
+button clicked: label=Button clicked
+button clicked: label=Button clicked
+PASS: gating: Darling's bash/path_helper got the dylib but passed it on; only the app listens
+tree round trip over the unix socket, 20 runs: min 3.9 ms, median 4.6 ms, max 22.4 ms; nodes 10; in-app main-thread time 2.6 ms
+PASS: negative control: with accept(fd,NULL,NULL) the app dies at the first connection
+evidence in /tmp/ev; failures: 0

@@ -1,0 +1,157 @@
+{
+  "id": 1,
+  "ok": true,
+  "ms": 49.3,
+  "tree": {
+    "role": "Application",
+    "label": "NotesApp",
+    "frame": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800
+    },
+    "enabled": true,
+    "visible": true,
+    "path": "",
+    "pid": 34,
+    "children": [
+      {
+        "role": "Window",
+        "label": "macbox Notes",
+        "frame": {
+          "x": 80,
+          "y": 278,
+          "width": 560,
+          "height": 442
+        },
+        "enabled": true,
+        "visible": true,
+        "class": "NSWindow",
+        "path": "0",
+        "window_number": 140177187180752,
+        "key": false,
+        "children": [
+          {
+            "role": "NSView",
+            "frame": {
+              "x": 80,
+              "y": 300,
+              "width": 560,
+              "height": 420
+            },
+            "enabled": true,
+            "visible": true,
+            "class": "NSView",
+            "path": "0/0",
+            "children": [
+              {
+                "role": "Banner",
+                "frame": {
+                  "x": 80,
+                  "y": 300,
+                  "width": 560,
+                  "height": 60
+                },
+                "enabled": true,
+                "visible": true,
+                "class": "Banner",
+                "path": "0/0/0"
+              },
+              {
+                "role": "StaticText",
+                "label": "macbox Notes  -  a Mac app running on Linux",
+                "value": "macbox Notes  -  a Mac app running on Linux",
+                "frame": {
+                  "x": 100,
+                  "y": 316,
+                  "width": 520,
+                  "height": 26
+                },
+                "enabled": true,
+                "visible": true,
+                "class": "NSTextField",
+                "path": "0/0/1"
+              },
+              {
+                "role": "TextField",
+                "value": "",
+                "frame": {
+                  "x": 100,
+                  "y": 382,
+                  "width": 340,
+                  "height": 28
+                },
+                "enabled": true,
+                "visible": true,
+                "class": "NSTextField",
+                "path": "0/0/2"
+              },
+              {
+                "role": "Button",
+                "label": "Add note",
+                "value": "0",
+                "frame": {
+                  "x": 452,
+                  "y": 380,
+                  "width": 80,
+                  "height": 32
+                },
+                "enabled": true,
+                "visible": true,
+                "class": "NSButton",
+                "path": "0/0/3"
+              },
+              {
+                "role": "Button",
+                "label": "Clear",
+                "value": "0",
+                "frame": {
+                  "x": 540,
+                  "y": 380,
+                  "width": 80,
+                  "height": 32
+                },
+                "enabled": true,
+                "visible": true,
+                "class": "NSButton",
+                "path": "0/0/4"
+              },
+              {
+                "role": "StaticText",
+                "label": "Notes: 4",
+                "value": "Notes: 4",
+                "frame": {
+                  "x": 100,
+                  "y": 426,
+                  "width": 300,
+                  "height": 24
+                },
+                "enabled": true,
+                "visible": true,
+                "class": "NSTextField",
+                "path": "0/0/5"
+              },
+              {
+                "role": "StaticText",
+                "label": "1. typed via xdotool\n2. inspector note 1\n3. inspector note 2\n4. inspector note 3",
+                "value": "1. typed via xdotool\n2. inspector note 1\n3. inspector note 2\n4. inspector note 3",
+                "frame": {
+                  "x": 100,
+                  "y": 460,
+                  "width": 520,
+                  "height": 220
+                },
+                "enabled": true,
+                "visible": true,
+                "class": "NSTextField",
+                "path": "0/0/6"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "count": 10
+}

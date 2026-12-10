@@ -1,0 +1,14 @@
+{
+  "id": 1,
+  "ok": true,
+  "ms": 3.6,
+  "element": {
+    "role": "Button",
+    "frame": {
+      "x": 240,
+      "y": 574,
+      "width": 140,
+      "height": 36
+    }
+  }
+}

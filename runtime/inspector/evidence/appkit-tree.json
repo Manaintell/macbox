@@ -1,0 +1,85 @@
+{
+  "id": 1,
+  "ok": true,
+  "ms": 11.0,
+  "tree": {
+    "role": "Application",
+    "label": "appkit_window",
+    "frame": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 800
+    },
+    "enabled": true,
+    "visible": true,
+    "path": "",
+    "pid": 51,
+    "children": [
+      {
+        "role": "Window",
+        "label": "macbox AppKit test",
+        "frame": {
+          "x": 100,
+          "y": 418,
+          "width": 420,
+          "height": 282
+        },
+        "enabled": true,
+        "visible": true,
+        "class": "NSWindow",
+        "path": "0",
+        "window_number": 140422698940272,
+        "key": false,
+        "children": [
+          {
+            "role": "NSView",
+            "frame": {
+              "x": 100,
+              "y": 440,
+              "width": 420,
+              "height": 260
+            },
+            "enabled": true,
+            "visible": true,
+            "class": "NSView",
+            "path": "0/0",
+            "children": [
+              {
+                "role": "StaticText",
+                "label": "Button clicked",
+                "value": "Button clicked",
+                "frame": {
+                  "x": 140,
+                  "y": 492,
+                  "width": 340,
+                  "height": 28
+                },
+                "enabled": true,
+                "visible": true,
+                "class": "NSTextField",
+                "path": "0/0/0"
+              },
+              {
+                "role": "Button",
+                "label": "Click me",
+                "value": "1",
+                "frame": {
+                  "x": 240,
+                  "y": 574,
+                  "width": 140,
+                  "height": 36
+                },
+                "enabled": true,
+                "visible": true,
+                "class": "NSButton",
+                "path": "0/0/1"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "count": 5
+}

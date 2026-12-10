@@ -1,0 +1,4 @@
+ADD typed via xdotool
+ADD inspector note 1
+ADD inspector note 2
+ADD inspector note 3

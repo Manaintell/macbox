@@ -1,0 +1,10 @@
+Application "NotesApp" value=null [0,0 1280x800] path=
+  Window "macbox Notes" value=null [80,278 560x442] path=0
+    NSView null value=null [80,300 560x420] path=0/0
+      Banner null value=null [80,300 560x60] path=0/0/0
+      StaticText "macbox Notes  -  a Mac app running on Linux" value="macbox Notes  -  a Mac app running on Linux" [100,316 520x26] path=0/0/1
+      TextField null value="" [100,382 340x28] path=0/0/2
+      Button "Add note" value="0" [452,380 80x32] path=0/0/3
+      Button "Clear" value="0" [540,380 80x32] path=0/0/4
+      StaticText "Notes: 4" value="Notes: 4" [100,426 300x24] path=0/0/5
+      StaticText "1. typed via xdotool\n2. inspector note 1\n3. inspector note 2\n4. inspector note 3" value="1. typed via xdotool\n2. inspector note 1\n3. inspector note 2\n4. inspector note 3" [100,460 520x220] path=0/0/6

@@ -1,0 +1,14 @@
+{
+  "id": 1,
+  "ok": false,
+  "ms": 2.9,
+  "error": "no element with label == \"No such button\""
+}
+{
+  "id": 1,
+  "ok": false,
+  "ms": 2.6,
+  "error": "Banner is not an NSControl; cannot press"
+}
+{"id":"x","ok":false,"ms":2.7,"error":"unknown cmd \"bogus\" (ping, tree, press, set_value, focus)"}
+{"ok":false,"error":"bad JSON request"}

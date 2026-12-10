@@ -1,0 +1,16 @@
+macbox-inspector: listening on /Volumes/SystemRoot/tmp/mbi-e2e.t6kyzf/notes.sock (pid 34)
+Validation layer requested but not available. Ignoring...
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+Fontconfig error: No writable cache directories
+Fontconfig error: No writable cache directories
+2026-12-10 15:36:10.903 NotesApp[34:3e9] convertFont:toHaveTrait: failed, San Francisco 2
+2026-12-10 15:36:10.925 NotesApp[34:3e9] convertFont:toHaveTrait: failed, San Francisco 2
+window shown
+2026-12-10 15:36:11.174 NotesApp[34:3e9] MapNotify
+2026-12-10 15:36:11.175 NotesApp[34:3e9] VisibilityNotify
+2026-12-10 15:36:12.430 NotesApp[34:3e9] EnterNotify
+ADD typed via xdotool
+ADD inspector note 1
+ADD inspector note 2
+ADD inspector note 3

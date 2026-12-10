@@ -1,0 +1,7 @@
+macbox-inspector[51]: not the target (/bin/bash); passing the environment on
+macbox-inspector[53]: not the target (/usr/libexec/path_helper); passing the environment on
+macbox-inspector: listening on /Volumes/SystemRoot/tmp/mbi-e2e.t6kyzf/appkit.sock (pid 51)
+window shown
+button clicked: label=Button clicked
+button clicked: label=Button clicked
+button clicked: label=Button clicked

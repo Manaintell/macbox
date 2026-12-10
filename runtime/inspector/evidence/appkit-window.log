@@ -1,0 +1,44 @@
+macbox-inspector[51]: not the target (/bin/bash); passing the environment on
+macbox-inspector[53]: not the target (/usr/libexec/path_helper); passing the environment on
+macbox-inspector: listening on /Volumes/SystemRoot/tmp/mbi-e2e.t6kyzf/appkit.sock (pid 51)
+Validation layer requested but not available. Ignoring...
+Failed to create /Users for shader cache (Permission denied)---disabling.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+macbox-inspector[51]: accepted fd 5 on listener 3
+macbox-inspector[51]: read fd 5 -> 25 (errno 0)
+macbox-inspector[51]: read fd 5 -> 0 (errno 0)
+macbox-inspector[51]: closed fd 5
+macbox-inspector[51]: accepted fd 5 on listener 3
+macbox-inspector[51]: read fd 5 -> 25 (errno 0)
+Fontconfig error: No writable cache directories
+Fontconfig error: No writable cache directories
+Failed to create /Users for shader cache (Permission denied)---disabling.
+did finish launching
+window shown
+visible=1 subviews=2 title=macbox AppKit test
+screen ok=1
+button clicked: label=Button clicked
+macbox-inspector[51]: read fd 5 -> 0 (errno 0)
+macbox-inspector[51]: closed fd 5
+macbox-inspector[51]: accepted fd 5 on listener 3
+macbox-inspector[51]: read fd 5 -> 25 (errno 0)
+macbox-inspector[51]: read fd 5 -> 0 (errno 0)
+macbox-inspector[51]: closed fd 5
+macbox-inspector[51]: accepted fd 5 on listener 3
+macbox-inspector[51]: read fd 5 -> 25 (errno 0)
+macbox-inspector[51]: read fd 5 -> 0 (errno 0)
+macbox-inspector[51]: closed fd 5
+macbox-inspector[51]: accepted fd 5 on listener 3
+macbox-inspector[51]: read fd 5 -> 47 (errno 0)
+2026-12-10 15:36:15.353 appkit_window[51:3e9] MapNotify
+2026-12-10 15:36:15.355 appkit_window[51:3e9] VisibilityNotify
+button clicked: label=Button clicked
+macbox-inspector[51]: read fd 5 -> 0 (errno 0)
+macbox-inspector[51]: closed fd 5
+macbox-inspector[51]: accepted fd 5 on listener 3
+macbox-inspector[51]: read fd 5 -> 25 (errno 0)
+macbox-inspector[51]: read fd 5 -> 0 (errno 0)
+macbox-inspector[51]: closed fd 5
+2026-12-10 15:36:15.528 appkit_window[51:3e9] EnterNotify
+button clicked: label=Button clicked
