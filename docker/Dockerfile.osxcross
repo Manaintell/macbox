@@ -1,0 +1,71 @@
+# syntax=docker/dockerfile:1.7
+#
+# PRIVATE derived image: the public macbox image plus an osxcross toolchain built from YOUR macOS
+# SDK tarball (Rust/C macOS cross builds: oa64-clang, o64-clang, aarch64-apple-darwinNN-clang).
+#
+# !! The image this file produces CONTAINS APPLE'S SDK. Push it only to a PRIVATE registry.
+#
+# This used to be the `osxcross-build` stage of docker/Dockerfile. That file is now single-stage
+# (so E2B's builder can build it), so the optional SDK build moved here.
+#
+# Input: a directory holding exactly one MacOSX<ver>.sdk.tar.{xz,gz,bz2} produced by
+# scripts/extract-sdk.sh --osxcross (osxcross tools/gen_sdk_package_pbzx.sh).
+#
+#   docker buildx build -f docker/Dockerfile.osxcross \
+#     --build-context sdk=/srv/sdk \
+#     --build-arg BASE_IMAGE=ghcr.io/<owner>/<repo>:<version> \
+#     -t registry.internal.example/macbox-sandbox-osxcross:<version> .
+#
+# The SDK is read through a bind mount of the named build context and never lands in a layer;
+# only osxcross' installed output under /opt/osxcross is kept.
+#
+#   OSXCROSS_ALLOW_OLD_LLD  0 (default): fail for a macOS SDK >= 27 while ld64.lld is older than
+#                           23.1.3 (LLVM 18 ships lld 18; osxcross build.sh:219-232 warns that
+#                           older ld64.lld cannot parse arm64e.x1 targets in those .tbd files).
+#                           1 turns the error back into upstream's warning.
+
+ARG BASE_IMAGE=macbox-sandbox:latest
+FROM ${BASE_IMAGE}
+ARG OSXCROSS_ALLOW_OLD_LLD=0
+
+LABEL org.opencontainers.image.title="macbox-sandbox-osxcross" \
+      org.opencontainers.image.description="PRIVATE: macbox sandbox with an osxcross toolchain built from Apple's macOS SDK. Do not publish." \
+      dev.macbox.contains-apple-sdk="true"
+
+USER root
+RUN --mount=type=bind,from=sdk,target=/sdk-in,readonly \
+    set -eu; \
+    found=""; \
+    for f in /sdk-in/MacOSX*.sdk.tar.xz /sdk-in/MacOSX*.sdk.tar.gz /sdk-in/MacOSX*.sdk.tar.bz2; do \
+      if [ -f "$f" ]; then found="$found $f"; fi; \
+    done; \
+    if [ -z "$found" ]; then echo "error: the 'sdk' build context holds no MacOSX*.sdk.tar.{xz,gz,bz2}" >&2; exit 1; fi; \
+    set -- $found; \
+    if [ "$#" -ne 1 ]; then echo "error: expected exactly one MacOSX SDK tarball, found: $found" >&2; exit 1; fi; \
+    sdk_major="$(basename "$1" | sed -n 's/^MacOSX\([0-9][0-9]*\).*/\1/p')"; \
+    lld_ver="$(ld64.lld --version 2>/dev/null | grep -oE 'LLD [0-9]+(\.[0-9]+)+' | head -n1 | cut -d' ' -f2 || true)"; \
+    if [ -n "$sdk_major" ] && [ "$sdk_major" -ge 27 ]; then \
+      if [ -z "$lld_ver" ] || [ "$(printf '%s\n%s\n' 23.1.3 "$lld_ver" | sort -V | head -n1)" != "23.1.3" ]; then \
+        echo "error: macOS SDK $sdk_major needs ld64.lld >= 23.1.3 (found '${lld_ver:-unknown}')." >&2; \
+        if [ "${OSXCROSS_ALLOW_OLD_LLD}" != "1" ]; then exit 1; fi; \
+      fi; \
+    fi; \
+    rm -rf /opt/osxcross; \
+    mkdir -p /opt/osxcross; \
+    cp "$1" /opt/osxcross-src/tarballs/; \
+    cd /opt/osxcross-src; \
+    CC=clang-18 CXX=clang++-18 \
+    UNATTENDED=1 BUILD_FLAVOR=llvm ENABLE_REPLACEMENT_LIPO=1 \
+    TARGET_DIR=/opt/osxcross ENABLE_ARCHS="arm64 x86_64" DEFAULT_DEPLOYMENT_TARGET=11.0 \
+      ./build.sh; \
+    rm -f /opt/osxcross-src/tarballs/MacOSX*; \
+    rm -rf /opt/osxcross-src/build; \
+    chown -R macbox:macbox /opt/osxcross-src; \
+    echo "APPLE SDK INSIDE: do not publish this image." > /opt/osxcross/CONTAINS_APPLE_SDK; \
+    printf 'int main(void) { return 0; }\n' > /tmp/osxcross-smoke.c; \
+    oa64-clang /tmp/osxcross-smoke.c -o /tmp/osxcross-smoke-arm64; \
+    o64-clang /tmp/osxcross-smoke.c -o /tmp/osxcross-smoke-x86_64; \
+    rm -f /tmp/osxcross-smoke*
+
+USER macbox
+WORKDIR /workspace

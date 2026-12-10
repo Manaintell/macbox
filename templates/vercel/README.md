@@ -19,6 +19,16 @@ entrypoint (capability report, `MACBOX_START_XVFB`) does not run: call
 `macbox doctor` yourself, and start Xvfb (`Xvfb :99 -nolisten tcp &` and `DISPLAY=:99`) or use
 `xvfb-run -a` for Electron tests.
 
+## Darling (macOS userland): unverified
+
+The image includes Darling (amd64 only). Vercel ignores `ENTRYPOINT`, so the container is not
+booted for you: the first `darling ...` or `macbox --backend darling boot` call boots it through
+the pipe-safe shim (`/usr/local/bin/darling`), or run `darling-boot` once
+(`DARLING_BOOT_USER` defaults to `macbox` in the image). Vercel sandboxes are Firecracker
+microVMs with sudo, like E2B where Darling works, but this has not been tried on Vercel. Without
+a prebuilt prefix (`/etc/macbox-darling` says `prefix=deferred`), the first call takes about 4 s
+longer.
+
 ## Limits (docs/research/sandbox-templates.md, "Vercel format", "Vercel limits", "Vercel snapshot")
 
 | | Hobby | Pro | Enterprise |
@@ -41,3 +51,8 @@ asks for about 100 GB free to create a VM; a finished VM is about 16 GB plus the
 and Vercel does not document `/dev/vhost-vsock`. Probe a Pro or Enterprise sandbox with
 `macbox-probe-vphone` before planning on it (second in the research's probe order, after Modal's
 VM runtime).
+
+## Status
+
+Not executed against Vercel (no account). The image is the one verified on E2B
+(templates/e2b/README.md).

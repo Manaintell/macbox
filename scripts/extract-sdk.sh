@@ -52,10 +52,9 @@ Examples:
   $PROG --xtool-install --osxcross /srv/sdk ~/Downloads/Xcode_27.1.xip
 
 To bake the osxcross toolchain into a PRIVATE image afterwards:
-  docker buildx build -f docker/Dockerfile --build-context sdk=/srv/sdk -t <private-registry>/macbox .
-  (A macOS SDK 27+ needs ld64.lld >= 23.1.3; the image's default LLVM_VERSION=18 is older, so
-  that build stops with an error. Use an SDK from Xcode 26 or older for osxcross, or pass a
-  newer --build-arg LLVM_VERSION. See docker/README.md.)
+  docker buildx build -f docker/Dockerfile.osxcross --build-context sdk=/srv/sdk -t <private-registry>/macbox .
+  (A macOS SDK 27+ needs ld64.lld >= 23.1.3; the public image ships LLVM 18, so use an SDK from
+  Xcode 26 or older for osxcross. See docker/README.md and docker/Dockerfile.osxcross.)
 EOF
 }
 
@@ -257,7 +256,7 @@ if [ -n "$OSXCROSS_OUT" ]; then
   cat <<EOF
 
 Next steps for osxcross:
-  * Private image:  docker buildx build -f docker/Dockerfile --build-context sdk=$OSXCROSS_OUT -t <private-registry>/macbox .
+  * Private image:  docker buildx build -f docker/Dockerfile.osxcross --build-context sdk=$OSXCROSS_OUT -t <private-registry>/macbox .
   * Or in place:    cp $OSXCROSS_OUT/MacOSX*.sdk.tar.* $OSXCROSS_SRC_DIR/tarballs/ && \\
                     (cd $OSXCROSS_SRC_DIR && UNATTENDED=1 BUILD_FLAVOR=llvm TARGET_DIR=/opt/osxcross ./build.sh)
 EOF

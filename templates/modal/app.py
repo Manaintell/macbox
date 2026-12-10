@@ -5,12 +5,20 @@ Usage (Modal client installed and authenticated: ``pip install modal && modal se
     # use the published image (fast; recommended)
     MACBOX_IMAGE=ghcr.io/<owner>/<repo>:v0.1.0 python templates/modal/app.py -- macbox doctor
 
-    # or build docker/Dockerfile from this repository on Modal (slow: compiles Rust + rcodesign)
+    # or build docker/Dockerfile from this repository on Modal (slow: compiles macbox from source)
     python templates/modal/app.py --from-source -- macbox --version
 
     # probe whether vphone could run in this sandbox (see templates/README.md)
     MACBOX_IMAGE=... python templates/modal/app.py --runtime vm --cpu 8 --memory-mib 32768 \
         -- macbox-probe-vphone --json
+
+    # Darling (macOS userland; mac-cc output, `macbox --backend darling`) needs overlay mounts
+    # and namespaces, which gVisor most likely refuses: use the VM runtime for it (UNVERIFIED)
+    MACBOX_IMAGE=... python templates/modal/app.py --runtime vm -- bash -lc \
+        'darling shell sw_vers && macbox --backend darling boot && macbox --backend darling shutdown'
+
+The image is the one production image built from docker/Dockerfile (macbox, Darling, Xvfb,
+clang-18/lld + mac-cc/mac-bundle, xtool, rcodesign, Node), linux/amd64 for Darling.
 
 Resource model (docs/research/sandbox-templates.md, "Modal format" / "Modal limits"):
 

@@ -16,6 +16,20 @@ Apple SDK: mount it from a `modal.Volume` at `/home/macbox/.swiftpm/swift-sdks` 
 `darwin.xtoolsdk` from a Volume with `xtool sdk install`), never bake it into an image Modal
 could share.
 
+## Darling (macOS userland): unverified
+
+The image includes Darling (amd64 only), used by `mac-cc` output and `macbox --backend darling`.
+Darling mounts an overlay and creates namespaces through its setuid launcher; Modal's default
+gVisor runtime most likely refuses that, so pass `--runtime vm`:
+
+```sh
+MACBOX_IMAGE=... python templates/modal/app.py --runtime vm -- bash -lc \
+  'cat /etc/macbox-darling && darling shell sw_vers && macbox --backend darling boot && macbox --backend darling shutdown'
+```
+
+`--from-source` builds `docker/Dockerfile` (single-stage) on Modal; the Darling prefix is then
+created on first use if Modal's builder cannot create it.
+
 ## Limits (docs/research/sandbox-templates.md, "Modal limits", "Modal kvm/snapshot")
 
 | | Value |
@@ -50,4 +64,5 @@ it has the CPU, RAM and disk headroom. But:
 
 ## Status
 
-Not executed against Modal. `app.py` is syntax-checked only (`python3 -m py_compile`).
+Not executed against Modal (no account); Darling on Modal is unverified. The image is the one
+verified on E2B (templates/e2b/README.md). `app.py` is syntax-checked only (`python3 -m py_compile`).

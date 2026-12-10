@@ -23,7 +23,7 @@
 #     --build-arg BASE_IMAGE=ghcr.io/<owner>/<repo>:<version> \
 #     -t registry.internal.example/macbox-sandbox-private:<version> --push .
 #
-# For the osxcross (Rust/C macOS) toolchain as well, build the BASE from docker/Dockerfile with
+# For the osxcross (Rust/C macOS) toolchain as well, first build docker/Dockerfile.osxcross with
 # `--build-context sdk=<dir with MacOSX*.sdk.tar.xz>` (see docker/README.md) and point BASE_IMAGE
 # at that private result; this file then adds the xtool SDK on top.
 #

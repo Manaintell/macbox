@@ -1,33 +1,60 @@
 # macbox sandbox image
 
-`docker/Dockerfile` builds a Linux image (Ubuntu 24.04 "noble", amd64 and arm64) that can build
-iOS and macOS apps and run the `macbox` CLI / MCP server. Use it as a local dev container or as the
-template for a hosted sandbox (E2B, Daytona, Modal, Cloudflare).
+`docker/Dockerfile` builds the ONE production image: Ubuntu 24.04 "noble" with the whole macbox
+stack. Use it as a local dev container, as a hosted sandbox template (E2B, Daytona, Modal,
+Cloudflare, Vercel: `templates/`), or with `macboxd` on a server. Install steps for every
+platform: [docs/INSTALL.md](../docs/INSTALL.md).
 
-> Status: the Dockerfile has been reviewed but **not built yet** (no Docker daemon was available
-> while it was written). The CI `docker` job is its first real build. Expect to fix small issues
-> on that build. Please report them.
+The file is **single-stage** on purpose: E2B's remote builder (`Template().fromDockerfile()`)
+accepts only one `FROM`, no `COPY --from`, ignores `RUN --mount`, and does not expand ARGs in
+`FROM`. The same file therefore builds unchanged with BuildKit and on E2B
+(`templates/e2b/build.mjs`, verified there; see templates/e2b/README.md).
+
+> Status: built and verified end to end **on E2B's builder** (2026-12-10). Not built with a
+> local Docker daemon by the authors; the CI `docker` job is the first BuildKit build. Running
+> Darling under plain `docker run` needs `--privileged` and is **unverified**.
 
 ## What is inside
 
 | Component | Version / pin | Purpose |
 |---|---|---|
-| Swift toolchain | `swift:6.4.2-noble` base (`SWIFT_IMAGE`) | xtool runs `swift build` by name; it needs Swift 6.4 or newer |
-| xtool | official AppImage, extracted (`XTOOL_RELEASE`, optional `XTOOL_SHA256`) | builds iOS `.app`/`.ipa` from SwiftPM (`xtool dev build`) |
-| xtool offline tarballs | darwin-tools-linux-llvm v1.1.0, OpenAppleMacros v1.4.1 | let `xtool sdk install/build` run without network (`XTL_TOOLSET_TARBALL`, `XTL_OAM_TARBALL`) |
-| rcodesign | `apple-codesign` 0.29.0 via `cargo install --locked` | ad-hoc and real signing, notarization, stapling |
+| Swift toolchain | `swift:6.4.2-noble` base (literal `FROM`) | xtool runs `swift build`; needs Swift 6.4+ |
+| Darling | upstream release `v0.1.20260608` debs (`DARLING_ZIP_URL`, `DARLING_ZIP_SHA256`; packages `0.1.20260609~noble`) | macOS userland: runs Mach-O CLI and AppKit programs, the `macbox --backend darling` device. **x86_64 only** |
+| `darling` shim, `darling-boot` | `templates/e2b-darling/files/` -> `/usr/local/bin` | pipe-safe `darling shell` (boots the container detached from the caller's stdio), boot-to-marker script |
+| Darling prefix | `/home/macbox/.darling`, created at build time when the builder allows it (`DARLING_PREINIT`), with macbox's corecrypto fix | no 4 s prefix setup on first use; status in `/etc/macbox-darling` |
+| mac-cc, mac-bundle, clean-room headers | `runtime/scripts`, `runtime/sdk` -> `/usr/local/share/macbox/runtime`, linked into `/usr/local/bin` | compile C / Objective-C to Mach-O on Linux and wrap it in a `.app`, no Apple SDK |
+| GUI helpers | `runtime/gui` (`macbox-run-gui-app`, `macbox-gui-ctl`, `darling-fix-corecrypto`) | run and drive Darling GUI apps by hand |
+| Xvfb, xdotool, ImageMagick, x11-utils | Ubuntu packages | headless display, input, screenshots |
+| LLVM 18 | `clang-18`, `llvm-18`, `lld-18`; `ld64.lld` linked into `/usr/local/bin` | mac-cc, osxcross |
+| xtool | official AppImage, extracted (`XTOOL_RELEASE`, optional `XTOOL_SHA256`) | iOS `.app`/`.ipa` from SwiftPM |
+| xtool offline tarballs | darwin-tools-linux-llvm v1.1.0, OpenAppleMacros v1.4.1 | `xtool sdk install/build` without network |
+| rcodesign | `apple-codesign` 0.29.0, upstream prebuilt musl binary, SHA-256 per arch (`APPLE_CODESIGN_SHA256_*`) | signing, notarization, stapling |
 | Rust | rustup `stable` + `aarch64-apple-darwin`, `x86_64-apple-darwin` | the CargoMacos build path |
-| LLVM 18 | `clang-18`, `llvm-18`, `lld-18` (versioned, next to Swift's clang) | osxcross llvm flavour, `ld64.lld` |
-| osxcross source | `b33c434` at `/opt/osxcross-src` | SDK packaging at runtime (`scripts/extract-sdk.sh --osxcross`) |
-| osxcross toolchain | `/opt/osxcross`, **only built in private images** | `aarch64-apple-darwinNN-clang` for Rust/C macOS builds |
+| osxcross source | `b33c434` at `/opt/osxcross-src` | SDK packaging at runtime; the toolchain is built only by `Dockerfile.osxcross` (private) |
 | qemu-utils, socat, openssh-client | Ubuntu packages | qcow2 overlays, vsock/usbmux plumbing, the remote-Mac backend |
 | usbmuxd | optional, `--build-arg INSTALL_USBMUXD=1` | real-device installs through xtool |
-| macbox, macboxd | built from this workspace (`--bin macbox --bin macboxd`) | CLI, `macbox mcp`, and the multi-session HTTP daemon |
-| Node.js | official tarball, `NODE_MAJOR` (default 24) or exact `NODE_VERSION`, checked against `SHASUMS256.txt` | Electron / Playwright on Linux |
-| Xvfb + Electron runtime libs | `WITH_ELECTRON=1` (default) | headless Electron/Chromium (`xvfb-run -a ...` or `MACBOX_START_XVFB=1`) |
-| vphone-linux build deps | optional, `--build-arg WITH_VPHONE=1` | QEMU / reims-vgpu build dependencies available on Ubuntu 24.04 + Mesa lavapipe (no Apple files) |
-| `macbox-entrypoint`, `macbox-healthcheck`, `macbox-probe-vphone` | `docker/entrypoint.sh`, `docker/healthcheck.sh`, `templates/probe-vphone.sh` | capability report, HEALTHCHECK, vphone suitability probe |
-| scripts and examples | `/usr/local/share/macbox` | `macbox-extract-sdk`, `macbox-vphone-setup`, the `hello-*` examples |
+| macbox, macboxd | built from this workspace (`--bin macbox --bin macboxd`) | CLI, `macbox mcp`, the HTTP daemon |
+| Node.js | official tarball, `NODE_MAJOR` (24) or exact `NODE_VERSION`, checked against `SHASUMS256.txt` | Electron / Playwright |
+| Electron runtime libs | `WITH_ELECTRON=1` (default) | headless Electron/Chromium |
+| vphone-linux build deps | optional, `--build-arg WITH_VPHONE=1` | QEMU / reims-vgpu build dependencies (no Apple files) |
+| `macbox-entrypoint`, `macbox-healthcheck`, `macbox-probe-vphone` | `docker/entrypoint.sh`, `docker/healthcheck.sh`, `templates/probe-vphone.sh` | capability report, HEALTHCHECK, vphone probe |
+| scripts and examples | `/usr/local/share/macbox` | `macbox-extract-sdk`, `macbox-vphone-setup`, `examples/` (incl. `darling-notes`) |
+
+### Darling version
+
+The image ships Darling's June release debs. SwiftUI apps need the Darling HEAD userland
+(`0f49f030`, `runtime/swiftui-app/`), and UIKit is HEAD's UIKit built from source on top of the
+debs (`runtime/uikit/`). Rendering: the June debs need Xvfb with MIT-SHM **off** (macbox's
+default); HEAD needs MIT-SHM **on** plus `DARLING_APPKIT_BACKEND=x11`. Details:
+[docs/INSTALL.md](../docs/INSTALL.md#darling-versions-release-debs-in-the-image-vs-darling-head).
+
+### Architectures
+
+- **linux/amd64**: everything above.
+- **linux/arm64**: builds (the release workflow builds it natively) but **without Darling**:
+  Darling publishes amd64 debs only, so `/etc/macbox-darling` says `darling=unavailable
+  (aarch64)`, `mac-cc` can still compile but nothing can run the result, and
+  `macbox --backend darling` does not work. macbox, xtool, rcodesign, Node and Xvfb work.
 
 **Not inside:** the vphone-linux QEMU build. vphone-linux needs libimobiledevice-glue and libtatsu,
 which Ubuntu 24.04 does not ship (vphone-linux `docs/SETUP.md:98-99`). It also needs host devices
@@ -46,6 +73,12 @@ The image runs as the non-root user `macbox` (uid 1000, passwordless sudo) in `/
     (default 15 s). A failing doctor (no SDK yet) never stops the container.
   - `MACBOX_START_XVFB=1` starts `Xvfb $DISPLAY` (default `:99`, screen `MACBOX_XVFB_SCREEN`,
     default `1920x1080x24`) before the command.
+  - `MACBOX_BOOT_DARLING=1` boots the user's Darling container (through `darling-boot`, stdio on
+    `/tmp/darling-boot-entrypoint.log`) before the command, so the first Darling call is warm.
+    Failure (an unprivileged container) is reported on stderr and is not fatal.
+- **Darling in Docker:** `docker run --privileged ...` (Darling's setuid launcher mounts an
+  overlay and creates namespaces). Without it, `darling shell` fails. Unverified under Docker by
+  the authors; verified in E2B microVMs.
 - **Healthcheck:** `macbox-healthcheck` checks `macbox --version`, and, when `MACBOXD_HEALTH_URL`
   is set (e.g. `http://127.0.0.1:7700/healthz` for a macboxd in the container), that the URL
   answers 2xx. Only loopback URLs are accepted.
@@ -57,19 +90,23 @@ The image runs as the non-root user `macbox` (uid 1000, passwordless sudo) in `/
 Always build with the **repository root** as the context:
 
 ```sh
-docker buildx build -f docker/Dockerfile -t macbox-sandbox .
-# multi-arch
+docker buildx build -f docker/Dockerfile --platform linux/amd64 -t macbox-sandbox .
+# multi-arch (arm64 has no Darling)
 docker buildx build -f docker/Dockerfile --platform linux/amd64,linux/arm64 -t <registry>/macbox-sandbox --push .
 ```
 
 BuildKit reads `docker/Dockerfile.dockerignore`, which keeps `target/`, `.git` and every Apple
 file type (`*.xip`, `*.ipsw`, SDK tarballs, `*.p12`) out of the context.
 
-Build args: `SWIFT_IMAGE`, `LLVM_VERSION` (18), `RUST_TOOLCHAIN` (stable), `XTOOL_RELEASE` (latest),
-`XTOOL_SHA256`, `XTOOL_DARWIN_TOOLS_VERSION`, `XTOOL_OAM_VERSION`, `XTOOL_TOOLSET_SHA256`,
-`XTOOL_OAM_SHA256`, `OSXCROSS_COMMIT`,
-`APPLE_CODESIGN_VERSION`, `INSTALL_USBMUXD`, `NODE_MAJOR` (24), `NODE_VERSION` (empty = latest of
-the major), `WITH_ELECTRON` (1), `WITH_VPHONE` (0).
+Build args: `RUST_TOOLCHAIN` (stable), `XTOOL_RELEASE` (latest), `XTOOL_SHA256`,
+`XTOOL_DARWIN_TOOLS_VERSION`, `XTOOL_OAM_VERSION`, `XTOOL_TOOLSET_SHA256`, `XTOOL_OAM_SHA256`,
+`OSXCROSS_COMMIT`, `APPLE_CODESIGN_VERSION` + `APPLE_CODESIGN_SHA256_X86_64` / `_AARCH64`,
+`DARLING_ZIP_URL` / `DARLING_ZIP_SHA256` / `DARLING_DEB_VERSION`, `DARLING_PREINIT` (auto),
+`INSTALL_USBMUXD`, `NODE_MAJOR` (24), `NODE_VERSION` (empty = latest of the major),
+`WITH_ELECTRON` (1), `WITH_VPHONE` (0). The base image and LLVM 18 are literal in the file
+(`SWIFT_IMAGE` / `LLVM_VERSION` were build args before; E2B cannot expand ARGs in `FROM`, and
+`PATH` names `/usr/lib/llvm-18/bin`). Every RUN cleans up after itself (no cache mounts), so a
+change under `crates/` rebuilds macbox from scratch (about 10 min on 4 vCPU).
 
 CI (`.github/workflows/ci.yml`, job `docker`) builds the image for linux/amd64 on every push and
 pull request and runs `scripts/ci/check-image-policy.sh`; releases build amd64 and arm64
@@ -92,12 +129,11 @@ publish an image built from moving inputs. rustup-init itself is always pinned (
 per-arch `RUSTUP_INIT_SHA256_*` from the `rustup-init.sha256` files on static.rust-lang.org) and
 checksum-verified before it runs.
 
-The private osxcross build refuses a macOS SDK 27 or newer while `ld64.lld` is older than 23.1.3
-(`LLVM_VERSION=18` ships lld 18): upstream osxcross (build.sh:219-232) warns that older ld64.lld
+The private osxcross build (`docker/Dockerfile.osxcross`) refuses a macOS SDK 27 or newer while `ld64.lld` is older than 23.1.3
+(the image's LLVM 18 ships lld 18): upstream osxcross (build.sh:219-232) warns that older ld64.lld
 cannot parse the `arm64e.x1` targets in those SDKs' `.tbd` files. Use an SDK from Xcode 26 or
-earlier, or a newer `LLVM_VERSION`; `OSXCROSS_ALLOW_OLD_LLD=1` downgrades the error to a warning.
-When the image contains an osxcross toolchain, the build-time smoke test links a hello-world with
-`oa64-clang` and `o64-clang`.
+earlier, or a newer LLVM in a derived image; `OSXCROSS_ALLOW_OLD_LLD=1` downgrades the error to a warning.
+`Dockerfile.osxcross` links a hello-world with `oa64-clang` and `o64-clang` after building.
 
 ## Apple software: public image vs. private image
 
@@ -108,7 +144,7 @@ Apple artifact is supplied by you, at runtime or in a private derived image:
 |---|---|---|
 | `Xcode.xip` | download from developer.apple.com with your Apple ID | mount read-only at `/opt/apple/Xcode.xip` |
 | xtool darwin SDK (iOS + SwiftPM macOS builds) | once, with a writable output dir: `macbox-extract-sdk --xtool-build /out /opt/apple/Xcode.xip`; then keep `/out/darwin.xtoolsdk` next to the `.xip` as `/opt/apple/darwin.xtoolsdk` | install per container: `xtool sdk install /opt/apple/darwin.xtoolsdk`, or mount a volume at `/home/macbox/.swiftpm/swift-sdks` |
-| MacOSX SDK tarball (osxcross) | `macbox-extract-sdk --osxcross /srv/sdk Xcode.xip` (Linux, about 45 GB free) | build-time only: `--build-context sdk=/srv/sdk` (private image) |
+| MacOSX SDK tarball (osxcross) | `macbox-extract-sdk --osxcross /srv/sdk Xcode.xip` (Linux, about 45 GB free) | build-time only: `docker/Dockerfile.osxcross --build-context sdk=/srv/sdk` (private image) |
 | vphone VM bundle (iOS IPSW-derived) | `scripts/vphone-setup.sh steps` | mount at `/var/lib/macbox/vphone/vm` (the `vm_dir` default) |
 | `.p12` signing cert, App Store Connect key | Apple Developer account | mount under `/opt/apple/secrets`, point `macbox.toml [sign]` at it; never bake into an image |
 
@@ -128,15 +164,17 @@ macbox doctor
 ### Private derived image with the osxcross toolchain
 
 ```sh
-scripts/extract-sdk.sh --osxcross /srv/sdk ~/Downloads/Xcode_27.1.xip      # on Linux
-docker buildx build -f docker/Dockerfile --build-context sdk=/srv/sdk \
-  -t registry.internal.example/macbox-sandbox-private .
+scripts/extract-sdk.sh --osxcross /srv/sdk ~/Downloads/Xcode_26.1.xip      # on Linux
+docker buildx build -f docker/Dockerfile.osxcross --build-context sdk=/srv/sdk \
+  --build-arg BASE_IMAGE=ghcr.io/<owner>/<repo>:<version> \
+  -t registry.internal.example/macbox-sandbox-osxcross .
 ```
 
-The `sdk` build context replaces an empty `FROM scratch AS sdk` stage. If it holds exactly one
-`MacOSX*.sdk.tar.{xz,gz,bz2}`, the `osxcross-build` stage runs
-`UNATTENDED=1 BUILD_FLAVOR=llvm TARGET_DIR=/opt/osxcross ./build.sh` and writes
-`/opt/osxcross/CONTAINS_APPLE_SDK`. **Push that image only to a private registry.**
+`docker/Dockerfile.osxcross` starts `FROM` the public image, reads exactly one
+`MacOSX*.sdk.tar.{xz,gz,bz2}` from the `sdk` build context through a bind mount, runs
+`UNATTENDED=1 BUILD_FLAVOR=llvm TARGET_DIR=/opt/osxcross ./build.sh`, and writes
+`/opt/osxcross/CONTAINS_APPLE_SDK`. (This was the `osxcross-build` stage of `docker/Dockerfile`
+before that file became single-stage.) **Push that image only to a private registry.**
 
 To bake the xtool SDK into a private image as well, use `docker/Dockerfile.private`. It reads
 `darwin.xtoolsdk` from a named build context through a bind mount (the input never lands in a
@@ -152,30 +190,14 @@ docker buildx build -f docker/Dockerfile.private \
 
 ## Hosted sandboxes
 
-Maintained templates for E2B, Daytona, Modal, Cloudflare and Vercel are in
-[`templates/`](../templates/README.md); they start `FROM` the published image. The notes below
-are the original summary.
+Templates for E2B, Daytona, Modal, Cloudflare and Vercel are in
+[`templates/`](../templates/README.md), and per-platform install steps in
+[docs/INSTALL.md](../docs/INSTALL.md). E2B builds this Dockerfile directly
+(`templates/e2b/build.mjs`, verified); the others start `FROM` the published image or build this
+file with the provider's builder (written from the provider docs, **not run**).
 
-All four providers can build a template from a Dockerfile. The commands below show the general
-shape only. **They have not been run**, and the provider CLIs and SDKs change often, so check each
-provider's current docs before relying on them. Push the public image to a registry first; use a
-private registry plus provider secrets for private images.
-
-- **E2B**: create a template from `docker/Dockerfile` (`e2b template build` with the Dockerfile and
-  the repo root as context), then start sandboxes from the template ID. E2B sandboxes are
-  Firecracker microVMs: building works, but no `/dev/kvm` or `/dev/vhost-vsock` is exposed, so use
-  vphone only with a `vsock-uds` QEMU and TCG, if at all.
-- **Daytona**: create a snapshot or image from the Dockerfile (Daytona SDK `Image.from_dockerfile`,
-  or push the image and reference it), then create sandboxes from it.
-- **Modal**: `modal.Image.from_dockerfile("docker/Dockerfile", context_dir=".")`, or
-  `modal.Image.from_registry("<registry>/macbox-sandbox")`, inside a `modal.Sandbox.create(...)`
-  call. Mount the SDK with a `modal.Volume`.
-- **Cloudflare Sandbox / Containers**: start `FROM` this image and copy Cloudflare's standalone
-  `sandbox` binary in as the entrypoint (`templates/cloudflare/Dockerfile`).
-  Instance disk and memory limits are small; the build tools fit, the iOS VM does not.
-
-On every provider, run `macbox doctor` first in a new sandbox: it reports which tools and SDKs are
-present.
+On every provider, run `macbox doctor` first in a new sandbox, and `cat /etc/macbox-darling` to
+see whether the Darling prefix was prebuilt.
 
 ## Disk and memory
 

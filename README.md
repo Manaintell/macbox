@@ -311,8 +311,8 @@ agreements.
 - **Never publish images, volumes or snapshots that contain Apple files**: `Xcode.xip`, the darwin
   SDK, osxcross SDK tarballs or toolchains built from them, VM bundles, IPSWs or WDA builds. The
   Dockerfile keeps these out of the default image, and `docker/Dockerfile.dockerignore` keeps them
-  out of the build context. Images built with `--build-context sdk=...` are marked
-  `/opt/osxcross/CONTAINS_APPLE_SDK` and must stay private.
+  out of the build context. Private images built with `docker/Dockerfile.osxcross` (which bakes in your SDK) are
+  marked `/opt/osxcross/CONTAINS_APPLE_SDK` and must stay private.
 - **Signing certificates and API keys** are your secrets. Mount them at runtime. Never bake them
   into an image or commit them.
 

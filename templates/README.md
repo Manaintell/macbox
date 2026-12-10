@@ -1,28 +1,36 @@
 # Sandbox templates
 
-Ready-to-adapt templates that run the public macbox image (`docker/Dockerfile`, published by
-`.github/workflows/release.yml` to `ghcr.io/<owner>/<repo>`) on hosted agent sandboxes.
+Templates that run the ONE macbox image (`docker/Dockerfile`: macbox CLI/MCP, Darling with the
+pipe-safe shim and a prebuilt prefix, Xvfb/xdotool/ImageMagick, clang-18/lld with mac-cc and
+mac-bundle, xtool, rcodesign, Node) on hosted agent sandboxes. Per-platform install steps:
+[docs/INSTALL.md](../docs/INSTALL.md).
 
-Every template starts **FROM the published image** instead of rebuilding it from source: the
-full build compiles Rust, rcodesign and pulls Swift, which is too slow for provider builders
-(E2B, for example, caps template builds at 1 hour with a RAM-backed `/tmp` of about 3.9 GB:
-docs/research/sandbox-templates.md "E2B limits").
+- **E2B** builds `docker/Dockerfile` directly with E2B's remote builder
+  (`Template().fromDockerfile()`, no registry needed) and is **verified end to end**
+  (build, CLI, doctor, mac-cc compile, Darling boot/install/launch/screenshot/shutdown).
+- The other providers start `FROM` the published image (`ghcr.io/<owner>/<repo>`, released by
+  `.github/workflows/release.yml`) or build the Dockerfile with the provider's builder. They are
+  written from the provider docs and **have not been run** (no accounts).
+- `e2b-darling/` is the earlier Darling-only E2B template; its `files/darling` shim and
+  `files/darling-boot` are reused by `docker/Dockerfile`.
+
+Darling is x86_64-only and needs to mount an overlay and create namespaces. That works in E2B's
+Firecracker VMs; in container sandboxes it may need a privileged container or a VM runtime.
 
 None of the templates contain Apple software. Bring the darwin SDK yourself at run time
 (`docker/README.md` "Apple software"), or build a private derived image
-(`docker/Dockerfile.private`) and push it to a **private** registry the provider can pull from.
+(`docker/Dockerfile.private`, `docker/Dockerfile.osxcross`) and push it to a **private** registry.
 
-| Provider | Template | Max resources (research) | Arch | vphone (iOS VM) fits? |
-|---|---|---|---|---|
-| [E2B](e2b/) | `e2b.Dockerfile` + `build.sh` (`e2b template create`) | 8 vCPU / 8 GiB (Hobby), "8+" Pro; +25/50 GiB free disk | amd64 | **No**: public guest kernels have no `CONFIG_VHOST_VSOCK`/`CONFIG_VIRTUALIZATION`; RAM below 16 GB |
-| [Daytona](daytona/) | `Dockerfile` + `create-snapshot.sh` | 4 vCPU / 8 GB / 10 GB disk (org max, raisable via support) | amd64 only | **No** at default limits |
-| [Modal](modal/) | `app.py` (`Image.from_registry` / `from_dockerfile`, `Sandbox.create`) | 64 cores / 336 GiB, 512 GiB disk | amd64 (arm64 beta) | **Unproven**: best candidate (`runtime="vm"`); gVisor runtime has no vsock |
-| [Cloudflare](cloudflare/) | `Dockerfile` + `wrangler.jsonc` + Worker | 4 vCPU / 12 GiB / 20 GB disk (`standard-4`) | amd64 only | **No** at default limits |
-| [Vercel](vercel/) | notes only (`vercel vcr build`) | 8 vCPU / 16 GB (Pro), 32 / 64 GB (Ent.), 64 GB disk | amd64 (arm64 option) | **Unproven**: vhost-vsock undocumented |
+| Provider | Template | Max resources (research) | Arch | Darling | vphone (iOS VM) fits? |
+|---|---|---|---|---|---|
+| [E2B](e2b/) | `build.mjs` (`fromDockerfile(docker/Dockerfile)`), `verify.mjs`; aliases `macbox` (2 vCPU / 4 GB), `macbox-6g` (4 vCPU / 6 GB) | 8 vCPU / 8 GiB (Hobby), "8+" Pro; +25/50 GiB free disk | amd64 | **verified** | **No**: public guest kernels have no `CONFIG_VHOST_VSOCK`/`CONFIG_VIRTUALIZATION`; RAM below 16 GB |
+| [Daytona](daytona/) | `Dockerfile` + `create-snapshot.sh` | 4 vCPU / 8 GB / 10 GB disk (org max, raisable via support) | amd64 only | unverified | **No** at default limits |
+| [Modal](modal/) | `app.py` (`Image.from_registry` / `from_dockerfile`, `Sandbox.create`) | 64 cores / 336 GiB, 512 GiB disk | amd64 (arm64 beta) | unverified (use `runtime="vm"`) | **Unproven**: best candidate (`runtime="vm"`); gVisor runtime has no vsock |
+| [Cloudflare](cloudflare/) | `Dockerfile` + `wrangler.jsonc` + Worker | 4 vCPU / 12 GiB / 20 GB disk (`standard-4`) | amd64 only | unverified | **No** at default limits |
+| [Vercel](vercel/) | notes only (`vercel vcr build`) | 8 vCPU / 16 GB (Pro), 32 / 64 GB (Ent.), 64 GB disk | amd64 (arm64 option) | unverified | **Unproven**: vhost-vsock undocumented |
 
-Sources for every number: `docs/research/sandbox-templates.md` (Facts section, with links to the
-provider docs it read). Provider CLIs and SDKs change often; the commands here **have not been
-run against the providers** (see each README).
+Sources for the resource numbers: `docs/research/sandbox-templates.md` (Facts section, with links
+to the provider docs it read). Provider CLIs and SDKs change often.
 
 ## vphone in sandboxes
 
@@ -45,6 +53,10 @@ Until a probe passes, the supported setup is "vphone on a dedicated Linux host (
 - The image entrypoint prints a capability report to **stderr** and then runs the command.
   Providers that ignore `ENTRYPOINT`/`CMD` (Vercel, and commands run through provider `exec`
   APIs) skip it; run `macbox doctor` yourself.
+- Darling: call `darling` (the shim in `/usr/local/bin`), never `/usr/bin/darling` directly; the
+  shim boots the container detached from your pipes. `MACBOX_BOOT_DARLING=1` on the container
+  start makes the entrypoint boot it up front. `/etc/macbox-darling` records the Darling version
+  and whether the prefix was prebuilt.
 - For headless Electron tests, either set `MACBOX_START_XVFB=1` on the container start command
   (Xvfb on `:99`), or wrap the command: `xvfb-run -a npx playwright test`.
 - The default user is `macbox` (uid 1000, passwordless sudo), working directory `/workspace`.

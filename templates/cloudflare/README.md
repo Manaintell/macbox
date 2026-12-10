@@ -26,6 +26,13 @@ docs/research/sandbox-templates.md describes the 1.0 preview (`@cloudflare/sandb
 `sandbox-shim` binary at `/usr/local/bin/sandbox-shim`, `cloudflare.config.ts` /
 `scheduling_policy: durable_object`). Keep the npm package and the image tag on the same line.
 
+## Darling (macOS userland): unverified
+
+The image includes Darling (amd64 only). The container CMD runs the macbox entrypoint with
+`MACBOX_BOOT_DARLING=1`, which tries to boot the Darling container at start (result on stderr).
+Cloudflare containers are microVMs, so Darling's overlay mount may work, but this has not been
+tried. Check with `cat /etc/macbox-darling && darling shell sw_vers`.
+
 ## Limits (docs/research/sandbox-templates.md, "Cloudflare limits", "Cloudflare session/snapshot")
 
 | | Value |

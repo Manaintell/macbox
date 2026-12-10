@@ -1,16 +1,31 @@
 #!/bin/sh
-# E2B start command for the macbox-darling template. Boots the Darling container for the sandbox
-# user ("user", prefix /home/user/.darling) with its stdio on a log file (see /usr/local/bin/darling),
-# then writes /tmp/darling-ready. E2B snapshots the sandbox once that file exists, so the
-# running darlingserver is part of the template snapshot.
+# Boots the Darling container for one user with its stdio on a log file (see
+# /usr/local/bin/darling, the pipe-safe shim), then writes a ready marker. Used as the E2B start
+# command: E2B snapshots the sandbox once the marker exists, so the running darlingserver is part
+# of the template snapshot. Also usable from any init or entrypoint.
+#
+# Environment:
+#   DARLING_BOOT_USER   user whose container to boot (default: user, the E2B sandbox user).
+#                       The macbox image (docker/Dockerfile) sets it to macbox.
+#   DARLING_BOOT_MARKER ready marker (default /tmp/darling-ready)
+#   DARLING_BOOT_LOG    log file (default /tmp/darling-boot.log)
 set -eu
-MARKER=/tmp/darling-ready
-LOG=/tmp/darling-boot.log
-if [ "$(id -un)" != user ]; then
-  echo "darling-boot: running as $(id -un), switching to user" >>"$LOG"
-  exec runuser -u user -- env HOME=/home/user PATH=/usr/local/bin:/usr/bin:/bin /usr/local/bin/darling-boot
+TARGET=${DARLING_BOOT_USER:-user}
+MARKER=${DARLING_BOOT_MARKER:-/tmp/darling-ready}
+LOG=${DARLING_BOOT_LOG:-/tmp/darling-boot.log}
+if [ "$(id -un)" != "$TARGET" ]; then
+  if [ "$(id -u)" != 0 ]; then
+    echo "darling-boot: running as $(id -un), cannot switch to $TARGET (not root)" >>"$LOG"
+    exit 1
+  fi
+  echo "darling-boot: running as $(id -un), switching to $TARGET" >>"$LOG"
+  home=$(getent passwd "$TARGET" | cut -d: -f6)
+  exec runuser -u "$TARGET" -- env HOME="$home" PATH=/usr/local/bin:/usr/bin:/bin \
+    DARLING_BOOT_USER="$TARGET" DARLING_BOOT_MARKER="$MARKER" DARLING_BOOT_LOG="$LOG" \
+    /usr/local/bin/darling-boot
 fi
-export HOME=/home/user
+HOME=$(getent passwd "$TARGET" | cut -d: -f6)
+export HOME
 echo "darling-boot: id=$(id -un) HOME=$HOME" >>"$LOG"
 start=$(date +%s.%N)
 /usr/local/bin/darling shell true </dev/null >>"$LOG" 2>&1

@@ -11,10 +11,12 @@ This guide covers every supported way to run macbox in production:
 7. [Security checklist](#7-security-checklist).
 8. [Upgrade and rollback](#8-upgrade-and-rollback).
 
-> **Status.** The CI and release workflows, the image and the templates are written and
-> statically validated (actionlint, `bash -n`, YAML/TOML/JSON parsing). **The image has not been
-> built and no template has been deployed by the authors.** The first CI run of the `docker` job
-> is the first real build. See [Verification status](#9-verification-status).
+> **Status.** The image (`docker/Dockerfile`) has been **built on E2B's remote builder and
+> verified end to end in E2B sandboxes** (2026-12-10: CLI, doctor, mac-cc compile, Darling
+> boot/install/launch/screenshot/shutdown). It has not been built with a local Docker daemon;
+> the CI `docker` job is the first BuildKit build. The Daytona, Modal, Cloudflare and Vercel
+> templates are written from the provider docs and not run. Install steps per platform:
+> [INSTALL.md](INSTALL.md). See [Verification status](#9-verification-status).
 
 The topology most deployments end up with:
 
@@ -47,7 +49,7 @@ Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`:
 | `macbox-vX.Y.Z-aarch64-unknown-linux-gnu.tar.gz` | GitHub Release | built natively on `ubuntu-24.04-arm` |
 | `macbox-vX.Y.Z-aarch64-apple-darwin.tar.gz` | GitHub Release | built on `macos-15` |
 | `SHA256SUMS` | GitHub Release | `sha256sum -c SHA256SUMS` (Linux) / `shasum -a 256 -c SHA256SUMS` (macOS) |
-| `ghcr.io/<owner>/<repo>:X.Y.Z`, `:X.Y`, `:latest` | GHCR | multi-arch (linux/amd64 + linux/arm64). Pre-release tags (`v1.2.0-rc.1`) get only `:1.2.0-rc.1` |
+| `ghcr.io/<owner>/<repo>:X.Y.Z`, `:X.Y`, `:latest` | GHCR | multi-arch (linux/amd64 + linux/arm64; **Darling only on amd64**). Pre-release tags (`v1.2.0-rc.1`) get only `:1.2.0-rc.1` |
 
 The image contains **no Apple software**. The release fails if `scripts/ci/check-image-policy.sh`
 finds an Apple artifact (`*.xip`, `*.ipsw`, `MacOSX*.sdk*`, `*.xtoolsdk`, `darwin.artifactbundle`,
@@ -56,38 +58,46 @@ stdout (which would corrupt `macbox mcp`).
 
 ### The image
 
-`docker/Dockerfile` (details in `docker/README.md`):
+`docker/Dockerfile` (details in `docker/README.md`) is the ONE production image. It is
+single-stage so the same file builds with BuildKit and with E2B's `fromDockerfile` builder.
 
 | Component | Notes |
 |---|---|
 | `macbox`, `macboxd` | from this workspace |
-| Swift 6.4 (noble), xtool (extracted AppImage + offline toolset tarballs), rcodesign | iOS / macOS builds and signing |
+| Darling `v0.1.20260608` (amd64 only), pipe-safe `darling` shim, `darling-boot` | pinned release debs, SHA-256 checked; prefix `~/.darling` prebuilt when the builder allows (E2B: yes; plain `docker build`: usually not, created on first use); corecrypto fix applied. Needs `--privileged` under Docker (unverified) |
+| `mac-cc`, `mac-bundle`, clean-room headers, GUI helpers | `runtime/scripts`, `runtime/sdk`, `runtime/gui`; Mach-O from Linux with clang-18 + ld64.lld, no Apple SDK |
+| Xvfb, xdotool, ImageMagick | `macbox --backend darling` display, input, screenshots |
+| Swift 6.4 (noble), xtool (extracted AppImage + offline toolset tarballs), rcodesign 0.29.0 (prebuilt, SHA-256 per arch) | iOS / macOS builds and signing |
 | Rust stable + `aarch64/x86_64-apple-darwin`, LLVM 18, osxcross **source** | osxcross toolchain only in private images |
 | Node.js LTS (`NODE_MAJOR`, default 24, verified against `SHASUMS256.txt`) | Electron / Playwright |
 | Xvfb + Electron/Chromium runtime libraries (`WITH_ELECTRON=1`, default) | `xvfb-run -a ...`, or `MACBOX_START_XVFB=1` |
 | vphone-linux build dependencies (`WITH_VPHONE=1`, off by default) | Ubuntu 24.04 lacks libtatsu / libimobiledevice-glue, so the vphone-cli restore tools still need a newer distro or the host |
-| `macbox-entrypoint` | capability report on **stderr** (`macbox doctor`, `/dev/kvm`, `/dev/vhost-vsock`, `/dev/shm`, `vm.max_map_count`), then `exec "$@"`; `MACBOX_ENTRYPOINT_QUIET=1` skips it |
+| `macbox-entrypoint` | capability report on **stderr** (`macbox doctor`, Darling status, `/dev/kvm`, `/dev/vhost-vsock`, `/dev/shm`, `vm.max_map_count`), then `exec "$@"`; `MACBOX_ENTRYPOINT_QUIET=1` skips it, `MACBOX_BOOT_DARLING=1` boots Darling first |
 | `HEALTHCHECK` | `macbox --version`; plus `MACBOXD_HEALTH_URL` (e.g. `http://127.0.0.1:7700/healthz`) when macboxd runs inside |
 | user | `macbox` (uid 1000, passwordless sudo), `/workspace` |
 
 Apple files come in at run time (mounts) or through a **private** derived image:
 `docker/Dockerfile.private` installs a `darwin.xtoolsdk` from a named build context
 (`--build-context apple=/srv/apple`) through a bind mount, and labels the result
-`dev.macbox.contains-apple-sdk=true`. For the osxcross toolchain, build `docker/Dockerfile` with
-`--build-context sdk=<dir>` (docker/README.md). Push both only to a private registry.
+`dev.macbox.contains-apple-sdk=true`. For the osxcross toolchain, build
+`docker/Dockerfile.osxcross` with `--build-context sdk=<dir>` on top of the public image
+(docker/README.md). Push both only to a private registry.
 
 ## 2. Hosted agent sandboxes
 
-Templates live in [`templates/`](../templates/README.md). All of them start `FROM` the published
-image. Summary (sources: docs/research/sandbox-templates.md):
+Templates live in [`templates/`](../templates/README.md); install steps in
+[INSTALL.md](INSTALL.md). E2B builds `docker/Dockerfile` itself (`templates/e2b/build.mjs`,
+aliases `macbox` 2 vCPU / 4 GB and `macbox-6g` 4 vCPU / 6 GB, Darling container running in the
+snapshot); the others start `FROM` the published image. Summary (resource sources:
+docs/research/sandbox-templates.md):
 
-| Provider | Max resources | Use it for | vphone |
-|---|---|---|---|
-| E2B | 8 vCPU / 8 GiB (Hobby), +25/50 GiB disk | builds, signing, Electron tests | no (no vhost-vsock in public kernels) |
-| Daytona | 4 vCPU / 8 GB / 10 GB (org max) | light builds | no |
-| Modal | 64 cores / 336 GiB / 512 GiB | heavy builds; vphone experiments (`runtime="vm"`) | unproven |
-| Cloudflare | 4 vCPU / 12 GiB / 20 GB | builds behind a Worker | no |
-| Vercel | 8/16 (Pro), 32/64 (Ent.), 64 GB disk | builds | unproven |
+| Provider | Max resources | Use it for | Darling | vphone |
+|---|---|---|---|---|
+| E2B | 8 vCPU / 8 GiB (Hobby), +25/50 GiB disk | builds, signing, Darling GUI apps, Electron tests | **verified** | no (no vhost-vsock in public kernels) |
+| Daytona | 4 vCPU / 8 GB / 10 GB (org max) | light builds | unverified | no |
+| Modal | 64 cores / 336 GiB / 512 GiB | heavy builds; vphone experiments (`runtime="vm"`) | unverified (`runtime="vm"`) | unproven |
+| Cloudflare | 4 vCPU / 12 GiB / 20 GB | builds behind a Worker | unverified | no |
+| Vercel | 8/16 (Pro), 32/64 (Ent.), 64 GB disk | builds | unverified | unproven |
 
 Run `macbox-probe-vphone` (shipped in the image) inside a new sandbox before relying on vphone
 there. Until a probe passes, iOS devices run on a dedicated host (section 5) or a Mac (section 4),
@@ -502,7 +512,10 @@ vphone-linux (scripts/vphone-setup.sh `snapshot` explains the caveats).
 |---|---|
 | `.github/workflows/*.yml` | actionlint clean, YAML parses; **never run on GitHub** |
 | `deny.toml` | TOML parses; licence list built from `cargo metadata`; cargo-deny not run locally |
-| `docker/Dockerfile`, `Dockerfile.private` | reviewed; **never built** (no Docker daemon available); hadolint not run locally |
+| `docker/Dockerfile` | **built on E2B's remote builder** (`fromDockerfile`) and verified in E2B sandboxes (templates/e2b/README.md); not built with BuildKit locally (no Docker daemon); hadolint 2.14 clean (info only) |
+| `docker/Dockerfile.private`, `Dockerfile.osxcross` | hadolint clean; never built (they need Apple inputs) |
+| Darling under `docker run --privileged` | unverified |
+| `scripts/install-ubuntu.sh` | shellcheck clean; not run on a bare machine (same steps as the Dockerfile) |
 | `docker/entrypoint.sh`, `healthcheck.sh`, `scripts/ci/*.sh`, `templates/**/*.sh` | `bash -n`; exercised locally on macOS where possible (package-release, entrypoint stdout cleanliness, probe, argument validation); shellcheck not run locally |
-| Templates | not deployed on any provider; E2B CLI flags checked against `e2b template create --help` (CLI 2.22.0); Cloudflare config from the live Sandbox SDK docs (0.12.14) |
+| Templates | E2B: built and verified (templates/e2b/README.md). Daytona, Modal, Cloudflare, Vercel: not deployed (no accounts); Cloudflare config from the live Sandbox SDK docs (0.12.14) |
 | macboxd unit, proxies | written from macboxd's source; not run |

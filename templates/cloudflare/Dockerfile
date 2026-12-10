@@ -16,7 +16,8 @@
 # move package.json to @cloudflare/sandbox@next, switch this COPY to the 1.0 form and follow the
 # migration guide. Never mix the two lines.
 #
-# MACBOX_IMAGE: the published linux/amd64 macbox image. The default is the local tag produced by
+# MACBOX_IMAGE: the published linux/amd64 macbox image (docker/Dockerfile: macbox, Darling, Xvfb,
+# clang-18/lld, mac-cc, xtool, rcodesign, Node). The default is the local tag produced by
 # `docker buildx build -f docker/Dockerfile -t macbox-sandbox .` (docker/README.md).
 ARG MACBOX_IMAGE=macbox-sandbox:latest
 ARG CLOUDFLARE_SANDBOX_VERSION=0.12.14
@@ -28,7 +29,10 @@ COPY --from=cfsandbox /container-server/sandbox /sandbox
 
 ENV DISPLAY=:99
 # The sandbox binary runs CMD as a child: our entrypoint prints the capability report (stderr),
-# starts Xvfb, then idles. Commands from the SDK run through the sandbox API, not this CMD.
-ENV MACBOX_START_XVFB=1
+# starts Xvfb, tries to boot the Darling container (MACBOX_BOOT_DARLING=1; UNVERIFIED on
+# Cloudflare: Darling needs overlay mounts and namespaces inside the container), then idles.
+# Commands from the SDK run through the sandbox API, not this CMD.
+ENV MACBOX_START_XVFB=1 \
+    MACBOX_BOOT_DARLING=1
 ENTRYPOINT ["/sandbox"]
 CMD ["/usr/local/bin/macbox-entrypoint", "sleep", "infinity"]

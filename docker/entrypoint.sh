@@ -16,6 +16,10 @@
 #   MACBOX_START_XVFB=1         start `Xvfb $DISPLAY` (DISPLAY defaults to :99) in the background
 #                               and export DISPLAY for the command.
 #   MACBOX_XVFB_SCREEN=WxHxD    Xvfb screen geometry (default 1920x1080x24).
+#   MACBOX_BOOT_DARLING=1       boot this user's Darling container (through the pipe-safe shim
+#                               /usr/local/bin/darling, stdio on a log file) before the command,
+#                               so the first `darling shell` / `macbox --backend darling` call
+#                               is warm. Needs a privileged container under Docker.
 #
 # Exit status: that of "$@" (this script execs it). With no arguments it execs bash.
 
@@ -54,6 +58,23 @@ start_xvfb() {
   fi
 }
 
+boot_darling() {
+  [ "${MACBOX_BOOT_DARLING:-0}" = 1 ] || return 0
+  if [ ! -x /usr/bin/darling ]; then
+    log "macbox-entrypoint: MACBOX_BOOT_DARLING=1 but Darling is not installed ($(uname -m))"
+    return 0
+  fi
+  local t0 t1
+  t0=$(date +%s)
+  if DARLING_BOOT_USER="$(id -un)" DARLING_BOOT_LOG="/tmp/darling-boot-entrypoint.log" \
+      timeout 300 /usr/local/bin/darling-boot </dev/null >/dev/null 2>&1; then
+    t1=$(date +%s)
+    log "macbox-entrypoint: Darling container up for $(id -un) in $((t1 - t0)) s"
+  else
+    log "macbox-entrypoint: Darling did not boot (unprivileged container?); see /tmp/darling-boot-entrypoint.log"
+  fi
+}
+
 yesno() { if "$@" >/dev/null 2>&1; then echo yes; else echo no; fi; }
 
 report() {
@@ -68,6 +89,10 @@ report() {
   log "arch: $(uname -m)  cpus: $(nproc 2>/dev/null || echo '?')  mem: $(awk '/MemTotal/ { printf "%d MiB", $2/1024 }' /proc/meminfo 2>/dev/null || echo '?')"
   log "macbox: $(macbox --version 2>/dev/null || echo missing)   macboxd: $(command -v macboxd >/dev/null 2>&1 && echo present || echo missing)"
   log "node: $(node --version 2>/dev/null || echo missing)   Xvfb: $(yesno command -v Xvfb)   DISPLAY: ${DISPLAY:-unset}"
+  if [ -r /etc/macbox-darling ]; then
+    log "darling: $(tr '\n' ';' </etc/macbox-darling)  container running: $(yesno pgrep -u "$(id -u)" -f '^darlingserver')"
+  fi
+  log "mac-cc: $(yesno command -v mac-cc)   clang-18: $(yesno command -v clang-18)   ld64.lld: $(yesno command -v ld64.lld)   xdotool: $(yesno command -v xdotool)   import: $(yesno command -v import)"
   if [ -e /opt/osxcross/CONTAINS_APPLE_SDK ]; then
     log "osxcross: built (PRIVATE image: contains Apple's SDK, do not publish)"
   else
@@ -84,6 +109,7 @@ report() {
 }
 
 start_xvfb
+boot_darling
 report
 
 if [ "$#" -eq 0 ]; then

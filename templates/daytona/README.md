@@ -17,6 +17,15 @@ Commands sent through a provider's process API may bypass the image `ENTRYPOINT`
 for Daytona), so run `macbox doctor` once after creating a sandbox, and `Xvfb :99 &` (or `xvfb-run -a ...`)
 before Electron tests.
 
+## Darling (macOS userland): unverified
+
+The image includes Darling (amd64 only). The snapshot sets `MACBOX_BOOT_DARLING=1`, so the
+entrypoint tries to boot the Darling container at start and logs the result to stderr. Darling
+mounts an overlay and creates namespaces through its setuid launcher; whether Daytona container
+sandboxes allow that is unknown. If `darling shell sw_vers` fails, try a Linux VM sandbox. Check
+with `cat /etc/macbox-darling && darling shell sw_vers`, then the smoke test in
+[docs/INSTALL.md](../../docs/INSTALL.md#check-any-install).
+
 ## Limits (docs/research/sandbox-templates.md, "Daytona limits", "Daytona kvm/session/snapshot")
 
 | | Value |
@@ -42,4 +51,5 @@ undocumented. Run `macbox-probe-vphone` in a sandbox to check.
 
 ## Status
 
-Not executed against Daytona.
+Not executed against Daytona (no account). The image is the one verified on E2B
+(templates/e2b/README.md).

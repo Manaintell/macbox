@@ -1,19 +1,20 @@
-# hadolint configuration for docker/Dockerfile and docker/Dockerfile.private
+# hadolint configuration for docker/Dockerfile, docker/Dockerfile.private and
+# docker/Dockerfile.osxcross
 # (used by the `hadolint` job in .github/workflows/ci.yml).
 #
 # Ignored rules, with the reason:
 #   DL3008  "Pin versions in apt-get install". Ubuntu's archive drops superseded package
 #           versions, so exact pins break rebuilds within weeks. Reproducibility comes from the
-#           pinned base image (SWIFT_IMAGE) instead; security updates must stay installable.
+#           pinned base image (swift:6.4.2-noble) instead; security updates must stay installable.
 #   DL3007  "Using latest is prone to errors". Dockerfile.private's BASE_IMAGE default is only a
 #           local placeholder; CI and operators always pass an explicit tag.
 #   DL3006  "Always tag the version of an image explicitly". Base images come from build args
-#           (FROM ${SWIFT_IMAGE} / ${BASE_IMAGE}) whose defaults carry explicit tags
+#           (FROM ${BASE_IMAGE} in Dockerfile.private / Dockerfile.osxcross) whose defaults carry explicit tags
 #           (swift:6.4.2-noble); hadolint does not resolve ARG values.
 #   DL4006  "Set the SHELL option -o pipefail". Stages that pipe set `SHELL [... pipefail]` or use
 #           `set -eu` with no pipes whose failure matters; hadolint cannot see per-stage SHELL in
 #           every case.
-#   DL3003  "Use WORKDIR to switch to a directory". The osxcross build `cd`s inside one RUN that
+#   DL3003  "Use WORKDIR to switch to a directory". docker/Dockerfile and Dockerfile.osxcross `cd` inside RUNs that
 #           also needs the bind-mounted SDK; a WORKDIR would persist into later stages.
 #   SC2086  Word splitting of $pkgs in the optional-packages RUN is intentional.
 #   SC2154  "var is referenced but not assigned": the xtool stage reads build args indirectly
