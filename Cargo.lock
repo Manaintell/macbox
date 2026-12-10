@@ -1209,6 +1209,7 @@ dependencies = [
  "macbox-core",
  "macbox-darling",
  "macbox-electron",
+ "macbox-hostclient",
  "macbox-mcp",
  "macbox-publish",
  "macbox-remote",
@@ -1424,6 +1425,13 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "macbox-xctest"
+version = "0.1.0"
+dependencies = [
+ "macbox-core",
 ]
 
 [[package]]
