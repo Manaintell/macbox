@@ -1,0 +1,42 @@
+diff --git a/Sources/OpenSwiftUI/App/Window/WindowGroup.swift b/Sources/OpenSwiftUI/App/Window/WindowGroup.swift
+index b7082e66..09c2e845 100644
+--- a/Sources/OpenSwiftUI/App/Window/WindowGroup.swift
++++ b/Sources/OpenSwiftUI/App/Window/WindowGroup.swift
+@@ -245,8 +245,19 @@ public struct WindowGroup<Content>: Scene where Content: View {
+     /// - Parameter content: A closure that creates the content for each
+     ///   instance of the group.
+     // TODO: deprecated
++    // macbox: as in Apple's SwiftUI, `WindowGroup { }` is inlined into the application, which then calls the
++    // internal initialiser below ($s7SwiftUI11WindowGroupV2id5title11lazyContentACyxGSSSg_AA4TextVSgxyctcfC).
++    @_alwaysEmitIntoClient
+     nonisolated public init(@ViewBuilder content: () -> Content) {
+-        self.content = .eager(content())
++        let content = content()
++        self.init(id: nil, title: nil, lazyContent: { content })
++    }
++
++    @usableFromInline
++    nonisolated init(id: String?, title: Text?, lazyContent: @escaping () -> Content) {
++        self.id = id
++        self.title = title
++        self.content = .lazy(lazyContent)
+     }
+ 
+     public var body: some Scene {
+diff --git a/Sources/OpenSwiftUI/View/Control/Button/Button.swift b/Sources/OpenSwiftUI/View/Control/Button/Button.swift
+index 1f5ff868..f06828eb 100644
+--- a/Sources/OpenSwiftUI/View/Control/Button/Button.swift
++++ b/Sources/OpenSwiftUI/View/Control/Button/Button.swift
+@@ -17,3 +17,12 @@ public struct Button<Label>: View where Label: View {
+     // Darling fork: a tap on the label runs the action. The real Button resolves its ButtonStyle; that is not ported yet.
+     public var body: some View { label.onTapGesture(perform: action) }
+ }
++
++// macbox: the initialiser `Button("Title") { ... }` binds (Apple's SwiftUI exports it as
++// $s7SwiftUI6ButtonVA2A4TextVRszrlE_6actionACyAEGAA18LocalizedStringKeyV_yyctcfC). Upstream OpenSwiftUI has it with
++// `@preconcurrency ... @MainActor () -> Void`, which mangles as a plain `() -> ()`; the fork's Button takes a plain closure.
++extension Button where Label == Text {
++    public init(_ titleKey: LocalizedStringKey, action: @escaping () -> Void) {
++        self.init(action: action) { Text(titleKey) }
++    }
++}

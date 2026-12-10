@@ -1,0 +1,11 @@
+counter: App.init
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+counter: body count=0
+counter: TAP 1
+counter: body count=1
+counter: TAP 2
+counter: body count=2
+counter: TAP 3
+counter: body count=3
+(+ 454 'Stub called: ... in NSStringDrawingContext' lines from Darling's AppKit removed)

@@ -1,0 +1,13 @@
+diff --git a/Sources/OpenAttributeGraphCxx/include/OpenAttributeGraph/OAGBase.h b/Sources/OpenAttributeGraphCxx/include/OpenAttributeGraph/OAGBase.h
+index 5795f76..b7aa0dd 100644
+--- a/Sources/OpenAttributeGraphCxx/include/OpenAttributeGraph/OAGBase.h
++++ b/Sources/OpenAttributeGraphCxx/include/OpenAttributeGraph/OAGBase.h
+@@ -54,7 +54,7 @@
+ #define __counted_by(N)
+ #endif
+ #endif
+-#define OAG_COUNTED_BY(N) __counted_by(N)
++#define OAG_COUNTED_BY(N) /* macbox: Darling SDK has no ptrcheck.h; clang needs count declared first */
+ #endif
+ 
+ #include "OAGSwiftSupport.h"
