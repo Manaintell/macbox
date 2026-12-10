@@ -1,0 +1,6 @@
+06-swiftpm-cli	CLI	PASS	10 checks ok
+10-swift-combine-timer	CLI	PASS	7 checks ok
+13-swift-coredata-cli	CLI	FAIL	dyld: Symbol not found: _$sSo22NSManagedObjectContextC8CoreDataE5count3forSiSo14NSFetchRequestCyxG_tKSo0hI6ResultRzlF abort_with_payload: reason: Symbol not found: _$sSo22NSManagedObjectContextC8CoreDataE5count3forSiSo14NSFetchRequestCyxG_tKSo0hI6ResultRzlF 
+15-swift-urlsession-cli	CLI	FAIL	dyld: Symbol not found: _$s10Foundation17_AsyncBytesBufferV06reloadD7AndNexts5UInt8VSgyYaKF abort_with_payload: reason: Symbol not found: _$s10Foundation17_AsyncBytesBufferV06reloadD7AndNexts5UInt8VSgyYaKF 
+07-swift-appkit-gui	GUI	PASS	colors=235 diff=3937 events: 2
+09-swiftui-observable-nav	GUI	FAIL	no window: dyld: Symbol not found: _$s7SwiftUI11WindowGroupV_7contentACyxGAA4TextV_xyXEtcfC abort_with_payload: reason: Symbol not found: _$s7SwiftUI11WindowGroupV_7contentACyxGAA4TextV_xyXEtcfC 

@@ -1,0 +1,13 @@
+06-swiftpm-cli Version 26.4 (Build 25E246)
+CHECK codable-encode ok
+CHECK codable-roundtrip ok
+CHECK file-roundtrip ok
+CHECK filemanager-remove ok
+CHECK decode-error ok
+CHECK taskgroup ok
+CHECK actor ok
+CHECK continuation+dispatch ok
+CHECK dateformatter ok
+CHECK url-components ok
+RESULT PASS
+[exit 0]

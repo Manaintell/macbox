@@ -1,0 +1,9 @@
+dyld: Symbol not found: _$s10Foundation17_AsyncBytesBufferV06reloadD7AndNexts5UInt8VSgyYaKF
+  Referenced from: /Volumes/SystemRoot/home/user/corpus/15-swift-urlsession-cli/15-swift-urlsession-cli (which was built for Mac OS X 13.0)
+  Expected in: /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation
+
+abort_with_payload: reason: Symbol not found: _$s10Foundation17_AsyncBytesBufferV06reloadD7AndNexts5UInt8VSgyYaKF
+  Referenced from: /Volumes/SystemRoot/home/user/corpus/15-swift-urlsession-cli/15-swift-urlsession-cli (which was built for Mac OS X 13.0)
+  Expected in: /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation
+; code: 4
+[exit 134]

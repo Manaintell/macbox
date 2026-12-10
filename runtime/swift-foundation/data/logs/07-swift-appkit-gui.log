@@ -1,0 +1,4 @@
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+MACBOX_EVENT window-shown title="RealApps Swift AppKit" frame={{120, 120}, {520, 300}}
+MACBOX_EVENT greet count=1 name="Darling"

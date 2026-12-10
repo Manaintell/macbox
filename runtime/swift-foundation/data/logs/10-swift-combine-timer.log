@@ -1,0 +1,10 @@
+10-swift-combine-timer
+CHECK subject-filter-map ok
+CHECK currentvalue-scan ok
+CHECK published-sink ok
+CHECK timer-publish ok
+CHECK debounce ok
+CHECK foundation-timer ok
+CHECK merge-collect ok
+RESULT PASS
+[exit 0]

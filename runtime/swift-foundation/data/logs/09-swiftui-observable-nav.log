@@ -1,0 +1,8 @@
+dyld: Symbol not found: _$s7SwiftUI11WindowGroupV_7contentACyxGAA4TextV_xyXEtcfC
+  Referenced from: /Volumes/SystemRoot/home/user/corpus/09-swiftui-observable-nav/RealAppsSwiftUINav.app/Contents/MacOS/RealAppsSwiftUINav (which was built for Mac OS X 13.0)
+  Expected in: /System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI
+
+abort_with_payload: reason: Symbol not found: _$s7SwiftUI11WindowGroupV_7contentACyxGAA4TextV_xyXEtcfC
+  Referenced from: /Volumes/SystemRoot/home/user/corpus/09-swiftui-observable-nav/RealAppsSwiftUINav.app/Contents/MacOS/RealAppsSwiftUINav (which was built for Mac OS X 13.0)
+  Expected in: /System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI
+; code: 4

@@ -1,0 +1,17 @@
+2026-12-10 16:02:02.753 13-swift-coredata-cli[82:3e9] Terminating app due to uncaught exception 'NSException', reason: '-[NSPersistentStoreCoordinator _persistentStoreForObjectID:] no persistent stores', stack: (
+    1   CoreFoundation                      0x00007fcd5ddf9860 __exceptionPreprocess + 96,
+    2   libobjc.A.dylib                     0x00007fcd5fe30fcc objc_exception_throw + 60,
+    3   CoreFoundation                      0x00007fcd5ddf9989 -[NSException raise] + 9,
+    4   CoreFoundation                      0x00007fcd5ddf9a5d +[NSException raise:format:] + 205,
+    5   CoreDat0                            0x00007fcd5df97628 -[NSPersistentStoreCoordinator _persistentStoreForObjectID:] + 600,
+    6   CoreDat0                            0x00007fcd5df8bda5 -[NSManagedObjectContext insertObject:] + 53,
+    7   CoreDat0                            0x00007fcd5df8fdfe -[NSManagedObject initWithEntity:insertIntoManagedObjectContext:] + 286,
+    8   CoreDat0                            0x00007fcd5df84254 +[NSEntityDescription insertNewObjectForEntityForName:inManagedObjectContext:] + 164,
+    9   13-swift-coredata-cli               0x0000000100000fef main + 1087,
+    10  libdyld.dylib                       0x00007fcd5e2d2d35 start + 1
+)
+libc++abi: terminating due to uncaught exception of type NSException
+13-swift-coredata-cli
+CHECK load-store FAIL
+store error: Error Domain=NSCocoaErrorDomain Code=134020 "The operation couldn’t be completed. (Cocoa error 134020.)"
+[exit 134]

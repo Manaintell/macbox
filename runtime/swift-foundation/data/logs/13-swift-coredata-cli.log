@@ -1,0 +1,9 @@
+dyld: Symbol not found: _$sSo22NSManagedObjectContextC8CoreDataE5count3forSiSo14NSFetchRequestCyxG_tKSo0hI6ResultRzlF
+  Referenced from: /Volumes/SystemRoot/home/user/corpus/13-swift-coredata-cli/13-swift-coredata-cli (which was built for Mac OS X 13.0)
+  Expected in: /System/Library/Frameworks/CoreData.framework/Versions/A/CoreData
+
+abort_with_payload: reason: Symbol not found: _$sSo22NSManagedObjectContextC8CoreDataE5count3forSiSo14NSFetchRequestCyxG_tKSo0hI6ResultRzlF
+  Referenced from: /Volumes/SystemRoot/home/user/corpus/13-swift-coredata-cli/13-swift-coredata-cli (which was built for Mac OS X 13.0)
+  Expected in: /System/Library/Frameworks/CoreData.framework/Versions/A/CoreData
+; code: 4
+[exit 134]
