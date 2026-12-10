@@ -1,0 +1,32 @@
+[package]
+name = "macbox-e2b"
+publish = false
+description = "Host-side E2B control for macbox: sandboxes, envd commands/files, and app-ready snapshots"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+base64.workspace = true
+# `stream` + `http2`: Connect client streaming (process.Process/StreamInput) sends a
+# streamed request body; like the SDK (envd fetch, httpVersion "2") it goes over HTTP/2.
+reqwest = { workspace = true, features = ["stream", "http2"] }
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+urlencoding.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+futures-util.workspace = true
+tempfile.workspace = true
+tracing-subscriber.workspace = true
+tokio.workspace = true
+
+[[example]]
+name = "e2b_snapshot"
+path = "examples/e2b_snapshot.rs"

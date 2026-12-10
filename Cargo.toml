@@ -16,6 +16,7 @@ members = [
     "crates/macbox-publish",
     "crates/macbox-hostclient",
     "crates/macbox-xctest",
+    "crates/macbox-e2b",
 ]
 
 [workspace.package]
