@@ -13,9 +13,15 @@
 #                               starts (e.g. one sandbox per MCP request).
 #   MACBOX_DOCTOR_TIMEOUT=SECS  bound on `macbox doctor` (default 15). The report never fails the
 #                               container: a missing SDK is normal in the public image.
-#   MACBOX_START_XVFB=1         start `Xvfb $DISPLAY` (DISPLAY defaults to :99) in the background
-#                               and export DISPLAY for the command.
-#   MACBOX_XVFB_SCREEN=WxHxD    Xvfb screen geometry (default 1920x1080x24).
+#   MACBOX_START_XVFB=1         start the display on $DISPLAY (default :99) and export DISPLAY
+#                               and MACBOX_DARLING_DISPLAY for the command. With
+#                               runtime/desktop installed (the image) this is start-desktop.sh:
+#                               Xvfb plus the Mac-style desktop, or only Xvfb with
+#                               MACBOX_DESKTOP=bare. Otherwise a plain Xvfb. Either way MIT-SHM is
+#                               off when Darling is installed (its June-2026 apps render black
+#                               windows with MIT-SHM).
+#   MACBOX_XVFB_SCREEN=WxHxD    screen geometry (default 1512x982x24 with the desktop, else
+#                               1920x1080x24).
 #   MACBOX_BOOT_DARLING=1       boot this user's Darling container (through the pipe-safe shim
 #                               /usr/local/bin/darling, stdio on a log file) before the command,
 #                               so the first `darling shell` / `macbox --backend darling` call
@@ -30,17 +36,33 @@ log() { printf '%s\n' "$*" >&2; }
 start_xvfb() {
   [ "${MACBOX_START_XVFB:-0}" = 1 ] || return 0
   if ! command -v Xvfb >/dev/null 2>&1; then
-    log "macbox-entrypoint: MACBOX_START_XVFB=1 but Xvfb is not installed (image built with WITH_ELECTRON=0?)"
+    log "macbox-entrypoint: MACBOX_START_XVFB=1 but Xvfb is not installed"
     return 0
   fi
   export DISPLAY="${DISPLAY:-:99}"
-  local screen="${MACBOX_XVFB_SCREEN:-1920x1080x24}"
+  local desk=/usr/local/share/macbox/runtime/desktop/start-desktop.sh
+  local def=1920x1080x24
+  [ -x "$desk" ] && def=1512x982x24
+  local screen="${MACBOX_XVFB_SCREEN:-$def}"
   case "$screen" in
     [0-9]*x[0-9]*x[0-9]*) ;;
-    *) log "macbox-entrypoint: invalid MACBOX_XVFB_SCREEN '$screen'; using 1920x1080x24"; screen=1920x1080x24 ;;
+    *) log "macbox-entrypoint: invalid MACBOX_XVFB_SCREEN '$screen'; using $def"; screen=$def ;;
   esac
+  if [ -x "$desk" ]; then
+    # start-desktop.sh starts Xvfb with -extension MIT-SHM, then (unless MACBOX_DESKTOP=bare)
+    # the window manager, compositor, menu bar and dock; it prints DESKTOP_READY=1 when done.
+    if MACBOX_SCREEN="${screen%x*}" "$desk" start </dev/null 2>&1 | grep -q '^DESKTOP_READY=1'; then
+      log "macbox-entrypoint: display $DISPLAY up (${MACBOX_DESKTOP:-mac} desktop, ${screen})"
+      export MACBOX_DARLING_DISPLAY="${MACBOX_DARLING_DISPLAY:-$DISPLAY}"
+    else
+      log "macbox-entrypoint: start-desktop.sh failed on $DISPLAY (see /tmp/macbox-desktop-*/)"
+    fi
+    return 0
+  fi
+  local shm=()
+  [ -x /usr/bin/darling ] && shm=(-extension MIT-SHM)
   # -nolisten tcp: local clients only. The process is reparented to tini when we exec.
-  Xvfb "$DISPLAY" -screen 0 "$screen" -nolisten tcp >/dev/null 2>&1 &
+  Xvfb "$DISPLAY" -screen 0 "$screen" -nolisten tcp "${shm[@]}" >/dev/null 2>&1 &
   local pid=$!
   # Wait up to ~5 s for the X socket (display [host]:N[.screen] -> /tmp/.X11-unix/XN).
   local num="${DISPLAY#*:}"
@@ -53,6 +75,7 @@ start_xvfb() {
   done
   if [ -S "$sock" ]; then
     log "macbox-entrypoint: Xvfb running on DISPLAY=$DISPLAY (pid $pid, $screen)"
+    export MACBOX_DARLING_DISPLAY="${MACBOX_DARLING_DISPLAY:-$DISPLAY}"
   else
     log "macbox-entrypoint: Xvfb did not create $sock within 5 s"
   fi

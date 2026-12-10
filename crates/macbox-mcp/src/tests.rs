@@ -194,7 +194,8 @@ async fn simple_device_tools_forward() {
     let (s, fake) = server();
     assert!(!is_error(&ok(s
         .type_text(Parameters(TypeTextArgs {
-            text: "héllo".into()
+            text: "héllo".into(),
+            element: None,
         }))
         .await)));
     assert!(!is_error(&ok(s
@@ -232,7 +233,8 @@ async fn simple_device_tools_forward() {
     // Empty inputs are rejected before reaching the backend.
     assert!(is_error(&ok(s
         .type_text(Parameters(TypeTextArgs {
-            text: String::new()
+            text: String::new(),
+            element: None,
         }))
         .await)));
     assert!(is_error(&ok(s
@@ -249,7 +251,12 @@ async fn simple_device_tools_forward() {
 #[tokio::test]
 async fn ui_tree_is_pruned_json() {
     let (s, _) = server();
-    let r = ok(s.ui_tree(Parameters(UiTreeArgs { max_depth: None })).await);
+    let r = ok(s
+        .ui_tree(Parameters(UiTreeArgs {
+            max_depth: None,
+            raw: None,
+        }))
+        .await);
     let t = text(&r);
     let (header, body) = t.split_once('\n').unwrap();
     assert!(header.contains("3 of 3 nodes"), "{header}");
@@ -257,7 +264,10 @@ async fn ui_tree_is_pruned_json() {
     assert_eq!(v["children"][0]["center"], json!([70.0, 120.0]));
 
     let r = ok(s
-        .ui_tree(Parameters(UiTreeArgs { max_depth: Some(0) }))
+        .ui_tree(Parameters(UiTreeArgs {
+            max_depth: Some(0),
+            raw: None,
+        }))
         .await);
     assert!(text(&r).contains("2 nodes below depth 0 truncated"));
 }
@@ -330,8 +340,11 @@ async fn backend_errors_become_tool_errors_with_hints() {
             duration: None,
         }))
         .await),
-        ok(s.type_text(Parameters(TypeTextArgs { text: "a".into() }))
-            .await),
+        ok(s.type_text(Parameters(TypeTextArgs {
+            text: "a".into(),
+            element: None,
+        }))
+        .await),
         ok(s.press_button(Parameters(PressButtonArgs {
             name: "home".into(),
         }))
@@ -681,4 +694,267 @@ async fn build_electron_platform_rules() {
         "{}",
         text(&r)
     );
+}
+
+// ------------------------------------------------------------------ element actions
+
+fn fake_with_field() -> FakeBackend {
+    let mut f = FakeBackend::new().with_element_actions();
+    f.tree.children.push(macbox_core::UiNode {
+        role: "TextField".into(),
+        label: Some("Email".into()),
+        identifier: Some("email".into()),
+        frame: macbox_core::Rect {
+            x: 20.0,
+            y: 300.0,
+            width: 200.0,
+            height: 30.0,
+        },
+        enabled: true,
+        visible: true,
+        ..Default::default()
+    });
+    f
+}
+
+fn press_of(label: &str, role: &str) -> Call {
+    Call::Press(macbox_core::ElementTarget::label(label).with_role(role))
+}
+
+#[tokio::test]
+async fn tap_element_prefers_press_element() {
+    let (s, fake) = server_with(fake_with_field());
+    // Fuzzy text, resolved to the exact label before pressing.
+    let r = ok(s
+        .tap_element(Parameters(TapElementArgs {
+            text: "log in".into(),
+        }))
+        .await);
+    assert!(!is_error(&r), "{}", text(&r));
+    assert!(
+        text(&r).contains("Pressed Button \"Log In\" directly"),
+        "{}",
+        text(&r)
+    );
+    let calls = fake.calls();
+    assert!(calls.contains(&press_of("Log In", "Button")), "{calls:?}");
+    assert!(
+        !calls.iter().any(|c| matches!(c, Call::Tap(_))),
+        "{calls:?}"
+    );
+
+    // A text field is tapped (it needs keyboard focus), never pressed.
+    let r = ok(s
+        .tap_element(Parameters(TapElementArgs {
+            text: "Email".into(),
+        }))
+        .await);
+    assert!(text(&r).starts_with("Tapped TextField"), "{}", text(&r));
+    assert!(fake
+        .calls()
+        .contains(&Call::Tap(Point { x: 120.0, y: 315.0 })));
+}
+
+#[tokio::test]
+async fn tap_element_falls_back_only_when_nothing_happened() {
+    use crate::fake::FailMode;
+    // NotFound / Unsupported from the inspector: pixel tap instead.
+    for mode in [FailMode::NotFound, FailMode::Unsupported] {
+        let f = FakeBackend {
+            fail_kind: Some(("press", mode)),
+            ..FakeBackend::new().with_element_actions()
+        };
+        let (s, fake) = server_with(f);
+        let r = ok(s
+            .tap_element(Parameters(TapElementArgs {
+                text: "Log In".into(),
+            }))
+            .await);
+        assert!(!is_error(&r), "{mode:?}: {}", text(&r));
+        let calls = fake.calls();
+        assert!(calls.contains(&press_of("Log In", "Button")), "{calls:?}");
+        assert!(
+            calls.contains(&Call::Tap(Point { x: 70.0, y: 120.0 })),
+            "{calls:?}"
+        );
+    }
+    // Timeout / protocol errors may mean the press ran: report, never tap as well.
+    for mode in [FailMode::Timeout, FailMode::Protocol] {
+        let f = FakeBackend {
+            fail_kind: Some(("press", mode)),
+            ..FakeBackend::new().with_element_actions()
+        };
+        let (s, fake) = server_with(f);
+        let r = ok(s
+            .tap_element(Parameters(TapElementArgs {
+                text: "Log In".into(),
+            }))
+            .await);
+        assert!(is_error(&r), "{mode:?}");
+        assert!(text(&r).contains("Hint:"));
+        assert!(
+            !fake.calls().iter().any(|c| matches!(c, Call::Tap(_))),
+            "{mode:?}: {:?}",
+            fake.calls()
+        );
+    }
+}
+
+#[tokio::test]
+async fn tap_element_without_capability_taps() {
+    let (s, fake) = server();
+    let r = ok(s
+        .tap_element(Parameters(TapElementArgs {
+            text: "Log In".into(),
+        }))
+        .await);
+    assert!(text(&r).starts_with("Tapped Button"), "{}", text(&r));
+    assert!(!fake
+        .calls()
+        .iter()
+        .any(|c| matches!(c, Call::Press(_) | Call::SetText(..))));
+}
+
+#[tokio::test]
+async fn type_text_into_element_uses_set_text_or_tap_and_type() {
+    let (s, fake) = server_with(fake_with_field());
+    let r = ok(s
+        .type_text(Parameters(TypeTextArgs {
+            text: "a@b.c".into(),
+            element: Some("email".into()),
+        }))
+        .await);
+    assert!(!is_error(&r), "{}", text(&r));
+    assert!(text(&r).contains("replaced its contents"), "{}", text(&r));
+    let calls = fake.calls();
+    // "email" equals the identifier exactly, so that is the key sent.
+    assert!(
+        calls.contains(&Call::SetText(
+            macbox_core::ElementTarget::identifier("email").with_role("TextField"),
+            "a@b.c".into()
+        )),
+        "{calls:?}"
+    );
+    assert!(!calls
+        .iter()
+        .any(|c| matches!(c, Call::Tap(_) | Call::Type(_))));
+
+    // Without the capability: tap the field's center, then type.
+    let mut plain = fake_with_field();
+    plain.element_actions = false;
+    let (s, fake) = server_with(plain);
+    let r = ok(s
+        .type_text(Parameters(TypeTextArgs {
+            text: "hi".into(),
+            element: Some("Email".into()),
+        }))
+        .await);
+    assert!(!is_error(&r), "{}", text(&r));
+    let calls = fake.calls();
+    let tap = calls
+        .iter()
+        .position(|c| *c == Call::Tap(Point { x: 120.0, y: 315.0 }));
+    let typ = calls.iter().position(|c| *c == Call::Type("hi".into()));
+    assert!(tap.is_some() && typ > tap, "{calls:?}");
+
+    // Unknown field: NotFound with the on-screen labels, nothing typed.
+    let (s, fake) = server_with(fake_with_field());
+    let r = ok(s
+        .type_text(Parameters(TypeTextArgs {
+            text: "hi".into(),
+            element: Some("Password".into()),
+        }))
+        .await);
+    assert!(is_error(&r));
+    assert!(text(&r).contains("On screen:"), "{}", text(&r));
+    assert!(!fake
+        .calls()
+        .iter()
+        .any(|c| matches!(c, Call::Type(_) | Call::SetText(..))));
+}
+
+#[tokio::test]
+async fn act_steps_use_element_actions() {
+    let (s, fake) = server_with(fake_with_field());
+    let args: ActArgs = serde_json::from_value(json!({"steps": [
+        {"type": {"text": "note 1", "element": "Email"}},
+        {"tap_element": {"text": "Log In"}},
+        {"type": {"text": "x"}}
+    ]}))
+    .unwrap();
+    let r = ok(s.act(Parameters(args)).await);
+    assert!(!is_error(&r), "{}", text(&r));
+    assert!(
+        text(&r).contains("type (6 chars) into \"Email\""),
+        "{}",
+        text(&r)
+    );
+    let calls = fake.calls();
+    let want = [
+        Call::SetText(
+            macbox_core::ElementTarget::label("Email").with_role("TextField"),
+            "note 1".into(),
+        ),
+        press_of("Log In", "Button"),
+        Call::Type("x".into()),
+    ];
+    let got: Vec<_> = calls
+        .into_iter()
+        .filter(|c| matches!(c, Call::SetText(..) | Call::Press(_) | Call::Type(_)))
+        .collect();
+    assert_eq!(got, want);
+}
+
+#[tokio::test]
+async fn explicit_targets_and_raw_tree() {
+    let (s, fake) = server_with(fake_with_field());
+    let r = ok(s
+        .ui_tree(Parameters(UiTreeArgs {
+            max_depth: None,
+            raw: Some(true),
+        }))
+        .await);
+    assert!(!is_error(&r), "{}", text(&r));
+    assert!(text(&r).contains("\"path\":\"0/0/2\""), "{}", text(&r));
+    let r = ok(s
+        .type_text(Parameters(TypeTextArgs {
+            text: "note".into(),
+            element: Some("path:0/0/2".into()),
+        }))
+        .await);
+    assert!(!is_error(&r), "{}", text(&r));
+    let r = ok(s
+        .tap_element(Parameters(TapElementArgs {
+            text: "id:add".into(),
+        }))
+        .await);
+    assert!(!is_error(&r), "{}", text(&r));
+    let calls = fake.calls();
+    assert!(calls.contains(&Call::SetText(
+        macbox_core::ElementTarget::path("0/0/2"),
+        "note".into()
+    )));
+    assert!(calls.contains(&Call::Press(macbox_core::ElementTarget::identifier("add"))));
+    // No ui_tree needed for exact targets, and no pixel input.
+    assert!(!calls
+        .iter()
+        .any(|c| matches!(c, Call::UiTree | Call::Tap(_) | Call::Type(_))));
+
+    // Without element actions: explicit targets and raw trees are unsupported, nothing sent.
+    let (s, fake) = server();
+    let r = ok(s
+        .type_text(Parameters(TypeTextArgs {
+            text: "x".into(),
+            element: Some("path:0/0/2".into()),
+        }))
+        .await);
+    assert!(is_error(&r));
+    let r = ok(s
+        .ui_tree(Parameters(UiTreeArgs {
+            max_depth: None,
+            raw: Some(true),
+        }))
+        .await);
+    assert!(is_error(&r));
+    assert!(fake.calls().is_empty(), "{:?}", fake.calls());
 }

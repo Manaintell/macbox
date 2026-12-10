@@ -21,7 +21,8 @@ use x11rb::rust_connection::RustConnection;
 use crate::frame::{zpixmap_to_rgb, Frame, PixelLayout, Rect};
 use crate::keymap::{InputEvent, KeyMap};
 
-/// A mapped top-level window (a child of the root; Xvfb has no window manager).
+/// A mapped top-level window: a child of the root on a bare X server, or a client from the
+/// window manager's `_NET_CLIENT_LIST_STACKING` under a WM (e.g. runtime/desktop's xfwm4).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowInfo {
     pub id: u32,
@@ -44,7 +45,9 @@ pub trait XServer: Send {
     fn send(&mut self, events: &[InputEvent]) -> Result<()>;
     /// Round trip (liveness check).
     fn sync(&mut self) -> Result<()>;
-    /// Mapped (viewable) children of the root, bottom to top.
+    /// Mapped (viewable) top-level windows, bottom to top. Under an EWMH window manager these
+    /// are its client windows (not the frames it reparents them into), at their absolute
+    /// position on the root; docks, desktops and the macbox shell are skipped.
     fn windows(&mut self) -> Result<Vec<WindowInfo>>;
 }
 
@@ -140,6 +143,11 @@ impl X11Server {
     /// `SetInputFocus` on the root child under the pointer (after the motion sent so far has
     /// been processed), if focus is elsewhere. No-op over the bare root.
     fn focus_under_pointer(&mut self) -> Result<()> {
+        // A window manager (runtime/desktop's xfwm4) focuses on click itself; the root child
+        // under the pointer is then its frame, which must not get the focus.
+        if self.wm_running() {
+            return Ok(());
+        }
         let p = self
             .conn
             .query_pointer(self.root)
@@ -161,6 +169,87 @@ impl X11Server {
                 .map_err(|e| xerr("SetInputFocus", e))?;
         }
         Ok(())
+    }
+
+    fn atom(&self, name: &[u8]) -> Option<u32> {
+        self.conn
+            .intern_atom(true, name)
+            .ok()?
+            .reply()
+            .ok()
+            .map(|r| r.atom)
+            .filter(|a| *a != 0)
+    }
+
+    /// 32-bit list property of `w` (WINDOW or ATOM items), empty when missing.
+    fn list_prop(&self, w: u32, prop: u32, ty: xproto::AtomEnum) -> Vec<u32> {
+        self.conn
+            .get_property(false, w, prop, ty, 0, 4096)
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .and_then(|r| r.value32().map(|v| v.collect()))
+            .unwrap_or_default()
+    }
+
+    /// Is an EWMH window manager running (`_NET_SUPPORTING_WM_CHECK` on the root names a
+    /// window that names itself)?
+    pub fn wm_running(&self) -> bool {
+        let Some(check) = self.atom(b"_NET_SUPPORTING_WM_CHECK") else {
+            return false;
+        };
+        let on_root = self.list_prop(self.root, check, xproto::AtomEnum::WINDOW);
+        let Some(&w) = on_root.first() else {
+            return false;
+        };
+        w != 0 && self.list_prop(w, check, xproto::AtomEnum::WINDOW).first() == Some(&w)
+    }
+
+    /// Client windows of the window manager, bottom to top, or `None` without a WM.
+    fn wm_clients(&self) -> Option<Vec<u32>> {
+        if !self.wm_running() {
+            return None;
+        }
+        for name in [&b"_NET_CLIENT_LIST_STACKING"[..], b"_NET_CLIENT_LIST"] {
+            if let Some(a) = self.atom(name) {
+                let v = self.list_prop(self.root, a, xproto::AtomEnum::WINDOW);
+                if !v.is_empty() {
+                    return Some(v);
+                }
+            }
+        }
+        Some(Vec::new())
+    }
+
+    /// Clients that are not app windows: the macbox menu bar / dock (`WM_CLASS` macbox-shell)
+    /// and EWMH docks / desktops.
+    fn skip_client(&self, w: u32) -> bool {
+        let class = self
+            .conn
+            .get_property(
+                false,
+                w,
+                xproto::AtomEnum::WM_CLASS,
+                xproto::AtomEnum::STRING,
+                0,
+                256,
+            )
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .map(|r| String::from_utf8_lossy(&r.value).into_owned())
+            .unwrap_or_default();
+        if class.split('\0').any(|c| c == "macbox-shell") {
+            return true;
+        }
+        let (Some(ty), Some(dock), Some(desk)) = (
+            self.atom(b"_NET_WM_WINDOW_TYPE"),
+            self.atom(b"_NET_WM_WINDOW_TYPE_DOCK"),
+            self.atom(b"_NET_WM_WINDOW_TYPE_DESKTOP"),
+        ) else {
+            return false;
+        };
+        self.list_prop(w, ty, xproto::AtomEnum::ATOM)
+            .iter()
+            .any(|t| *t == dock || *t == desk)
     }
 
     /// The window that has X input focus (`0` none, `1` PointerRoot).
@@ -311,15 +400,27 @@ impl XServer for X11Server {
     }
 
     fn windows(&mut self) -> Result<Vec<WindowInfo>> {
-        let tree = self
-            .conn
-            .query_tree(self.root)
-            .map_err(|e| xerr("QueryTree", e))?
-            .reply()
-            .map_err(|e| xerr("QueryTree", e))?;
-        // Pipeline the per-window requests: one round trip for all of them.
-        let mut cookies = Vec::with_capacity(tree.children.len());
-        for &w in &tree.children {
+        let managed = self.wm_clients();
+        let list = match &managed {
+            Some(clients) => clients
+                .iter()
+                .copied()
+                .filter(|w| !self.skip_client(*w))
+                .collect(),
+            None => {
+                self.conn
+                    .query_tree(self.root)
+                    .map_err(|e| xerr("QueryTree", e))?
+                    .reply()
+                    .map_err(|e| xerr("QueryTree", e))?
+                    .children
+            }
+        };
+        // Pipeline the per-window requests: one round trip for all of them. Under a WM the
+        // client is a child of its frame, so its absolute origin comes from
+        // TranslateCoordinates (GetGeometry is relative to the frame).
+        let mut cookies = Vec::with_capacity(list.len());
+        for &w in &list {
             let a = self
                 .conn
                 .get_window_attributes(w)
@@ -328,23 +429,41 @@ impl XServer for X11Server {
                 .conn
                 .get_geometry(w)
                 .map_err(|e| xerr("GetGeometry", e))?;
-            cookies.push((w, a, g));
+            let t = match managed {
+                Some(_) => Some(
+                    self.conn
+                        .translate_coordinates(w, self.root, 0, 0)
+                        .map_err(|e| xerr("TranslateCoordinates", e))?,
+                ),
+                None => None,
+            };
+            cookies.push((w, a, g, t));
         }
         let mut out = Vec::new();
-        for (w, a, g) in cookies {
-            // A window can vanish between QueryTree and these replies: skip it.
+        for (w, a, g, t) in cookies {
+            // A window can vanish between listing it and these replies: skip it.
             let (Ok(a), Ok(g)) = (a.reply(), g.reply()) else {
                 continue;
             };
             if a.map_state != MapState::VIEWABLE || a.class == xproto::WindowClass::INPUT_ONLY {
                 continue;
             }
-            let x0 = i32::from(g.x).clamp(0, self.width as i32) as u32;
-            let y0 = i32::from(g.y).clamp(0, self.height as i32) as u32;
-            let x1 = (i32::from(g.x) + i32::from(g.width) + 2 * i32::from(g.border_width))
-                .clamp(0, self.width as i32) as u32;
-            let y1 = (i32::from(g.y) + i32::from(g.height) + 2 * i32::from(g.border_width))
-                .clamp(0, self.height as i32) as u32;
+            let (ox, oy, border) = match t {
+                Some(t) => match t.reply() {
+                    // The translated origin is inside the border already.
+                    Ok(r) => (i32::from(r.dst_x), i32::from(r.dst_y), 0),
+                    Err(_) => continue,
+                },
+                None => (
+                    i32::from(g.x),
+                    i32::from(g.y),
+                    2 * i32::from(g.border_width),
+                ),
+            };
+            let x0 = ox.clamp(0, self.width as i32) as u32;
+            let y0 = oy.clamp(0, self.height as i32) as u32;
+            let x1 = (ox + i32::from(g.width) + border).clamp(0, self.width as i32) as u32;
+            let y1 = (oy + i32::from(g.height) + border).clamp(0, self.height as i32) as u32;
             if x1 <= x0 || y1 <= y0 {
                 continue;
             }

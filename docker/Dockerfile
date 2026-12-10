@@ -7,6 +7,8 @@
 #     `darling` shim, a Darling prefix created at build time when the builder allows it, and
 #     the macbox corecrypto fix applied to that prefix
 #   * Xvfb, xdotool, ImageMagick (headless GUI, input, screenshots)
+#   * the optional Darling runtime pieces (inspector, asset catalogs, AppKit theme, fonts) and
+#     the Mac-style desktop (runtime/desktop), installed by scripts/install-runtime-extras.sh
 #   * clang-18 / lld-18 (ld64.lld) and macbox's Apple-file-free Mach-O toolchain:
 #     mac-cc, mac-bundle (runtime/scripts), the clean-room headers (runtime/sdk) and the
 #     GUI helpers (runtime/gui)
@@ -78,8 +80,9 @@
 #   ENTRYPOINT  tini -> /usr/local/bin/macbox-entrypoint: capability report (image features,
 #               Darling status, `macbox doctor`) on STDERR, then `exec "$@"`. stdout stays clean
 #               for `macbox mcp`. MACBOX_ENTRYPOINT_QUIET=1 skips the report,
-#               MACBOX_START_XVFB=1 starts Xvfb on $DISPLAY, MACBOX_BOOT_DARLING=1 boots the
-#               Darling container before the command.
+#               MACBOX_START_XVFB=1 starts the display on $DISPLAY (:99; the Mac-style desktop,
+#               or bare Xvfb with MACBOX_DESKTOP=bare; MIT-SHM off for Darling),
+#               MACBOX_BOOT_DARLING=1 boots the Darling container before the command.
 #   HEALTHCHECK /usr/local/bin/macbox-healthcheck (docker/healthcheck.sh).
 #   USER        macbox (uid 1000, passwordless sudo), WORKDIR /workspace.
 
@@ -123,6 +126,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     XTL_OAM_TARBALL=/opt/xtool/tarballs/OpenAppleMacrosServer.tar.gz \
     APPIMAGE_EXTRACT_AND_RUN=1 \
     DARLING_BOOT_USER=macbox \
+    MACBOX_DESKTOP=mac \
     PATH=/usr/local/cargo/bin:/opt/node/bin:/opt/osxcross/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/llvm-18/bin
 
 # ---------------------------------------------------------------------------------------------
@@ -139,10 +143,11 @@ RUN set -eu; \
       zip unzip xz-utils bzip2 gzip cpio patch make cmake python3 \
       pkg-config libssl-dev libxml2-dev zlib1g-dev liblzma-dev libbz2-dev uuid-dev \
       clang-18 llvm-18 lld-18 qemu-utils socat openssh-client \
-      xvfb xauth x11-utils x11-xserver-utils xdotool imagemagick"; \
+      xvfb xauth x11-utils x11-xserver-utils xdotool imagemagick fontconfig \
+      xfwm4 picom hsetroot dbus-x11 python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-xlib librsvg2-common"; \
     if [ "${INSTALL_USBMUXD}" = "1" ]; then pkgs="$pkgs usbmuxd libimobiledevice-utils"; fi; \
     if [ "${WITH_ELECTRON}" = "1" ]; then \
-      pkgs="$pkgs dbus dbus-x11 fonts-liberation fonts-noto-color-emoji \
+      pkgs="$pkgs dbus fonts-liberation fonts-noto-color-emoji \
         libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libgbm1 \
         libgtk-3-0t64 libasound2t64 libxss1 libxkbcommon0 libxcomposite1 libxdamage1 \
         libxrandr2 libxfixes3 libxtst6 libxshmfence1 libx11-xcb1 libpango-1.0-0 libcairo2 \
@@ -320,11 +325,15 @@ RUN set -eu; \
 COPY Cargo.toml /var/tmp/macbox-src/Cargo.toml
 COPY Cargo.lock /var/tmp/macbox-src/Cargo.lock
 COPY crates /var/tmp/macbox-src/crates
+COPY runtime/assets/car-extract /var/tmp/macbox-src/runtime/assets/car-extract
 RUN set -eu; \
     cd /var/tmp/macbox-src; \
     CARGO_TARGET_DIR=/var/tmp/macbox-target cargo build --release --locked --bin macbox --bin macboxd; \
     install -m 0755 /var/tmp/macbox-target/release/macbox /usr/local/bin/macbox; \
     install -m 0755 /var/tmp/macbox-target/release/macboxd /usr/local/bin/macboxd; \
+    CARGO_TARGET_DIR=/var/tmp/macbox-target cargo build --release --locked \
+      --manifest-path runtime/assets/car-extract/Cargo.toml; \
+    install -D -m 0755 /var/tmp/macbox-target/release/car-extract /usr/local/share/macbox/bin/car-extract; \
     cd /; \
     rm -rf /var/tmp/macbox-src /var/tmp/macbox-target "${CARGO_HOME}/registry" "${CARGO_HOME}/git"; \
     macbox --version
@@ -339,6 +348,7 @@ COPY --chmod=0755 docker/healthcheck.sh /usr/local/bin/macbox-healthcheck
 COPY --chmod=0755 docker/darling-preinit.sh /usr/local/share/macbox/docker/darling-preinit.sh
 COPY --chmod=0755 templates/e2b-darling/files/darling /usr/local/bin/darling
 COPY --chmod=0755 templates/e2b-darling/files/darling-boot /usr/local/bin/darling-boot
+COPY --chmod=0755 docker/sandbox-boot.sh /usr/local/bin/macbox-sandbox-boot
 COPY --chmod=0755 scripts/extract-sdk.sh /usr/local/share/macbox/scripts/extract-sdk.sh
 COPY --chmod=0755 scripts/vphone-setup.sh /usr/local/share/macbox/scripts/vphone-setup.sh
 COPY --chmod=0755 templates/probe-vphone.sh /usr/local/share/macbox/scripts/probe-vphone.sh
@@ -384,8 +394,53 @@ RUN set -eu; \
       'export RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo OSXCROSS_ROOT=/opt/osxcross' \
       'export XTL_TOOLSET_TARBALL=/opt/xtool/tarballs/toolset.tar.gz XTL_OAM_TARBALL=/opt/xtool/tarballs/OpenAppleMacrosServer.tar.gz' \
       'export APPIMAGE_EXTRACT_AND_RUN=1 DARLING_BOOT_USER=macbox' \
+      'export MACBOX_DESKTOP=${MACBOX_DESKTOP:-mac}' \
       'case ":$PATH:" in *:/opt/node/bin:*) ;; *) PATH=/usr/local/cargo/bin:/opt/node/bin:/opt/osxcross/bin:/usr/local/bin:$PATH:/usr/lib/llvm-18/bin ;; esac' \
       'export PATH' > /etc/profile.d/macbox.sh
+
+# ---------------------------------------------------------------------------------------------
+# Optional Darling runtime pieces at the paths `macbox --backend darling` discovers
+# (docs/DARLING.md): the inspector (UI tree + press/set-text), the asset-catalog shim, the AppKit
+# theme + fixes bundle, compat2 (NSURLSession, view-based tables, Foundation fixes; its libcxxfs
+# std::filesystem shim is Mac-built and not included), the fonts shim + open font substitutes (pinned SHA-256s, runtime/fonts)
+# + the Inter mapping, register-app-fonts.sh, and the Mac-style desktop (runtime/desktop: xfwm4,
+# picom, menu bar, dock; MACBOX_DESKTOP=bare turns it off). Built with mac-cc against Darling's
+# own libraries; no Apple software. Sources are copied in a repo layout and removed afterwards.
+# ---------------------------------------------------------------------------------------------
+COPY --chmod=0755 scripts/install-runtime-extras.sh /var/tmp/macbox-extras/scripts/install-runtime-extras.sh
+COPY runtime/inspector /var/tmp/macbox-extras/runtime/inspector
+COPY runtime/assets/shim /var/tmp/macbox-extras/runtime/assets/shim
+COPY runtime/fidelity/build-appkit-theme.sh /var/tmp/macbox-extras/runtime/fidelity/build-appkit-theme.sh
+COPY runtime/fidelity/theme /var/tmp/macbox-extras/runtime/fidelity/theme
+COPY runtime/compat2/build.sh /var/tmp/macbox-extras/runtime/compat2/build.sh
+COPY runtime/compat2/src /var/tmp/macbox-extras/runtime/compat2/src
+COPY runtime/compat2/include /var/tmp/macbox-extras/runtime/compat2/include
+COPY runtime/compat2/libcxxfs/install.sh /var/tmp/macbox-extras/runtime/compat2/libcxxfs/install.sh
+COPY runtime/fonts /var/tmp/macbox-extras/runtime/fonts
+COPY runtime/uikit/fonts /var/tmp/macbox-extras/runtime/uikit/fonts
+COPY runtime/desktop /var/tmp/macbox-extras/runtime/desktop
+RUN set -eu; \
+    x=/var/tmp/macbox-extras; \
+    ln -s /usr/local/share/macbox/runtime/scripts "$x/runtime/scripts"; \
+    ln -s /usr/local/share/macbox/runtime/sdk "$x/runtime/sdk"; \
+    bash "$x/scripts/install-runtime-extras.sh" --repo "$x" --no-car-extract; \
+    rm -rf "$x" /var/lib/apt/lists/*; \
+    mkdir -p /opt/macbox; \
+    ln -sfn /usr/local/share/macbox/runtime /opt/macbox/runtime; \
+    s=/usr/local/share; \
+    test -x "$s/macbox/bin/car-extract"; \
+    test -x "$s/macbox/runtime/desktop/start-desktop.sh"; \
+    test -s "$s/macbox-fonts/register-app-fonts.sh"; \
+    test -s /etc/fonts/conf.d/20-macbox-apple-font-map.conf; \
+    test -s /etc/fonts/conf.d/99-macbox-apple-system-font.conf; \
+    test -d /usr/share/themes/WhiteSur-Light/xfwm4; \
+    if grep -q '^darling=unavailable' /etc/macbox-darling; then :; else \
+      for f in macbox/inspector/libmacbox_inspector.dylib macbox/assets/libmacbox_assets.dylib macbox/compat2/libMacboxCompat2.dylib \
+               macbox/fidelity/MacboxTheme.backend/Contents/MacOS/MacboxTheme macbox-fonts/lib/libmacbox-fonts.dylib; do \
+        file "$s/$f" | grep -q Mach-O || { echo "error: $s/$f missing or not Mach-O" >&2; exit 1; }; \
+      done; \
+    fi; \
+    printf 'runtime-extras=inspector,assets,car-extract,theme,compat2,fonts,desktop\n' >> /etc/macbox-image-features
 
 USER macbox
 WORKDIR /workspace

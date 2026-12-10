@@ -8,8 +8,8 @@ use std::time::Duration;
 use base64::Engine as _;
 use macbox_build::{BuildRequest, ProjectKind};
 use macbox_core::{
-    Artifact, DeviceBackend, Error, ImageFormat, LogQuery, MacboxConfig, Platform, Point, Result,
-    Screenshot, Swipe, UiNode,
+    ActionPath, Artifact, DeviceBackend, ElementHit, ElementTarget, Error, ImageFormat, LogQuery,
+    MacboxConfig, Platform, Point, Result, Screenshot, Swipe, TargetKey, UiNode,
 };
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -71,7 +71,7 @@ instead of sleeping; pass `since` (the `state` token) to `observe` to skip parts
 The single-action tools (`screenshot`, `ui_tree`, `tap_element`, `tap`, `swipe`, `type_text`, `press_button`) remain available.
 Coordinates for tap/swipe are device POINTS, not screenshot pixels (on iPhones pixels = points x 3; \
 on the electron backend points are CSS pixels, `press_button` is unsupported and `launch` ignores the bundle id). \
-Prefer `tap_element` with a visible label, or take `@x,y` centers from `observe` (or `center` from `ui_tree`). \
+Prefer `tap_element` with a visible label (and `type_text` with `element` to fill a field), or take `@x,y` centers from `observe` (or `center` from `ui_tree`). \
 Verify results with the observation `act` returns rather than a separate `screenshot`. Errors from macbox come back as tool errors with a Hint line \
 telling you what to do next; arguments that do not match a tool's input schema are rejected with a short \
 \"failed to deserialize parameters\" tool error (fix the arguments and call again).";
@@ -241,7 +241,10 @@ fn describe_step(step: &ActStep) -> (&'static str, String) {
         ),
         ActStep::Type(a) => (
             "type_text",
-            format!("type ({} chars)", a.text.chars().count()),
+            match &a.element {
+                Some(e) => format!("type ({} chars) into {e:?}", a.text.chars().count()),
+                None => format!("type ({} chars)", a.text.chars().count()),
+            },
         ),
         ActStep::Button(a) => ("press_button", format!("button {:?}", a.name)),
         ActStep::Wait(a) => ("wait", format!("wait {} ms", a.ms)),
@@ -259,6 +262,65 @@ fn describe_step(step: &ActStep) -> (&'static str, String) {
         ),
         ActStep::Launch(a) => ("launch", format!("launch {:?}", a.bundle_id)),
         ActStep::Terminate(a) => ("terminate", format!("terminate {:?}", a.bundle_id)),
+    }
+}
+
+/// Roles `tap_element` presses through [`macbox_core::ElementActions::press_element`] when the
+/// backend has element actions. Other roles (text fields, which need keyboard focus; static
+/// text; containers) keep the pixel tap.
+const PRESS_ROLES: &[&str] = &[
+    "Button",
+    "PopUpButton",
+    "MenuButton",
+    "CheckBox",
+    "Checkbox",
+    "RadioButton",
+    "Link",
+];
+
+/// The exact [`ElementTarget`] for a node found by [`find_element`]: the key that equals `text`
+/// (label, then identifier, then value), else the first one the node has, narrowed by its role.
+fn exact_target(el: &UiNode, text: &str) -> Option<ElementTarget> {
+    let keys = [
+        (
+            el.label.as_deref(),
+            TargetKey::Label as fn(String) -> TargetKey,
+        ),
+        (el.identifier.as_deref(), TargetKey::Identifier),
+        (el.value.as_deref(), TargetKey::Value),
+    ];
+    let pick = keys
+        .iter()
+        .find(|(v, _)| *v == Some(text))
+        .or_else(|| keys.iter().find(|(v, _)| v.is_some_and(|v| !v.is_empty())))?;
+    let (v, make) = pick;
+    Some(ElementTarget {
+        key: make(v.unwrap_or_default().to_string()),
+        role: Some(el.role.clone()).filter(|r| !r.is_empty()),
+    })
+}
+
+/// An element action that failed in a way that proves nothing happened in the app (no element,
+/// no inspector for it, unsupported), so a pixel fallback cannot double the action. Timeouts
+/// and protocol errors are not: the action may have run.
+fn safe_to_fall_back(e: &Error) -> bool {
+    matches!(e, Error::NotFound(_) | Error::Unsupported { .. })
+        || matches!(e, Error::Io(io) if matches!(io.kind(),
+            std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused))
+}
+
+/// `path:…`, `id:…`, `value:…` or `label:…`: an exact element-action target (no fuzzy matching).
+fn explicit_target(s: &str) -> Option<ElementTarget> {
+    ["path:", "id:", "value:", "label:"]
+        .iter()
+        .any(|p| s.starts_with(p))
+        .then(|| ElementTarget::parse(s))
+}
+
+fn via(hit: &ElementHit) -> &'static str {
+    match hit.via {
+        ActionPath::Inspector => "directly (no pointer events)",
+        ActionPath::Pixel => "by a pixel tap at its centre",
     }
 }
 
@@ -626,7 +688,9 @@ screenshot plus the tap targets in one call."
 role, label/identifier/value, frame [x,y,w,h] and, for labeled nodes, center [x,y] in device points: pass center to `tap`, \
 or the label to `tap_element`. Invisible nodes are dropped, unlabeled wrapper chains collapsed, and nodes deeper than \
 max_depth replaced by a `truncated` count. `observe` returns the same tree as compact text (about half the tokens, far \
-less with only_interactive) together with a screenshot; prefer it."
+less with only_interactive) together with a screenshot; prefer it. raw=true (backends with direct element actions only, \
+e.g. darling with the macbox inspector) returns the inspector's own tree per app instead, with a `path` per node: pass \
+`path:<path>` as `element` to `type_text` (or as `text` to `tap_element`) to address a field that has no label."
     )]
     async fn ui_tree(
         &self,
@@ -636,6 +700,24 @@ less with only_interactive) together with a screenshot; prefer it."
     }
 
     async fn do_ui_tree(&self, args: UiTreeArgs) -> Result<CallToolResult> {
+        if args.raw.unwrap_or(false) {
+            let ea = self.backend.element_actions().ok_or_else(|| {
+                Error::unsupported(
+                    self.backend.name(),
+                    "ui_tree raw=true (needs direct element actions: darling with the macbox inspector)",
+                )
+            })?;
+            let apps = bounded("ui_tree", OP_TIMEOUT, ea.inspector_raw_tree()).await?;
+            let v: Vec<serde_json::Value> = apps
+                .into_iter()
+                .map(|(id, tree)| json!({"bundle_id": id, "tree": tree}))
+                .collect();
+            return Ok(text_result(format!(
+                "Inspector tree of {} app(s); use path:<path> as an element target.\n{}",
+                v.len(),
+                serde_json::to_string(&v)?
+            )));
+        }
         let depth = args.max_depth.unwrap_or(DEFAULT_UI_DEPTH) as usize;
         let tree = bounded("ui_tree", OP_TIMEOUT, self.backend.ui_tree()).await?;
         self.remember_tree(&tree);
@@ -730,9 +812,11 @@ see the result in the same reply, use `act` with observe."
 
     #[tool(
         description = "Find a UI element by its visible label, accessibility identifier or value (exact match first, \
-then case-insensitive substring) and tap its center. The easiest way to press buttons: e.g. text=\"Log In\". If it is not \
-found, the error lists the labels that are on screen. To chain it with typing / waiting and get the resulting screen \
-in one reply, use a `tap_element` step in `act`."
+then case-insensitive substring) and tap its center. The easiest way to press buttons: e.g. text=\"Log In\". On backends \
+with direct element actions (darling with the macbox inspector), an enabled button is pressed directly through its \
+action instead (no pointer events; the reply says which); text fields are always tapped so they get keyboard focus. \
+If it is not found, the error lists the labels that are on screen. To chain it with typing / waiting and get the \
+resulting screen in one reply, use a `tap_element` step in `act`."
     )]
     async fn tap_element(
         &self,
@@ -747,6 +831,79 @@ in one reply, use a `tap_element` step in `act`."
 
     async fn tap_element_text(&self, args: &TapElementArgs) -> Result<String> {
         let text = non_empty("text", &args.text)?;
+        if let Some(t) = explicit_target(text) {
+            let ea = self.direct_actions(text)?;
+            let hit = bounded("press_element", OP_TIMEOUT, ea.press_element(&t)).await?;
+            return Ok(format!("Pressed {} {t} {}.", hit.role, via(&hit)));
+        }
+        let el = self.resolve_element(text).await?;
+        let name = el
+            .label
+            .as_deref()
+            .or(el.identifier.as_deref())
+            .or(el.value.as_deref())
+            .unwrap_or(text)
+            .to_string();
+        // Prefer the backend's direct press for enabled button-like elements.
+        if el.enabled && PRESS_ROLES.contains(&el.role.as_str()) {
+            if let (Some(ea), Some(target)) =
+                (self.backend.element_actions(), exact_target(&el, text))
+            {
+                match bounded("press_element", OP_TIMEOUT, ea.press_element(&target)).await {
+                    Ok(hit) => {
+                        return Ok(format!(
+                            "Pressed {} \"{name}\" {} (frame {},{} {}x{}).",
+                            hit.role,
+                            via(&hit),
+                            hit.frame.x,
+                            hit.frame.y,
+                            hit.frame.width,
+                            hit.frame.height
+                        ))
+                    }
+                    Err(e) if safe_to_fall_back(&e) => {
+                        tracing::debug!(error = %e, "press_element unavailable; tapping instead")
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        if el.frame.width <= 0.0 || el.frame.height <= 0.0 {
+            return Err(Error::NotFound(format!(
+                "element '{text}' ({}) has an empty frame, so it cannot be tapped; it may be off screen",
+                el.role
+            )));
+        }
+        let at = el.frame.center();
+        bounded("tap", OP_TIMEOUT, self.backend.tap(at)).await?;
+        let mut msg = format!("Tapped {} \"{name}\" at ({}, {}).", el.role, at.x, at.y);
+        if !el.enabled {
+            msg.push_str(
+                " Note: the element reports enabled=false, so the tap may have had no effect.",
+            );
+        }
+        if !el.visible {
+            msg.push_str(" Note: the element reports visible=false.");
+        }
+        Ok(msg)
+    }
+
+    /// The backend's element actions, or Unsupported for an explicit `path:`/`id:`/... target.
+    fn direct_actions(&self, target: &str) -> Result<&dyn macbox_core::ElementActions> {
+        self.backend.element_actions().ok_or_else(|| {
+            Error::unsupported(
+                self.backend.name(),
+                format!(
+                    "the element target '{target}' (path:/id:/value:/label: targets need direct element actions); \
+                     use a plain label instead"
+                ),
+            )
+        })
+    }
+
+    /// The element `tap_element` / `type_text` with `element` mean (exact match first, then
+    /// case-insensitive substring), or NotFound listing what is on screen.
+    async fn resolve_element(&self, text: &str) -> Result<UiNode> {
         let tree = bounded("ui_tree", OP_TIMEOUT, self.backend.ui_tree()).await?;
         self.remember_tree(&tree);
         let Some(el) = find_element(&tree, text) else {
@@ -760,30 +917,7 @@ in one reply, use a `tap_element` step in `act`."
                 "no element with label/identifier/value '{text}'. On screen: {list}"
             )));
         };
-        if el.frame.width <= 0.0 || el.frame.height <= 0.0 {
-            return Err(Error::NotFound(format!(
-                "element '{text}' ({}) has an empty frame, so it cannot be tapped; it may be off screen",
-                el.role
-            )));
-        }
-        let at = el.frame.center();
-        bounded("tap", OP_TIMEOUT, self.backend.tap(at)).await?;
-        let name = el
-            .label
-            .as_deref()
-            .or(el.identifier.as_deref())
-            .or(el.value.as_deref())
-            .unwrap_or(text);
-        let mut msg = format!("Tapped {} \"{name}\" at ({}, {}).", el.role, at.x, at.y);
-        if !el.enabled {
-            msg.push_str(
-                " Note: the element reports enabled=false, so the tap may have had no effect.",
-            );
-        }
-        if !el.visible {
-            msg.push_str(" Note: the element reports visible=false.");
-        }
-        Ok(msg)
+        Ok(el.clone())
     }
 
     #[tool(
@@ -831,8 +965,11 @@ swipe scrolls the content under the start point (mouse wheel); it does not drag.
     }
 
     #[tool(
-        description = "Type text into the currently focused text field. Tap the field first (with `tap_element` \
-or `tap`) so it has keyboard focus."
+        description = "Type text into the currently focused text field (tap the field first with `tap_element` or \
+`tap`), or pass `element` (label / identifier / value / placeholder of the field, matched like `tap_element`) to type \
+into that field in one call. With `element`, backends with direct element actions (darling with the macbox inspector) \
+REPLACE the field's contents without keyboard focus and without sending its action (press the button afterwards); other \
+backends tap the field's center and type, which appends to any existing text."
     )]
     async fn type_text(
         &self,
@@ -849,8 +986,57 @@ or `tap`) so it has keyboard focus."
         if args.text.is_empty() {
             return Err(Error::Config("`text` must not be empty".into()));
         }
+        let n = args.text.chars().count();
+        let Some(element) = args.element.as_deref() else {
+            bounded("type_text", OP_TIMEOUT, self.backend.type_text(&args.text)).await?;
+            return Ok(format!("Typed {n} characters."));
+        };
+        let element = non_empty("element", element)?;
+        if let Some(t) = explicit_target(element) {
+            let ea = self.direct_actions(element)?;
+            let hit = bounded("set_text", OP_TIMEOUT, ea.set_text(&t, &args.text)).await?;
+            return Ok(format!(
+                "Set the text of {} {t} to {n} characters {}.",
+                hit.role,
+                via(&hit)
+            ));
+        }
+        let el = self.resolve_element(element).await?;
+        if let (Some(ea), Some(target)) =
+            (self.backend.element_actions(), exact_target(&el, element))
+        {
+            match bounded("set_text", OP_TIMEOUT, ea.set_text(&target, &args.text)).await {
+                Ok(hit) if hit.via == ActionPath::Inspector => {
+                    return Ok(format!(
+                        "Set the text of {} '{element}' to {n} characters directly (replaced its contents; its action was not sent).",
+                        hit.role
+                    ))
+                }
+                Ok(hit) => {
+                    return Ok(format!(
+                        "Tapped {} '{element}' at its centre and typed {n} characters.",
+                        hit.role
+                    ))
+                }
+                Err(e) if safe_to_fall_back(&e) => {
+                    tracing::debug!(error = %e, "set_text unavailable; tapping and typing instead")
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        if el.frame.width <= 0.0 || el.frame.height <= 0.0 {
+            return Err(Error::NotFound(format!(
+                "element '{element}' ({}) has an empty frame, so it cannot be tapped; it may be off screen",
+                el.role
+            )));
+        }
+        let at = el.frame.center();
+        bounded("tap", OP_TIMEOUT, self.backend.tap(at)).await?;
         bounded("type_text", OP_TIMEOUT, self.backend.type_text(&args.text)).await?;
-        Ok(format!("Typed {} characters.", args.text.chars().count()))
+        Ok(format!(
+            "Tapped {} '{element}' at ({}, {}) and typed {n} characters.",
+            el.role, at.x, at.y
+        ))
     }
 
     #[tool(
@@ -897,7 +1083,7 @@ since=\"last\") and parts that have not changed are omitted. Then act with `act`
         description = "Run several UI actions in ONE call, in order, stopping at the first failure: steps is a list \
 like [{\"tap_element\":{\"text\":\"Email\"}}, {\"type\":{\"text\":\"a@b.c\"}}, {\"tap_element\":{\"text\":\"Log In\"}}, \
 {\"wait_for_element\":{\"text\":\"Welcome\",\"timeout_ms\":5000}}]. Step kinds: tap {x,y}, tap_element {text}, \
-swipe {from_x,from_y,to_x,to_y,duration?}, type {text}, button {name}, wait {ms}, wait_for_element {text,timeout_ms?,gone?}, \
+swipe {from_x,from_y,to_x,to_y,duration?}, type {text, element?} (with element: into that field, see `type_text`), button {name}, wait {ms}, wait_for_element {text,timeout_ms?,gone?}, \
 launch {bundle_id}, terminate {bundle_id}. Returns one ok / FAILED / skipped line per step. Add observe: \
 {\"only_interactive\": true} to get the resulting screen in the same reply (also after a failure), instead of calling \
 `observe` again."

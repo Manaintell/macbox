@@ -12,8 +12,8 @@ use std::sync::Arc;
 use anyhow::Context as _;
 use macbox_build::{BuildRequest, ProjectKind};
 use macbox_core::{
-    Artifact, DeviceBackend, Error, ImageFormat, LogLine, LogQuery, MacboxConfig, Platform, Point,
-    Swipe, UiNode,
+    ActionPath, Artifact, DeviceBackend, ElementHit, ElementTarget, Error, ImageFormat, LogLine,
+    LogQuery, MacboxConfig, Platform, Point, Swipe, TargetKey, UiNode,
 };
 use macbox_darling::{DarlingBackend, DarlingConfig};
 use macbox_electron::{ElectronBackend, ElectronBackendConfig};
@@ -147,6 +147,8 @@ fn electron_one_shot_error(cmd: &Command) -> Option<Error> {
         Command::TapElement { .. } => "tap-element",
         Command::Swipe { .. } => "swipe",
         Command::Type { .. } => "type",
+        Command::Press { .. } => "press",
+        Command::SetText { .. } => "set-text",
         Command::Button { .. } => "button",
         Command::UiTree { .. } => "ui-tree",
         Command::Logs { .. } => "logs",
@@ -771,7 +773,32 @@ async fn device_command(b: &dyn DeviceBackend, cmd: Command) -> anyhow::Result<O
                 format!("pressed {button}"),
             )
         }
-        Command::UiTree { depth } => {
+        Command::Press { target, role } => {
+            let t = element_target(&target, role);
+            let hit = element_action(b, &t, None).await?;
+            hit_outcome(&name, "press", &t, hit)
+        }
+        Command::SetText { target, text, role } => {
+            let t = element_target(&target, role);
+            let hit = element_action(b, &t, Some(&text)).await?;
+            hit_outcome(&name, "set_text", &t, hit)
+        }
+        Command::UiTree { raw: true, .. } => {
+            let ea = b.element_actions().ok_or_else(|| {
+                Error::unsupported(
+                    &name,
+                    "ui-tree --raw (needs element actions: the darling backend with the macbox inspector)",
+                )
+            })?;
+            let apps = ea.inspector_raw_tree().await?;
+            let v: Vec<Value> = apps
+                .into_iter()
+                .map(|(id, tree)| json!({"bundle_id": id, "tree": tree}))
+                .collect();
+            let text = serde_json::to_string_pretty(&v)?;
+            Outcome::new(json!({"apps": v}), text)
+        }
+        Command::UiTree { depth, .. } => {
             let tree = b.ui_tree().await?;
             let tree = match depth {
                 Some(d) => prune(&tree, d),
@@ -846,6 +873,110 @@ fn check_coord(name: &str, v: f64) -> Result<(), Error> {
         )));
     }
     Ok(())
+}
+
+/// `press` / `set-text` TARGET (see [`ElementTarget::parse`]) with an optional role.
+fn element_target(target: &str, role: Option<String>) -> ElementTarget {
+    let t = ElementTarget::parse(target);
+    match role {
+        Some(r) => t.with_role(r),
+        None => t,
+    }
+}
+
+/// How `press` / `set-text` reached the element.
+enum Hit {
+    /// Through the backend's [`macbox_core::ElementActions`].
+    Direct(ElementHit),
+    /// No element actions: a tap at the centre of the node `ui_tree` gave (and typing).
+    Tapped { role: String, at: Point },
+}
+
+/// `press` (text `None`) or `set-text`: the backend's element actions when it has them, else a
+/// tap at the element's centre (plus typing) found by exact label / identifier / value.
+async fn element_action(
+    b: &dyn DeviceBackend,
+    t: &ElementTarget,
+    text: Option<&str>,
+) -> Result<Hit, Error> {
+    if let Some(ea) = b.element_actions() {
+        let hit = match text {
+            None => ea.press_element(t).await?,
+            Some(s) => ea.set_text(t, s).await?,
+        };
+        return Ok(Hit::Direct(hit));
+    }
+    let want = match &t.key {
+        TargetKey::Label(s) | TargetKey::Identifier(s) | TargetKey::Value(s) => s.as_str(),
+        TargetKey::Path(_) => {
+            return Err(Error::unsupported(
+                b.name(),
+                "path: targets (they need element actions: the darling backend with the macbox inspector)",
+            ))
+        }
+    };
+    let tree = b.ui_tree().await?;
+    let node = find_target(&tree, t, want)
+        .ok_or_else(|| Error::NotFound(format!("no UI element with {t}")))?;
+    if node.frame.width <= 0.0 || node.frame.height <= 0.0 {
+        return Err(Error::NotFound(format!(
+            "UI element with {t} ({}) has an empty frame, so it is not on screen",
+            node.role
+        )));
+    }
+    let (role, at) = (node.role.clone(), node.frame.center());
+    b.tap(at).await?;
+    if let Some(s) = text {
+        b.type_text(s).await?;
+    }
+    Ok(Hit::Tapped { role, at })
+}
+
+/// First node (visible first, depth-first) whose field for `t`'s key equals `want`, with `t`'s
+/// role if given.
+fn find_target<'a>(root: &'a UiNode, t: &ElementTarget, want: &str) -> Option<&'a UiNode> {
+    fn walk<'a>(
+        n: &'a UiNode,
+        t: &ElementTarget,
+        want: &str,
+        need_visible: bool,
+    ) -> Option<&'a UiNode> {
+        let field = match t.key {
+            TargetKey::Label(_) => &n.label,
+            TargetKey::Identifier(_) => &n.identifier,
+            _ => &n.value,
+        };
+        let role_ok = t.role.as_deref().is_none_or(|r| n.role == r);
+        if role_ok && field.as_deref() == Some(want) && (n.visible || !need_visible) {
+            return Some(n);
+        }
+        n.children
+            .iter()
+            .find_map(|c| walk(c, t, want, need_visible))
+    }
+    walk(root, t, want, true).or_else(|| walk(root, t, want, false))
+}
+
+fn hit_outcome(backend: &str, action: &str, t: &ElementTarget, hit: Hit) -> Outcome {
+    let target = t.to_string();
+    match hit {
+        Hit::Direct(h) => {
+            let via = match h.via {
+                ActionPath::Inspector => "inspector",
+                ActionPath::Pixel => "pixel",
+            };
+            Outcome::new(
+                json!({"ok": true, "backend": backend, "action": action, "target": target,
+                       "bundle_id": h.bundle_id, "role": h.role, "frame": h.frame, "via": via}),
+                format!("{action} {} {target} in {} via {via}", h.role, h.bundle_id),
+            )
+        }
+        Hit::Tapped { role, at } => Outcome::new(
+            json!({"ok": true, "backend": backend, "action": action, "target": target,
+                   "role": role, "x": at.x, "y": at.y, "via": "tap"}),
+            format!("{action} {role} {target} by a tap at ({}, {})", at.x, at.y),
+        ),
+    }
 }
 
 /// The element `tap-element TEXT` means: the first visible node (depth-first) whose label,
@@ -1058,9 +1189,15 @@ mod tests {
     #[tokio::test]
     async fn ui_tree_depth_and_other_commands() {
         let f = fake();
-        let out = device_command(&f, Command::UiTree { depth: Some(1) })
-            .await
-            .unwrap();
+        let out = device_command(
+            &f,
+            Command::UiTree {
+                depth: Some(1),
+                raw: false,
+            },
+        )
+        .await
+        .unwrap();
         let back: UiNode = serde_json::from_value(out.json).unwrap();
         assert_eq!(back.count(), 2);
         let out = device_command(&f, Command::Status).await.unwrap();
@@ -1114,6 +1251,190 @@ mod tests {
             }],
             ..Default::default()
         }
+    }
+
+    /// Element actions over the plain fake: records (target, text) and answers via inspector.
+    struct WithActions {
+        inner: Fake,
+        acts: std::sync::Mutex<Vec<(ElementTarget, Option<String>)>>,
+    }
+
+    #[async_trait::async_trait]
+    impl macbox_core::ElementActions for WithActions {
+        fn inspector_enabled(&self) -> bool {
+            true
+        }
+        async fn press_element(&self, t: &ElementTarget) -> macbox_core::Result<ElementHit> {
+            self.acts.lock().unwrap().push((t.clone(), None));
+            Ok(ElementHit {
+                bundle_id: "dev.x".into(),
+                role: "Button".into(),
+                frame: Rect::default(),
+                via: ActionPath::Inspector,
+            })
+        }
+        async fn set_text(&self, t: &ElementTarget, s: &str) -> macbox_core::Result<ElementHit> {
+            self.acts.lock().unwrap().push((t.clone(), Some(s.into())));
+            Ok(ElementHit {
+                bundle_id: "dev.x".into(),
+                role: "TextField".into(),
+                frame: Rect::default(),
+                via: ActionPath::Inspector,
+            })
+        }
+        async fn inspector_raw_tree(&self) -> macbox_core::Result<Vec<(String, Value)>> {
+            Ok(vec![(
+                "dev.x".into(),
+                json!({"role": "Application", "path": ""}),
+            )])
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl DeviceBackend for WithActions {
+        fn name(&self) -> &str {
+            "fake"
+        }
+        async fn boot(&self) -> macbox_core::Result<()> {
+            Ok(())
+        }
+        async fn status(&self) -> macbox_core::Result<macbox_core::BackendStatus> {
+            self.inner.status().await
+        }
+        async fn install(&self, a: &Artifact) -> macbox_core::Result<()> {
+            self.inner.install(a).await
+        }
+        async fn launch(&self, b: &str) -> macbox_core::Result<()> {
+            self.inner.launch(b).await
+        }
+        async fn terminate(&self, b: &str) -> macbox_core::Result<()> {
+            self.inner.terminate(b).await
+        }
+        async fn screenshot(&self) -> macbox_core::Result<macbox_core::Screenshot> {
+            self.inner.screenshot().await
+        }
+        async fn tap(&self, at: Point) -> macbox_core::Result<()> {
+            self.inner.tap(at).await
+        }
+        async fn swipe(&self, s: Swipe) -> macbox_core::Result<()> {
+            self.inner.swipe(s).await
+        }
+        async fn type_text(&self, t: &str) -> macbox_core::Result<()> {
+            self.inner.type_text(t).await
+        }
+        async fn press_button(&self, b: &str) -> macbox_core::Result<()> {
+            self.inner.press_button(b).await
+        }
+        async fn ui_tree(&self) -> macbox_core::Result<UiNode> {
+            self.inner.ui_tree().await
+        }
+        async fn logs(&self, q: &LogQuery) -> macbox_core::Result<Vec<LogLine>> {
+            self.inner.logs(q).await
+        }
+        async fn shutdown(&self) -> macbox_core::Result<()> {
+            Ok(())
+        }
+        fn element_actions(&self) -> Option<&dyn macbox_core::ElementActions> {
+            Some(self)
+        }
+    }
+
+    #[tokio::test]
+    async fn press_and_set_text_use_element_actions() {
+        let w = WithActions {
+            inner: fake(),
+            acts: Default::default(),
+        };
+        let out = device_command(
+            &w,
+            Command::Press {
+                target: "Add note".into(),
+                role: Some("Button".into()),
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(out.json["via"], "inspector");
+        assert_eq!(out.json["action"], "press");
+        let out = device_command(
+            &w,
+            Command::SetText {
+                target: "path:0/0/2".into(),
+                text: "Buy milk".into(),
+                role: None,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(out.json["role"], "TextField");
+        assert_eq!(
+            *w.acts.lock().unwrap(),
+            vec![
+                (ElementTarget::label("Add note").with_role("Button"), None),
+                (ElementTarget::path("0/0/2"), Some("Buy milk".into())),
+            ]
+        );
+        assert!(w.inner.taps.lock().unwrap().is_empty());
+        let out = device_command(
+            &w,
+            Command::UiTree {
+                depth: None,
+                raw: true,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(out.json["apps"][0]["bundle_id"], "dev.x");
+    }
+
+    #[tokio::test]
+    async fn press_without_element_actions_taps() {
+        let f = fake();
+        let out = device_command(
+            &f,
+            Command::Press {
+                target: "id:login".into(),
+                role: None,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(out.json["via"], "tap");
+        assert_eq!(*f.taps.lock().unwrap(), vec![Point { x: 60.0, y: 40.0 }]);
+        // Wrong role: not found, no tap.
+        let e = device_command(
+            &f,
+            Command::SetText {
+                target: "Login".into(),
+                text: "x".into(),
+                role: Some("TextField".into()),
+            },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(exit::kind(&e), "not_found");
+        // path: targets need the inspector.
+        let e = device_command(
+            &f,
+            Command::Press {
+                target: "path:0/1".into(),
+                role: None,
+            },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(exit::kind(&e), "unsupported");
+        let e = device_command(
+            &f,
+            Command::UiTree {
+                depth: None,
+                raw: true,
+            },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(exit::kind(&e), "unsupported");
+        assert_eq!(f.taps.lock().unwrap().len(), 1);
     }
 
     #[test]

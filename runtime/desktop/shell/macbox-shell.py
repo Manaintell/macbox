@@ -404,6 +404,48 @@ class Shell:
             out.append(wid)
         return out
 
+    # ------------------------------------------------------------------ one title bar per window
+    # macbox's AppKit theme (runtime/fidelity, MacboxTheme.backend) draws a macOS title bar with
+    # traffic lights inside Darling windows, and xfwm4 adds its own frame on top: two title bars.
+    # For a client without _NET_WM_PID (Darling's X11 backend sets none; GTK/Qt/Xlib toolkits do)
+    # whose top row shows the theme's three traffic lights, ask the WM for no decorations
+    # (_MOTIF_WM_HINTS), so only the app's own bar shows. The window stays managed (focus,
+    # stacking, picom's shadow and corners). MACBOX_DESKTOP_APP_CHROME=wm keeps both bars.
+    def check_chrome(self):
+        if os.environ.get('MACBOX_DESKTOP_APP_CHROME', 'app') == 'wm':
+            return
+        done = self.__dict__.setdefault('_chrome', {})
+        for wid in self.app_windows():
+            tries = done.get(wid, 0)
+            if tries < 0 or tries >= 20:
+                continue
+            done[wid] = tries + 1
+            try:
+                w = self.x.win(wid)
+                if self.x.prop(w, '_NET_WM_PID') is not None:
+                    done[wid] = -1
+                    continue
+                if self.theme_bar(w):
+                    a = self.x.atom('_MOTIF_WM_HINTS')
+                    w.change_property(a, a, 32, [2, 0, 0, 0, 0])
+                    self.x.d.flush()
+                    done[wid] = -1
+                    log('app draws its own title bar; dropped the WM frame of', hex(wid))
+            except Exception as e:  # the window may be gone or not drawn yet
+                log('chrome check', hex(wid), e)
+
+    @staticmethod
+    def theme_bar(w):
+        """Does the window's title row show MacboxTheme's lights (centres x=16/39/62, y=16)?
+        Active: a red first light. Inactive: three equal grey discs on a different background."""
+        img = w.get_image(0, 16, 80, 1, X.ZPixmap, 0xffffffff)
+        px = lambda x: tuple(img.data[4 * x:4 * x + 3])  # noqa: E731 (B, G, R)
+        b, g, r = px(16)
+        if r > 200 and g < 140 and b < 140:
+            return True
+        bg = px(4)
+        return px(16) == px(39) == px(62) and px(16) != bg and px(76) == bg and px(27) == bg
+
     def app_icon(self, wid, inst):
         if inst in self.icon_cache:
             return self.icon_cache[inst]
@@ -491,6 +533,7 @@ class Shell:
 
     def tick(self):
         self.on_x()
+        self.check_chrome()
         now = time.strftime('%M')
         if now != getattr(self, '_minute', None):
             self._minute = now

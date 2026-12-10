@@ -603,7 +603,14 @@ class Simulator:
                 if row and any(px != (0, 0, 0) for px in row):
                     break
                 time.sleep(0.1)
-            return 23 if row and all(px == (229, 229, 229) for px in row[::7]) else 0
+            if row and all(px == (229, 229, 229) for px in row[::7]):
+                return 23
+            # macbox's AppKit theme (runtime/fidelity) turns that strip into a 32 px title bar
+            # with traffic lights (centres x=16/39/62 at y=16): clip it too.
+            r = self.pixels(w, 0, 16, 80, 1)
+            red = r[16][0] > 200 and r[16][1] < 140 and r[16][2] < 140
+            grey = r[16] == r[39] == r[62] and r[16] != r[4] and r[27] == r[4] == r[76]
+            return 32 if red or grey else 0
         except Exception:
             return 0
 

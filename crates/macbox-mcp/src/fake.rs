@@ -6,8 +6,8 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use macbox_core::{
-    Artifact, BackendStatus, DeviceBackend, Error, LogLine, LogQuery, Platform, Point, Rect,
-    Result, Screenshot, Swipe, UiNode,
+    ActionPath, Artifact, BackendStatus, DeviceBackend, ElementActions, ElementHit, ElementTarget,
+    Error, LogLine, LogQuery, Platform, Point, Rect, Result, Screenshot, Swipe, UiNode,
 };
 
 /// A 1x1-ish PNG header (signature + IHDR) declaring 1170x2532.
@@ -35,6 +35,8 @@ pub enum Call {
     UiTree,
     Logs(LogQuery),
     Shutdown,
+    Press(ElementTarget),
+    SetText(ElementTarget, String),
 }
 
 impl Call {
@@ -54,6 +56,8 @@ impl Call {
             Call::UiTree => "ui_tree",
             Call::Logs(_) => "logs",
             Call::Shutdown => "shutdown",
+            Call::Press(_) => "press",
+            Call::SetText(..) => "set_text",
         }
     }
 }
@@ -63,6 +67,8 @@ impl Call {
 pub enum FailMode {
     Protocol,
     Unsupported,
+    NotFound,
+    Timeout,
 }
 
 #[derive(Debug, Default)]
@@ -80,6 +86,8 @@ pub struct FakeBackend {
     pub fail_kind: Option<(&'static str, FailMode)>,
     /// The first N `ui_tree` calls fail with a protocol error (transient failures).
     pub ui_tree_flakes: AtomicUsize,
+    /// Offer [`ElementActions`] through `element_actions()`.
+    pub element_actions: bool,
 }
 
 impl FakeBackend {
@@ -136,6 +144,12 @@ impl FakeBackend {
         }
     }
 
+    /// With direct element actions (`press_element`, `set_text`).
+    pub fn with_element_actions(mut self) -> Self {
+        self.element_actions = true;
+        self
+    }
+
     /// Serve these trees in order from `ui_tree` (the last one repeats).
     pub fn with_trees(trees: Vec<UiNode>) -> Self {
         FakeBackend {
@@ -159,6 +173,13 @@ impl FakeBackend {
             Some((k, FailMode::Unsupported)) if k == kind => Err(Error::unsupported(
                 "fake",
                 format!("{kind} is not supported"),
+            )),
+            Some((k, FailMode::NotFound)) if k == kind => {
+                Err(Error::NotFound(format!("injected {kind} miss")))
+            }
+            Some((k, FailMode::Timeout)) if k == kind => Err(Error::Timeout(
+                std::time::Duration::from_secs(1),
+                format!("injected {kind} timeout"),
             )),
             _ => Ok(()),
         }
@@ -236,5 +257,54 @@ impl DeviceBackend for FakeBackend {
     }
     async fn shutdown(&self) -> Result<()> {
         self.record(Call::Shutdown)
+    }
+    fn element_actions(&self) -> Option<&dyn ElementActions> {
+        if self.element_actions {
+            Some(self)
+        } else {
+            None
+        }
+    }
+}
+
+#[async_trait]
+impl ElementActions for FakeBackend {
+    fn inspector_enabled(&self) -> bool {
+        self.element_actions
+    }
+    async fn press_element(&self, target: &ElementTarget) -> Result<ElementHit> {
+        self.record(Call::Press(target.clone()))?;
+        Ok(ElementHit {
+            bundle_id: "dev.fake".into(),
+            role: target.role.clone().unwrap_or_else(|| "Button".into()),
+            frame: Rect {
+                x: 1.0,
+                y: 2.0,
+                width: 3.0,
+                height: 4.0,
+            },
+            via: ActionPath::Inspector,
+        })
+    }
+    async fn inspector_raw_tree(&self) -> Result<Vec<(String, serde_json::Value)>> {
+        Ok(vec![(
+            "dev.fake".into(),
+            serde_json::json!({"role": "Application", "path": "", "children": [
+                {"role": "TextField", "path": "0/0/2"}]}),
+        )])
+    }
+    async fn set_text(&self, target: &ElementTarget, text: &str) -> Result<ElementHit> {
+        self.record(Call::SetText(target.clone(), text.into()))?;
+        Ok(ElementHit {
+            bundle_id: "dev.fake".into(),
+            role: target.role.clone().unwrap_or_else(|| "TextField".into()),
+            frame: Rect {
+                x: 1.0,
+                y: 2.0,
+                width: 3.0,
+                height: 4.0,
+            },
+            via: ActionPath::Inspector,
+        })
     }
 }

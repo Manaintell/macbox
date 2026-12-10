@@ -128,6 +128,24 @@ pub struct DarlingConfig {
     /// `<share>/macbox-fonts/register-app-fonts.sh` or
     /// `<share>/macbox/runtime/fonts/register-app-fonts.sh`.
     pub register_app_fonts: Option<PathBuf>,
+    /// `runtime/desktop/start-desktop.sh`: when set, `boot` brings up the Mac-style desktop
+    /// (window manager with title bars and traffic lights, menu bar, dock, wallpaper) on the
+    /// display it uses, and `shutdown` stops it again when the display is macbox's own Xvfb.
+    /// Discovered from `$MACBOX_DESKTOP_SCRIPT` or
+    /// `<share>/macbox/runtime/desktop/start-desktop.sh` unless `MACBOX_DESKTOP=bare` (or
+    /// `off`); with it the default screen becomes 1512x982.
+    pub desktop_script: Option<PathBuf>,
+    /// `libMacboxCompat2.dylib` (runtime/compat2: NSURLSession, NSURLComponents, view-based
+    /// NSTableView, NSDocument async save, Foundation bug fixes), injected into launched apps.
+    /// Discovered from `$MACBOX_COMPAT2` (`off` opts out) or
+    /// `<share>/macbox/compat2/libMacboxCompat2.dylib`.
+    pub compat2: Option<PathBuf>,
+    /// Directory holding runtime/compat2's std::filesystem shim for Darling's libc++
+    /// (`libc++.1.dylib` + `libc++.D.dylib`, made by `runtime/compat2/libcxxfs/install.sh env`),
+    /// passed to apps as `DYLD_LIBRARY_PATH`. Used only when present: the shim is built on a Mac
+    /// (`build-mac.sh`), so images built on Linux do not have it. Discovered from
+    /// `$MACBOX_LIBCXXFS_DIR` (`off` opts out) or `<share>/macbox/compat2/libcxxfs`.
+    pub libcxxfs_dir: Option<PathBuf>,
 }
 
 /// Light or dark appearance for the assets shim (`MACBOX_APPEARANCE`).
@@ -172,12 +190,26 @@ pub const ENV_REGISTER_APP_FONTS: &str = "MACBOX_REGISTER_APP_FONTS";
 /// `0` / `off` turns off the font shim and app-font registration
 /// (runtime/fonts/INTEGRATION.md).
 pub const ENV_DARLING_FONTS: &str = "MACBOX_DARLING_FONTS";
+/// Path of `libMacboxCompat2.dylib` (`off` disables it).
+pub const ENV_COMPAT2: &str = "MACBOX_COMPAT2";
+/// Directory of the libcxxfs shim (`off` disables it).
+pub const ENV_LIBCXXFS_DIR: &str = "MACBOX_LIBCXXFS_DIR";
+/// `mac` (default) or `bare` / `off`: the runtime/desktop desktop on the display.
+pub const ENV_DESKTOP: &str = "MACBOX_DESKTOP";
+/// Path of `start-desktop.sh` (`off` disables it).
+pub const ENV_DESKTOP_SCRIPT: &str = "MACBOX_DESKTOP_SCRIPT";
+/// Screen of the private Xvfb when the desktop is on (a 14" MacBook's logical size; the
+/// Simulator's 393x852 device needs about 960 px of height).
+pub const DESKTOP_SCREEN: (u32, u32, u32) = (1512, 982, 24);
 
 /// Where discovery looks below each `<share>/macbox` directory.
 pub const INSPECTOR_REL: &str = "inspector/libmacbox_inspector.dylib";
 pub const ASSETS_SHIM_REL: &str = "assets/libmacbox_assets.dylib";
 pub const CAR_EXTRACT_REL: &str = "bin/car-extract";
 pub const APPKIT_THEME_REL: &str = "fidelity/MacboxTheme.backend";
+pub const DESKTOP_SCRIPT_REL: &str = "runtime/desktop/start-desktop.sh";
+pub const COMPAT2_REL: &str = "compat2/libMacboxCompat2.dylib";
+pub const LIBCXXFS_REL: &str = "compat2/libcxxfs";
 /// Relative to `<share>` (the parent of a [`share_dirs`] entry): runtime/fonts' install home.
 pub const FONTS_SHIM_REL: &str = "macbox-fonts/lib/libmacbox-fonts.dylib";
 pub const REGISTER_APP_FONTS_RELS: [&str; 2] = [
@@ -281,6 +313,9 @@ impl Default for DarlingConfig {
             appkit_theme: None,
             fonts_shim: None,
             register_app_fonts: None,
+            desktop_script: None,
+            compat2: None,
+            libcxxfs_dir: None,
         }
     }
 }
@@ -357,6 +392,36 @@ impl DarlingConfig {
         }
         if self.appearance.is_none() {
             self.appearance = env(ENV_APPEARANCE).and_then(|v| Appearance::parse(&v));
+        }
+        if self.compat2.is_none() {
+            self.compat2 = discover_tool(env(ENV_COMPAT2).as_deref(), &shares, COMPAT2_REL, file);
+        }
+        if self.libcxxfs_dir.is_none() {
+            self.libcxxfs_dir = discover_tool(
+                env(ENV_LIBCXXFS_DIR).as_deref(),
+                &shares,
+                LIBCXXFS_REL,
+                |p| p.join("libc++.1.dylib").is_file(),
+            );
+        }
+        let bare = env(ENV_DESKTOP).is_some_and(|v| {
+            matches!(
+                v.trim().to_ascii_lowercase().as_str(),
+                "bare" | "off" | "0" | "no" | "false" | "none"
+            )
+        });
+        if bare {
+            self.desktop_script = None;
+        } else if self.desktop_script.is_none() {
+            self.desktop_script = discover_tool(
+                env(ENV_DESKTOP_SCRIPT).as_deref(),
+                &shares,
+                DESKTOP_SCRIPT_REL,
+                file,
+            );
+        }
+        if self.desktop_script.is_some() && self.screen == DarlingConfig::default().screen {
+            self.screen = DESKTOP_SCREEN;
         }
         self
     }

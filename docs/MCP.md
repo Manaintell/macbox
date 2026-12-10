@@ -106,7 +106,7 @@ changes the screenshot hash; the tree hash is usually the more stable of the two
 ```
 
 Step kinds (exactly one key per step): `tap {x,y}`, `tap_element {text}`,
-`swipe {from_x,from_y,to_x,to_y,duration?}`, `type {text}`, `button {name}`, `wait {ms}`
+`swipe {from_x,from_y,to_x,to_y,duration?}`, `type {text, element?}`, `button {name}`, `wait {ms}`
 (max 60000), `wait_for_element {text,timeout_ms?,gone?}`, `launch {bundle_id}`,
 `terminate {bundle_id}`. Each step runs the same code, with the same validation and errors,
 as the matching single-action tool.
@@ -124,6 +124,34 @@ Semantics:
 - Limits: 50 steps per call. Wall-clock budget is 10 minutes; once it is spent, the
   remaining steps fail or are skipped. Unknown step kinds or bad fields are rejected by
   schema validation before anything runs.
+
+## Direct element actions (`DeviceBackend::element_actions`)
+
+Backends can offer an optional capability, `macbox_core::ElementActions`: press a control or
+set a field's text by naming it, without pointer or key events. Today only the darling backend
+with the macbox inspector (`libmacbox_inspector.dylib`, docs/DARLING.md) has it. When it is
+present:
+
+- `tap_element` (and the `act` step) resolves the element with its usual matching, then, for
+  an enabled `Button` / `PopUpButton` (and other button-like roles), calls `press_element`
+  with that node's exact label (or identifier / value) and role. Text fields and other roles
+  are still tapped, so they get keyboard focus. The reply says `Pressed ... directly`.
+- `type_text` has an optional `element`: with the capability, the field's contents are
+  **replaced** with `set_text` (`-setStringValue:`; no focus, the field's action is not sent).
+  Without it, the field's centre is tapped and the text typed (appends). The `act` step
+  `type {text, element}` does the same.
+- Exact targets: `type_text` `element` and `tap_element` `text` also accept `path:<path>`,
+  `id:<identifier>`, `value:<value>` and `label:<label>`, sent straight to the element action
+  (no fuzzy matching). `ui_tree` with `raw: true` returns the inspector's tree per app with a
+  `path` per node, so a field without a label (Notes' text field: `path:0/0/2`) can be filled.
+  Without the capability these return Unsupported and send nothing.
+- The pixel path is used only when the element action failed in a way that proves nothing
+  happened (`NotFound`, `Unsupported`, no inspector socket). Timeouts and protocol errors are
+  reported, never retried as a tap, so a press is never sent twice.
+
+The CLI has the same actions: `macbox press <target> [--role R]`, `macbox set-text <target>
+<text> [--role R]` and `macbox ui-tree --raw` (inspector tree with `path`s). A target is a
+label, `id:<identifier>`, `value:<value>`, `label:<label>` or `path:<p>`.
 
 ## `wait_for`
 

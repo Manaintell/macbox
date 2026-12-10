@@ -71,8 +71,11 @@ The image runs as the non-root user `macbox` (uid 1000, passwordless sudo) in `/
   so `docker run -i <image> macbox mcp` is a valid MCP stdio server.
   - `MACBOX_ENTRYPOINT_QUIET=1` skips the report; `MACBOX_DOCTOR_TIMEOUT` bounds `macbox doctor`
     (default 15 s). A failing doctor (no SDK yet) never stops the container.
-  - `MACBOX_START_XVFB=1` starts `Xvfb $DISPLAY` (default `:99`, screen `MACBOX_XVFB_SCREEN`,
-    default `1920x1080x24`) before the command.
+  - `MACBOX_START_XVFB=1` starts the display on `$DISPLAY` (default `:99`) before the command,
+    through `runtime/desktop/start-desktop.sh`: Xvfb with MIT-SHM off (Darling's apps render
+    black with it) and the Mac-style desktop, or only Xvfb with `MACBOX_DESKTOP=bare`. Screen
+    `MACBOX_XVFB_SCREEN` (default `1512x982x24`). It exports `MACBOX_DARLING_DISPLAY=$DISPLAY`,
+    so `macbox --backend darling` uses that display.
   - `MACBOX_BOOT_DARLING=1` boots the user's Darling container (through `darling-boot`, stdio on
     `/tmp/darling-boot-entrypoint.log`) before the command, so the first Darling call is warm.
     Failure (an unprivileged container) is reported on stderr and is not fatal.

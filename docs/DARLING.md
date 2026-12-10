@@ -112,14 +112,49 @@ then `/usr/local/share`, then `/usr/share` (`DarlingConfig::with_discovered_tool
 | AppKit theme + fixes | `appkit_theme` / `MACBOX_APPKIT_THEME` | `<share>/macbox/fidelity/MacboxTheme.backend` | `runtime/fidelity/build-appkit-theme.sh build <dir>` (`mac-cc`) |
 | Fonts shim | `fonts_shim` / `MACBOX_FONTS_SHIM` | `<share>/macbox-fonts/lib/libmacbox-fonts.dylib` | `runtime/fonts/shim/build-shim.sh`, installed by `sudo runtime/fonts/install-fonts.sh --shim <dylib>` |
 | App fonts (launcher) | `register_app_fonts` / `MACBOX_REGISTER_APP_FONTS` | `<share>/macbox-fonts/register-app-fonts.sh`, then `<share>/macbox/runtime/fonts/register-app-fonts.sh` | `runtime/fonts/register-app-fonts.sh` (copy it there) |
+| NSURLSession, view-based tables, Foundation fixes | `compat2` / `MACBOX_COMPAT2` | `<share>/macbox/compat2/libMacboxCompat2.dylib` | `runtime/compat2/build.sh <dir>` (`mac-cc`) |
+| std::filesystem (libc++ shim) | `libcxxfs_dir` / `MACBOX_LIBCXXFS_DIR` | `<share>/macbox/compat2/libcxxfs/` (must hold `libc++.1.dylib`) | built on a Mac (`runtime/compat2/libcxxfs/build-mac.sh`), installed with `install.sh env <shim> <dir>`; not in the Linux-built images |
+| Mac-style desktop | `desktop_script` / `MACBOX_DESKTOP_SCRIPT`; `MACBOX_DESKTOP=bare` turns it off | `<share>/macbox/runtime/desktop/start-desktop.sh` | `runtime/desktop/setup-desktop.sh` (root) |
 
 `MACBOX_DARLING_FONTS=0` turns off both font pieces. The font map itself
 (`/etc/fonts/conf.d/20-macbox-apple-font-map.conf` and the substitute fonts) is system-wide and
 installed by `runtime/fonts/install-fonts.sh` (root) at image build time; the backend does not
 install it.
 
-Nothing here installs those files into `<share>`; the image or template build has to (see the
-report of the change that added this).
+`scripts/install-runtime-extras.sh` (root) builds and installs all of them at these default
+paths; `docker/Dockerfile` (and so the E2B templates in `templates/e2b`) and
+`scripts/install-ubuntu.sh` run it. The libcxxfs shim is the exception: it needs the macOS SDK's
+libc++ headers, so it is built on a Mac and only installed when passed with `--libcxxfs-shim`;
+without it the backend sets no `DYLD_LIBRARY_PATH`.
+
+### Desktop (`runtime/desktop`)
+
+With `desktop_script` set, `boot` runs `start-desktop.sh start` on the display it uses (DISPLAY,
+`MACBOX_SCREEN` from `screen`), which brings up xfwm4 (title bars), picom, the menu bar and dock
+on it; the private Xvfb's default screen becomes 1512x982 (`DESKTOP_SCREEN`). It is idempotent
+(~0.2 s when already running) and recorded (`desktop` in `state.json`), so a warm `boot` does not
+run it again. `shutdown` runs `start-desktop.sh stop` only on macbox's own Xvfb; an external
+display (the template's `:99`, `MACBOX_DARLING_DISPLAY`) keeps its desktop. A failure only logs a
+warning. Under the window manager:
+
+- `windows()` lists the WM's clients (`_NET_CLIENT_LIST_STACKING`) at their absolute position
+  (`TranslateCoordinates`), not the root's children (WM frames and helpers), and skips the menu
+  bar / dock; in-process input no longer gives X focus itself (xfwm4 focuses on click).
+- Inspector frames stay X root pixels: measured in E2B, `ui-tree`'s Notes window frame equalled
+  the client's absolute origin from `xwininfo` (476,254), and a pixel `tap-element Clear` landed.
+- The AppKit theme draws its own title bar with traffic lights; the desktop's shell removes the
+  WM frame of such windows (`_MOTIF_WM_HINTS`), so there is one title bar
+  (`MACBOX_DESKTOP_APP_CHROME=wm` keeps both). The Simulator clips that 32 px bar like Darling's
+  23 px menu strip.
+
+### compat2 (`runtime/compat2`)
+
+`launch` adds `libMacboxCompat2.dylib` to `DYLD_INSERT_LIBRARIES` (see the order under Fonts)
+and, when the libcxxfs dir exists, `DYLD_LIBRARY_PATH=/Volumes/SystemRoot<dir>`. Every compat2
+module probes for the Darling bug it fixes first, so it is inert where Darling is already right.
+`MACBOX_COMPAT2=off` opts out; `MACBOX_COMPAT2_DISABLE=<modules>` turns off single modules
+(runtime/compat2/INTEGRATION.md). Like the other dylibs it is set on the Linux side of
+`darling shell`, so it also loads into the wrapper shell (a few ms).
 
 ### UI tree and direct actions (`runtime/inspector`)
 
@@ -138,15 +173,20 @@ for CLI sessions) and removed at terminate.
   `inspector_timeout` (10 s).
 - Without the inspector, or with no app launched with it, `ui_tree` stays `Unsupported`, with the
   reason, so agents fall back to screenshots and pixel taps as before.
-- `macbox_darling::ElementActions` (implemented by `DarlingBackend`): `press_element(target)`
-  (`-[NSControl performClick:]`) and `set_text(target, text)` (`-setStringValue:`). A target is a
-  label, identifier, value or the inspector's `path`, optionally narrowed by role
-  (`ElementTarget::parse("path:0/0/2")`). They do not use keyboard focus or pointer events, so they
-  are not affected by the AppKit focus bug below. A view that is not an `NSControl` falls back to a
-  pixel tap at its centre (plus typing for `set_text`). `inspector_raw_tree` returns the tree with
-  `path`s. The `macbox` CLI and MCP server do not call these yet; `cargo run -p macbox-darling
-  --example inspect -- tree | raw-tree | press <target> | set-text <target> <text>` drives a CLI
-  session with them.
+- `macbox_core::ElementActions` (re-exported as `macbox_darling::ElementActions`, implemented by
+  `DarlingBackend` and offered through `DeviceBackend::element_actions()` when the inspector
+  dylib is configured): `press_element(target)` (`-[NSControl performClick:]`) and
+  `set_text(target, text)` (`-setStringValue:`). A target is a label, identifier, value or the
+  inspector's `path`, optionally narrowed by role (`ElementTarget::parse("path:0/0/2")`). They do
+  not use keyboard focus or pointer events, so they are not affected by the AppKit focus bug
+  below. A view that is not an `NSControl` falls back to a pixel tap at its centre (plus typing
+  for `set_text`). `inspector_raw_tree` returns the tree with `path`s.
+- CLI: `macbox --backend darling press 'Add note' --role Button`,
+  `macbox --backend darling set-text 'path:0/0/2' 'Buy milk'` (or a label / `id:` target),
+  `macbox --backend darling ui-tree --raw`. MCP: `tap_element` presses enabled buttons through
+  `press_element`, `type_text` with `element` (and the `act` step `type {text, element}`) uses
+  `set_text`; see docs/MCP.md. `cargo run -p macbox-darling --example inspect` drives the same
+  calls.
 
 ### Asset catalogs (`runtime/assets`)
 
@@ -172,9 +212,11 @@ also loaded into the `/bin/sh` wrapper and `/bin/bash` that `darling shell` star
 gates itself (the fonts shim installs only when `NSFont`/`UIFont` exists, the inspector only in an
 AppKit process), so this costs load time only.
 
-Order of `DYLD_INSERT_LIBRARIES`: **assets shim, fonts shim, inspector**, then any value from
-`DarlingConfig::app_env`, all joined with `:` into one variable. The shims hook in their
-constructors and touch different classes; the inspector only reads views on request.
+Order of `DYLD_INSERT_LIBRARIES`: **assets shim, fonts shim, compat2, inspector**, then any
+value from `DarlingConfig::app_env`, all joined with `:` into one variable. The shims hook in their
+constructors and touch different classes (compat2 uses `class_replaceMethod` on NSURLSession,
+NSURLComponents, NSTableView, NSDocument and Foundation classes, so its place is not critical);
+the inspector only reads views on request.
 
 ### AppKit theme and fixes (`runtime/fidelity`)
 

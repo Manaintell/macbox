@@ -63,6 +63,9 @@ pub struct SessionState {
     pub warmed: bool,
     /// Launched apps by bundle id.
     pub apps: BTreeMap<String, SessionApp>,
+    /// `start-desktop.sh` ran on this session's display (runtime/desktop).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub desktop: bool,
 }
 
 impl SessionState {

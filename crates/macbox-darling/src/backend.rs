@@ -100,6 +100,8 @@ struct InspectorApp {
 #[derive(Default)]
 struct State {
     display: Option<ActiveDisplay>,
+    /// `start-desktop.sh` ran on `display`.
+    desktop: bool,
     warmed: bool,
     installed: HashMap<String, (PathBuf, AppInfo)>,
     running: HashMap<String, RunningApp>,
@@ -552,6 +554,65 @@ impl DarlingBackend {
 
     /// Copy [`DarlingConfig::appkit_theme`] into the prefix when it is missing or different.
     /// Never fails the caller: problems are logged.
+    /// Bring up runtime/desktop on `display` (`start-desktop.sh start`, idempotent: ~0.2 s when
+    /// it already runs). True when it reported `DESKTOP_READY=1`; failures only warn.
+    async fn ensure_desktop(&self, display: &str) -> bool {
+        let Some(script) = self.cfg.desktop_script.clone() else {
+            return false;
+        };
+        let argv = desktop_argv(&script, "start");
+        let (w, h, _) = self.cfg.screen;
+        let env = vec![
+            ("DISPLAY".to_string(), display.to_string()),
+            ("MACBOX_DESKTOP".to_string(), "mac".to_string()),
+            ("MACBOX_SCREEN".to_string(), format!("{w}x{h}")),
+        ];
+        let t = Instant::now();
+        match self.runner.run(&argv, &env, DESKTOP_TIMEOUT).await {
+            Ok(o)
+                if o.success()
+                    && String::from_utf8_lossy(&o.stdout).contains("DESKTOP_READY=1") =>
+            {
+                self.note(&format!(
+                    "desktop up on {display} in {} ms",
+                    t.elapsed().as_millis()
+                ));
+                true
+            }
+            Ok(o) => {
+                let msg = format!(
+                    "warning: desktop did not start on {display} (exit {:?}): {}",
+                    o.code,
+                    String::from_utf8_lossy(&o.stderr).trim()
+                );
+                tracing::warn!("{msg}");
+                self.logs.push_line(PROCESS_MACBOX, "warn", &msg);
+                false
+            }
+            Err(e) => {
+                let msg = format!("warning: desktop did not start on {display}: {e}");
+                tracing::warn!("{msg}");
+                self.logs.push_line(PROCESS_MACBOX, "warn", &msg);
+                false
+            }
+        }
+    }
+
+    /// `start-desktop.sh stop` on `display` (the Xvfb itself is stopped by the caller).
+    async fn stop_desktop(&self, display: &str) {
+        let Some(script) = self.cfg.desktop_script.clone() else {
+            return;
+        };
+        let env = vec![("DISPLAY".to_string(), display.to_string())];
+        if let Err(e) = self
+            .runner
+            .run(&desktop_argv(&script, "stop"), &env, DESKTOP_TIMEOUT)
+            .await
+        {
+            tracing::warn!(error = %e, "stopping the desktop failed");
+        }
+    }
+
     async fn ensure_appkit_theme(&self) {
         let Some(src) = self.cfg.appkit_theme.clone() else {
             return;
@@ -602,9 +663,18 @@ impl DarlingBackend {
         };
         let inspector = usable("inspector dylib", &self.cfg.inspector_dylib)
             .map(|d| (d, inspector::socket_path(token)));
+        let libcxxfs_dir = self.cfg.libcxxfs_dir.clone().filter(|d| {
+            let ok = d.is_absolute() && d.join("libc++.1.dylib").is_file();
+            if !ok {
+                tracing::warn!(dir = %d.display(), "libcxxfs dir has no libc++.1.dylib; launching without it");
+            }
+            ok
+        });
         LaunchInjection {
             assets_shim: usable("assets shim", &self.cfg.assets_shim),
             fonts_shim: usable("fonts shim", &self.cfg.fonts_shim),
+            compat2: usable("compat2 dylib", &self.cfg.compat2),
+            libcxxfs_dir,
             fontconfig_file: None,
             inspector,
             appearance: self.cfg.appearance.map(|a| a.as_str().to_string()),
@@ -844,10 +914,31 @@ impl DarlingBackend {
     }
 }
 
+/// Bound on `start-desktop.sh` (0.5-0.9 s measured; its own readiness wait is 15 s).
+const DESKTOP_TIMEOUT: Duration = Duration::from_secs(45);
+
+/// `bash <start-desktop.sh> <cmd>`.
+pub fn desktop_argv(script: &Path, cmd: &str) -> Vec<String> {
+    vec![
+        "bash".into(),
+        script.to_string_lossy().into_owned(),
+        cmd.into(),
+    ]
+}
+
 #[async_trait]
 impl DeviceBackend for DarlingBackend {
     fn name(&self) -> &str {
         BACKEND
+    }
+
+    /// Element actions need the inspector dylib (`DarlingConfig::inspector_dylib`).
+    fn element_actions(&self) -> Option<&dyn ElementActions> {
+        if self.inspector_enabled() {
+            Some(self)
+        } else {
+            None
+        }
     }
 
     async fn boot(&self) -> Result<()> {
@@ -855,7 +946,16 @@ impl DeviceBackend for DarlingBackend {
             return self.s_boot(&dir).await;
         }
         let mut st = self.state.lock().await;
+        let fresh = st.display.is_none();
         self.ensure_display(&mut st).await?;
+        if fresh || st.display.is_none() {
+            st.desktop = false;
+        }
+        if !st.desktop {
+            if let Some(d) = st.display.as_ref().map(|d| d.name.clone()) {
+                st.desktop = self.ensure_desktop(&d).await;
+            }
+        }
         if !st.warmed {
             self.warm().await?;
             st.warmed = true;
@@ -1305,6 +1405,10 @@ impl DeviceBackend for DarlingBackend {
             self.stop_app(app).await;
         }
         if let Some(mut d) = st.display.take() {
+            if st.desktop && d.xvfb.is_some() {
+                self.stop_desktop(&d.name).await;
+            }
+            st.desktop = false;
             if let Some(x) = d.xvfb.as_mut() {
                 x.terminate(Duration::from_secs(2)).await;
                 self.note(&format!("Xvfb {} stopped", d.name));
@@ -1813,6 +1917,10 @@ impl ElementActions for DarlingBackend {
     async fn set_text(&self, target: &ElementTarget, text: &str) -> Result<ElementHit> {
         self.element_action(target, "set_value", Some(text)).await
     }
+
+    async fn inspector_raw_tree(&self) -> Result<Vec<(String, serde_json::Value)>> {
+        DarlingBackend::inspector_raw_tree(self).await
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1921,7 +2029,16 @@ impl DarlingBackend {
             }
             s.apps.retain(|_, a| self.s_app_alive(a));
             s.warmed = false;
+            s.desktop = false;
             s.save(dir)?;
+        }
+        if !s.desktop {
+            if let Some(d) = s.display.clone() {
+                if self.ensure_desktop(&d).await {
+                    s.desktop = true;
+                    s.save(dir)?;
+                }
+            }
         }
         // Skip the warm-up (a `darling shell` round trip) when this session already warmed and
         // darlingserver for the prefix is still running; otherwise it starts or restarts it.
@@ -2122,6 +2239,12 @@ impl DarlingBackend {
             self.s_stop_app(app).await;
         }
         if let Some(pid) = s.xvfb_pid.filter(|p| self.runner.is_alive(*p, "Xvfb")) {
+            // Only on our own display: an external one (the template's :99) keeps its desktop.
+            if s.desktop {
+                if let Some(d) = s.display.as_deref() {
+                    self.stop_desktop(d).await;
+                }
+            }
             self.runner.signal(pid, libc::SIGTERM);
             let deadline = Instant::now() + Duration::from_secs(2);
             let mut bo = Backoff::new(Duration::from_millis(20));
@@ -3561,6 +3684,57 @@ mod tests {
 
     /// A second `boot` of a warm detached session skips the `darling shell` warm-up while
     /// darlingserver runs, and warms again when it does not.
+    #[tokio::test]
+    async fn detached_boot_starts_and_stops_the_desktop() {
+        let f = fixture();
+        let state = f.work.join("state");
+        let script = f.work.join("start-desktop.sh");
+        let runner = Arc::new(fake(f.cfg.x11_socket_dir.clone()).with_hook(|argv| {
+            (argv[0] == "bash" && argv[2] == "start")
+                .then(|| CommandOutput::ok("DISPLAY=:4242\nDESKTOP_READY=1\n"))
+        }));
+        let cfg = DarlingConfig {
+            state_dir: Some(state.clone()),
+            desktop_script: Some(script.clone()),
+            ..f.cfg.clone()
+        };
+        let new = || DarlingBackend::with_runner(cfg.clone(), runner.clone());
+        let desk = |cmd: &str| {
+            runner
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|c| c.argv == desktop_argv(&script, cmd))
+                .cloned()
+                .collect::<Vec<_>>()
+        };
+        new().boot().await.unwrap();
+        let starts = desk("start");
+        assert_eq!(starts.len(), 1);
+        assert!(starts[0].env.contains(&("DISPLAY".into(), ":4242".into())));
+        assert!(starts[0]
+            .env
+            .contains(&("MACBOX_SCREEN".into(), "1280x800".into())));
+        assert!(SessionState::load(&state).desktop);
+        // Booting again does not restart it.
+        new().boot().await.unwrap();
+        assert_eq!(desk("start").len(), 1);
+        new().shutdown().await.unwrap();
+        assert_eq!(desk("stop").len(), 1);
+
+        // An external display (e.g. the template's :99): started if needed, never stopped.
+        let ext = DarlingConfig {
+            display: Some(":99".into()),
+            ..cfg.clone()
+        };
+        let b = || DarlingBackend::with_runner(ext.clone(), runner.clone());
+        b().boot().await.unwrap();
+        assert_eq!(desk("start").len(), 2);
+        b().shutdown().await.unwrap();
+        assert_eq!(desk("stop").len(), 1);
+    }
+
     #[tokio::test]
     async fn detached_boot_skips_warmup_when_server_runs() {
         let f = fixture();

@@ -91,7 +91,25 @@ timeout 120 darling shell true </dev/null >/dev/null 2>&1 || { err "darling fail
 if [ "$FIX" = 1 ]; then "$HERE/darling-fix-corecrypto.sh" </dev/null >/dev/null 2>&1 || err "warning: corecrypto fix failed"; fi
 
 # --- launch -----------------------------------------------------------------
-before=$(xdotool search --onlyvisible --name '' 2>/dev/null | sort -u || true)
+# Under a window manager (runtime/desktop's xfwm4) the root's children are WM frames and helper
+# windows; the app windows are the WM's clients (_NET_CLIENT_LIST), listed here as decimal ids.
+wm_running() { xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; }
+visible_windows() {
+  if wm_running; then
+    xprop -root _NET_CLIENT_LIST 2>/dev/null | grep -o '0x[0-9a-f]*' | while read -r w; do
+      xwininfo -id "$w" 2>/dev/null | grep -q 'Map State: IsViewable' && printf '%d\n' "$w"
+    done | sort -u
+  else
+    xdotool search --onlyvisible --name '' 2>/dev/null | sort -u
+  fi
+}
+title_window() {   # first visible client (WM) / window whose name matches $TITLE
+  local w
+  for w in $(visible_windows); do
+    xdotool getwindowname "$w" 2>/dev/null | grep -Eq -- "$TITLE" && { echo "$w"; return; }
+  done
+}
+before=$(visible_windows || true)
 t0=$(date +%s%N)
 setsid darling shell /bin/sh -c 'export MESA_SHADER_CACHE_DISABLE=true; exec "$0" "$@"' "$DPATH" "$@" \
   </dev/null >"$LOG" 2>&1 &
@@ -102,9 +120,9 @@ wid=""
 deadline=$(( $(date +%s) + WAIT ))
 while [ "$(date +%s)" -lt "$deadline" ]; do
   if [ -n "$TITLE" ]; then
-    wid=$(xdotool search --onlyvisible --name "$TITLE" 2>/dev/null | head -1 || true)
+    wid=$(title_window || true)
   else
-    wid=$(comm -13 <(echo "$before") <(xdotool search --onlyvisible --name '' 2>/dev/null | sort -u) | head -1 || true)
+    wid=$(comm -13 <(echo "$before") <(visible_windows) | head -1 || true)
   fi
   [ -n "$wid" ] && break
   alive "$launcher" || { err "app exited before showing a window; log:"; tail -20 "$LOG" >&2; exit 2; }
@@ -113,7 +131,11 @@ done
 [ -n "$wid" ] || { err "no window within ${WAIT}s; log:"; tail -20 "$LOG" >&2; exit 2; }
 t1=$(date +%s%N)
 
-eval "$(xdotool getwindowgeometry --shell "$wid")"
+# Absolute position from xwininfo: `xdotool getwindowgeometry` is off by the title-bar height for
+# a client reparented into a WM frame (runtime/desktop/INTEGRATION.md 3d).
+info=$(xwininfo -id "$wid")
+X=$(awk '/Absolute upper-left X/ {print $NF}' <<<"$info"); Y=$(awk '/Absolute upper-left Y/ {print $NF}' <<<"$info")
+WIDTH=$(awk '/^ *Width:/ {print $NF}' <<<"$info"); HEIGHT=$(awk '/^ *Height:/ {print $NF}' <<<"$info")
 echo "TIME_TO_WINDOW_MS=$(( (t1 - t0) / 1000000 ))"
 echo "WINDOW_NAME=$(xdotool getwindowname "$wid" 2>/dev/null || true)"
 echo "WINDOW_GEOMETRY=${WIDTH}x${HEIGHT}+${X}+${Y}"

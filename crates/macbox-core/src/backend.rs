@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 
+use crate::element::ElementActions;
 use crate::{Artifact, BackendStatus, LogLine, LogQuery, Point, Result, Screenshot, Swipe, UiNode};
 
 /// A place where Apple apps actually run and can be observed/controlled by an agent.
@@ -49,4 +50,12 @@ pub trait DeviceBackend: Send + Sync {
 
     /// Shut the device down (or suspend it). Idempotent.
     async fn shutdown(&self) -> Result<()>;
+
+    /// Optional capability: direct element actions (press a control, set a field's text by
+    /// name, no pointer or key events). `None` (the default) means the backend only has pixel
+    /// input; callers then tap the element's centre and type. Backends that implement
+    /// [`ElementActions`] return `Some(self)` when the capability is usable right now.
+    fn element_actions(&self) -> Option<&dyn ElementActions> {
+        None
+    }
 }

@@ -138,7 +138,10 @@ macbox doctor
 The script installs the apt packages, Darling (same pin and hash as the image), the shim,
 mac-cc / mac-bundle / headers / GUI helpers under `/usr/local/share/macbox`, rcodesign (pinned
 binary), builds `macbox` and `macboxd` with cargo (installs rustup for you if needed; or pass
-`--macbox-bin DIR` with release binaries), and creates your Darling prefix. It does not install
+`--macbox-bin DIR` with release binaries), creates your Darling prefix, and runs
+`scripts/install-runtime-extras.sh` (the same step as the Dockerfile): the inspector, asset-catalog
+shim + car-extract, AppKit theme, compat2, fonts shim + open fonts + Inter mapping and the
+Mac-style desktop at the paths `macbox` discovers (`--no-extras`, `--no-desktop` skip them). It does not install
 Swift (xtool needs Swift 6.4+; get it from swift.org). It runs the same steps as the Dockerfile
 but has **not been run on a bare machine** by the authors.
 

@@ -5,7 +5,8 @@
 //
 // The build context is the working tree by default. --git REF builds from `git archive REF`
 // instead (reproducible, ignores uncommitted edits elsewhere in the repo), with the image
-// packaging files (docker/, templates/e2b-darling/files/) still taken from the working tree.
+// packaging files (docker/, templates/e2b-darling/files/, scripts/install-runtime-extras.sh) still
+// taken from the working tree.
 //
 // E2B_API_KEY comes from the environment, else from ~/.e2b/config.json (projectApiKey), which
 // `e2b auth login` writes.
@@ -18,9 +19,13 @@
 // On top of the Dockerfile, the E2B template:
 //   * asserts that the Darling prefix was created during the build (docker/darling-preinit.sh;
 //     E2B's builder runs in a Firecracker VM where Darling can mount its overlay), and
-//   * replaces the image's ENTRYPOINT/CMD with /usr/local/bin/darling-boot as the start command,
-//     so every sandbox resumes from a snapshot with the Darling container already running for
-//     `macbox` (DARLING_BOOT_USER, set in the Dockerfile).
+//   * asserts that the optional Darling runtime pieces and the desktop are installed at the
+//     paths macbox discovers (scripts/install-runtime-extras.sh, run by the Dockerfile), and
+//   * replaces the image's ENTRYPOINT/CMD with /usr/local/bin/macbox-sandbox-boot as the start
+//     command: the Mac-style desktop on :99 (runtime/desktop), then the Darling container for
+//     `macbox` (DARLING_BOOT_USER, set in the Dockerfile), so every sandbox resumes from a
+//     snapshot with both running. DISPLAY and MACBOX_DARLING_DISPLAY are :99, so
+//     `macbox --backend darling` and `macbox view` use that screen.
 import { Template, waitForFile, defaultBuildLogger } from 'e2b'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -53,7 +58,7 @@ export function gitContext(ref) {
   execFileSync('git', ['-C', REPO, 'archive', '--format=tar', '-o', tar, ref])
   execFileSync('tar', ['-xf', tar, '-C', dir])
   fs.rmSync(tar)
-  for (const p of ['docker', 'templates/e2b-darling/files']) {
+  for (const p of ['docker', 'templates/e2b-darling/files', 'scripts/install-runtime-extras.sh']) {
     fs.rmSync(path.join(dir, p), { recursive: true, force: true })
     fs.cpSync(path.join(REPO, p), path.join(dir, p), { recursive: true })
   }
@@ -67,9 +72,25 @@ export function macboxTemplate(context = REPO) {
       'cat /etc/macbox-darling',
       'grep -q "^prefix=prebuilt" /etc/macbox-darling',
       'test -d "$HOME/.darling/usr"',
+      'S=/usr/local/share',
+      'test -f $S/macbox/inspector/libmacbox_inspector.dylib',
+      'test -f $S/macbox/assets/libmacbox_assets.dylib',
+      'test -f $S/macbox/compat2/libMacboxCompat2.dylib',
+      'test -x $S/macbox/bin/car-extract',
+      'test -f $S/macbox/fidelity/MacboxTheme.backend/Contents/MacOS/MacboxTheme',
+      'test -f $S/macbox-fonts/lib/libmacbox-fonts.dylib',
+      'test -x $S/macbox-fonts/register-app-fonts.sh',
+      'test -x $S/macbox/runtime/desktop/start-desktop.sh',
+      'fc-match "San Francisco"',
       'id -un',
     ].join(' && '))
-    .setStartCmd('/usr/local/bin/darling-boot', waitForFile('/tmp/darling-ready'))
+    // Measured: setEnvs alone left DISPLAY empty in sandbox commands (commands.run, bash -l), so
+    // the display also goes into /etc/profile.d.
+    .setEnvs({ DISPLAY: ':99', MACBOX_DARLING_DISPLAY: ':99', MACBOX_DESKTOP: 'mac' })
+    .runCmd("printf '%s\\n' '# macbox E2B template: the sandbox screen (desktop on :99, see templates/e2b/README.md)' "
+      + "'export DISPLAY=${DISPLAY:-:99} MACBOX_DARLING_DISPLAY=${MACBOX_DARLING_DISPLAY-:99}' "
+      + "> /etc/profile.d/macbox-display.sh", { user: 'root' })
+    .setStartCmd('/usr/local/bin/macbox-sandbox-boot', waitForFile('/tmp/darling-ready'))
 }
 
 export function loadApiKey() {

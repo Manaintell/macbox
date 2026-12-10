@@ -18,7 +18,6 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use async_trait::async_trait;
 use macbox_core::{Error, Rect, Result, UiNode};
 use serde_json::{json, Value};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -63,6 +62,12 @@ pub struct LaunchInjection {
     pub assets_shim: Option<PathBuf>,
     /// Linux path of the fonts shim (`libmacbox-fonts.dylib`), if any.
     pub fonts_shim: Option<PathBuf>,
+    /// Linux path of `libMacboxCompat2.dylib` (runtime/compat2: NSURLSession, view-based tables,
+    /// Foundation fixes), if any.
+    pub compat2: Option<PathBuf>,
+    /// Directory with the libcxxfs std::filesystem shim (`libc++.1.dylib` + `libc++.D.dylib`,
+    /// `runtime/compat2/libcxxfs/install.sh env`), passed as `DYLD_LIBRARY_PATH`, if any.
+    pub libcxxfs_dir: Option<PathBuf>,
     /// Per-app fontconfig file from `register-app-fonts.sh` (a Linux path).
     pub fontconfig_file: Option<PathBuf>,
     /// Linux path of the inspector dylib and the per-launch socket, if any.
@@ -73,7 +78,10 @@ pub struct LaunchInjection {
 
 /// The environment for one app launch: `base` (`DISPLAY`, `DPREFIX`), then `app_env` with every
 /// `DYLD_INSERT_LIBRARIES` merged into one value. Order of that value: the assets shim, the
-/// fonts shim, the inspector, then the caller's own entries from `app_env`. The two shims
+/// fonts shim, compat2, the inspector, then the caller's own entries from `app_env`.
+/// compat2 uses `class_replaceMethod` on classes the shims do not touch (NSURLSession,
+/// NSURLComponents, NSTableView, NSDocument, Foundation bug fixes), so its place is not critical;
+/// it comes before the inspector so the views the inspector reads are compat2's. The two shims
 /// install their hooks in their constructors and touch different classes (`NSImage`/`NSColor`/
 /// `UIImage`/`UIColor` lookups vs. `NSFont`/`UIFont`, fontconfig and symbol images); they come
 /// before the inspector, which only reads the view tree on request.
@@ -90,6 +98,13 @@ pub fn launch_env(
     }
     if let Some(f) = &inj.fonts_shim {
         dyld.push(darling_side(f));
+    }
+    if let Some(c) = &inj.compat2 {
+        dyld.push(darling_side(c));
+    }
+    if let Some(d) = &inj.libcxxfs_dir {
+        // dyld matches leaf names in DYLD_LIBRARY_PATH: the shim replaces /usr/lib/libc++.1.dylib.
+        env.push(("DYLD_LIBRARY_PATH".into(), darling_side(d)));
     }
     if let Some(fc) = &inj.fontconfig_file {
         // Fontconfig is native code: a Linux path, never a Darling one.
@@ -118,157 +133,10 @@ pub fn launch_env(
     env
 }
 
-/// How an action names its element.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TargetKey {
-    /// Button title, static text, placeholder, then `accessibilityLabel` / tooltip.
-    Label(String),
-    /// `accessibilityIdentifier`, else `-[NSView identifier]`.
-    Identifier(String),
-    /// The node's `value`.
-    Value(String),
-    /// A node's `path` from the inspector tree (e.g. `0/0/3`); exact but not stable across
-    /// view changes. [`crate::DarlingBackend::inspector_raw_tree`] shows paths.
-    Path(String),
-}
-
-/// An element for [`ElementActions`]: a key, optionally narrowed by role (`Button`, `TextField`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ElementTarget {
-    pub key: TargetKey,
-    pub role: Option<String>,
-}
-
-impl ElementTarget {
-    pub fn label(s: impl Into<String>) -> Self {
-        Self {
-            key: TargetKey::Label(s.into()),
-            role: None,
-        }
-    }
-
-    pub fn path(s: impl Into<String>) -> Self {
-        Self {
-            key: TargetKey::Path(s.into()),
-            role: None,
-        }
-    }
-
-    pub fn identifier(s: impl Into<String>) -> Self {
-        Self {
-            key: TargetKey::Identifier(s.into()),
-            role: None,
-        }
-    }
-
-    pub fn with_role(mut self, role: impl Into<String>) -> Self {
-        self.role = Some(role.into());
-        self
-    }
-
-    /// `path:0/0/3`, `id:name`, `value:x`, `label:x`, else the whole string is a label.
-    pub fn parse(s: &str) -> Self {
-        let key = if let Some(p) = s.strip_prefix("path:") {
-            TargetKey::Path(p.into())
-        } else if let Some(p) = s.strip_prefix("id:") {
-            TargetKey::Identifier(p.into())
-        } else if let Some(p) = s.strip_prefix("value:") {
-            TargetKey::Value(p.into())
-        } else {
-            TargetKey::Label(s.strip_prefix("label:").unwrap_or(s).into())
-        };
-        Self { key, role: None }
-    }
-
-    fn key_field(&self) -> (&'static str, &str) {
-        match &self.key {
-            TargetKey::Label(s) => ("label", s),
-            TargetKey::Identifier(s) => ("identifier", s),
-            TargetKey::Value(s) => ("value", s),
-            TargetKey::Path(s) => ("path", s),
-        }
-    }
-
-    /// A request `{"id":id,"cmd":cmd,<key>:…,["role":…]}`.
-    pub fn request(&self, id: u64, cmd: &str) -> Value {
-        let (k, v) = self.key_field();
-        let mut r = json!({"id": id, "cmd": cmd});
-        r[k] = json!(v);
-        if let Some(role) = &self.role {
-            r["role"] = json!(role);
-        }
-        r
-    }
-
-    /// Depth-first search of an inspector tree (raw JSON, which keeps `path`) for this target,
-    /// with the inspector's rules: the first match wins.
-    pub fn find_in<'a>(&self, node: &'a Value) -> Option<&'a Value> {
-        let (k, want) = self.key_field();
-        let role_ok = self
-            .role
-            .as_deref()
-            .is_none_or(|r| node["role"].as_str() == Some(r));
-        if role_ok && node[k].as_str() == Some(want) {
-            return Some(node);
-        }
-        node["children"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find_map(|c| self.find_in(c))
-    }
-}
-
-impl std::fmt::Display for ElementTarget {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let (k, v) = self.key_field();
-        write!(f, "{k} {v:?}")?;
-        if let Some(r) = &self.role {
-            write!(f, " (role {r})")?;
-        }
-        Ok(())
-    }
-}
-
-/// How an action reached its element.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ActionPath {
-    /// The inspector's direct action (`performClick:`, `setStringValue:`).
-    Inspector,
-    /// The element is not an NSControl: a pixel tap at its centre (plus typing for `set_text`).
-    Pixel,
-}
-
-/// Result of an [`ElementActions`] call.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ElementHit {
-    /// The app that has the element.
-    pub bundle_id: String,
-    pub role: String,
-    /// X11 root pixels.
-    pub frame: Rect,
-    pub via: ActionPath,
-}
-
-/// Direct element actions, for backends that can reach the app's views (the Darling backend
-/// with the inspector). Kept out of [`macbox_core::DeviceBackend`]; callers that hold a
-/// [`crate::DarlingBackend`] use them, others keep pixel input.
-#[async_trait]
-pub trait ElementActions: Send + Sync {
-    /// Is the inspector configured (a dylib path is set)? Apps launched before it was set have
-    /// no socket.
-    fn inspector_enabled(&self) -> bool;
-
-    /// Press a button-like control through its target/action (no pointer events). A non-control
-    /// view falls back to a pixel tap at its centre.
-    async fn press_element(&self, target: &ElementTarget) -> Result<ElementHit>;
-
-    /// Replace a text field's string (`-setStringValue:`, without sending its action). This
-    /// sidesteps keyboard focus entirely, including Darling's AppKit bug where a field stops
-    /// taking keys after its action cleared it (docs/DARLING.md). A non-control view falls back
-    /// to a tap at its centre and typing.
-    async fn set_text(&self, target: &ElementTarget, text: &str) -> Result<ElementHit>;
-}
+/// The element types and [`ElementActions`] live in `macbox_core::element` (so the CLI and MCP
+/// server can use them through [`macbox_core::DeviceBackend::element_actions`]); re-exported here
+/// for existing callers.
+pub use macbox_core::element::{ActionPath, ElementActions, ElementHit, ElementTarget, TargetKey};
 
 /// One request/response round trip on a fresh connection, bounded by `timeout` in total.
 pub async fn call(sock: &Path, req: &Value, timeout: Duration) -> Result<Value> {
@@ -367,6 +235,8 @@ mod tests {
         let inj = LaunchInjection {
             assets_shim: Some("/opt/s/libmacbox_assets.dylib".into()),
             fonts_shim: Some("/usr/local/share/macbox-fonts/lib/libmacbox-fonts.dylib".into()),
+            compat2: Some("/c/libMacboxCompat2.dylib".into()),
+            libcxxfs_dir: Some("/c/libcxxfs".into()),
             fontconfig_file: Some("/tmp/f/dev.x/fonts.conf".into()),
             inspector: Some((
                 "/opt/i/libmacbox_inspector.dylib".into(),
@@ -396,7 +266,7 @@ mod tests {
             Some(
                 "/Volumes/SystemRoot/opt/s/libmacbox_assets.dylib:\
                  /Volumes/SystemRoot/usr/local/share/macbox-fonts/lib/libmacbox-fonts.dylib:\
-                 /Volumes/SystemRoot/opt/i/libmacbox_inspector.dylib:/Volumes/SystemRoot/u.dylib"
+                 /Volumes/SystemRoot/c/libMacboxCompat2.dylib:/Volumes/SystemRoot/opt/i/libmacbox_inspector.dylib:/Volumes/SystemRoot/u.dylib"
             )
         );
         assert_eq!(
@@ -407,6 +277,10 @@ mod tests {
         assert_eq!(get("MACBOX_APPEARANCE").as_deref(), Some("dark"));
         assert_eq!(get("DISPLAY").as_deref(), Some(":90"));
         assert_eq!(get("FOO").as_deref(), Some("1"));
+        assert_eq!(
+            get("DYLD_LIBRARY_PATH").as_deref(),
+            Some("/Volumes/SystemRoot/c/libcxxfs")
+        );
         assert_eq!(
             get("FONTCONFIG_FILE").as_deref(),
             Some("/tmp/f/dev.x/fonts.conf")

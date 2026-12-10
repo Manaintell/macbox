@@ -156,6 +156,25 @@ pub enum Command {
     },
     /// Type text into the focused element.
     Type { text: String },
+    /// Press a control by name, through its action (no pointer events) on backends with
+    /// element actions (darling + inspector); elsewhere tap its centre. TARGET: a label,
+    /// `id:<identifier>`, `value:<value>`, `label:<label>` or `path:<p>` (from `ui-tree --raw`).
+    Press {
+        target: String,
+        /// Only match elements with this role (e.g. Button, TextField).
+        #[arg(long)]
+        role: Option<String>,
+    },
+    /// Set a text field's contents by name (replaces the text; does not send the field's
+    /// action) on backends with element actions; elsewhere tap the field and type TEXT.
+    /// TARGET as for `press`.
+    SetText {
+        target: String,
+        text: String,
+        /// Only match elements with this role (e.g. TextField).
+        #[arg(long)]
+        role: Option<String>,
+    },
     /// Press a hardware button (home, power, volume-up, volume-down, ...).
     Button { name: String },
     /// Print the accessibility hierarchy of the foreground app.
@@ -163,6 +182,10 @@ pub enum Command {
         /// Only print this many levels (0 = root only).
         #[arg(long)]
         depth: Option<usize>,
+        /// Print the inspector's own tree per app as JSON (keeps `path`, `class`, `pid`; paths
+        /// work as `path:<p>` targets). Needs element actions (darling + inspector).
+        #[arg(long, conflicts_with = "depth")]
+        raw: bool,
     },
     /// Fetch device / app log lines.
     Logs {
@@ -642,9 +665,31 @@ mod tests {
             other => panic!("{other:?}"),
         }
         match parse(&["ui-tree", "--depth", "3"]).command {
-            Command::UiTree { depth } => assert_eq!(depth, Some(3)),
+            Command::UiTree { depth, raw } => assert_eq!((depth, raw), (Some(3), false)),
             other => panic!("{other:?}"),
         }
+        match parse(&["press", "Add note", "--role", "Button"]).command {
+            Command::Press { target, role } => {
+                assert_eq!(
+                    (target.as_str(), role.as_deref()),
+                    ("Add note", Some("Button"))
+                )
+            }
+            other => panic!("{other:?}"),
+        }
+        match parse(&["set-text", "path:0/0/2", "Buy milk"]).command {
+            Command::SetText { target, text, role } => {
+                assert_eq!(
+                    (target.as_str(), text.as_str(), role),
+                    ("path:0/0/2", "Buy milk", None)
+                )
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(
+            parse(&["ui-tree", "--raw"]).command,
+            Command::UiTree { raw: true, .. }
+        ));
         match parse(&["tap-element", "Log in"]).command {
             Command::TapElement { text } => assert_eq!(text, "Log in"),
             other => panic!("{other:?}"),

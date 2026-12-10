@@ -60,7 +60,8 @@ pub struct TapArgs {
 #[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
 pub struct TapElementArgs {
     /// Accessibility label, identifier or value of the element to tap (exact match first,
-    /// then case-insensitive substring), e.g. "Log In".
+    /// then case-insensitive substring), e.g. "Log In". On backends with direct element
+    /// actions also an exact target: `path:<path>` (from `ui_tree` raw=true), `id:…`, `label:…`.
     pub text: String,
 }
 
@@ -83,8 +84,14 @@ pub struct SwipeArgs {
 /// Arguments of the `type_text` tool.
 #[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
 pub struct TypeTextArgs {
-    /// Text to type into the currently focused field. Tap the field first.
+    /// Text to type. Without `element` it goes to the currently focused field (tap it first).
     pub text: String,
+    /// Optional: the field to type into, by label / identifier / value / placeholder (matched
+    /// like `tap_element`), or an exact target `path:<path>` (from `ui_tree` raw=true), `id:…`,
+    /// `value:…`, `label:…` (those need direct element actions). On backends with direct element actions this replaces the field's
+    /// contents (no focus, no action sent); elsewhere the field is tapped and the text typed.
+    #[serde(default)]
+    pub element: Option<String>,
 }
 
 /// Arguments of the `press_button` tool.
@@ -101,6 +108,10 @@ pub struct UiTreeArgs {
     /// `truncated` count; raise it if what you need is cut off.
     #[serde(default)]
     pub max_depth: Option<u32>,
+    /// Return the inspector's own tree per app (with a `path` per node, for `path:<path>`
+    /// element targets) instead. Only on backends with direct element actions. Default false.
+    #[serde(default)]
+    pub raw: Option<bool>,
 }
 
 /// Arguments of the `logs` tool.
@@ -198,7 +209,8 @@ pub enum ActStep {
     TapElement(TapElementArgs),
     /// Swipe in device points: {"swipe": {"from_x": 200, "from_y": 700, "to_x": 200, "to_y": 200}}.
     Swipe(SwipeArgs),
-    /// Type into the focused field: {"type": {"text": "hello"}}.
+    /// Type into the focused field: {"type": {"text": "hello"}}, or into a named field:
+    /// {"type": {"text": "hello", "element": "Email"}}.
     Type(TypeTextArgs),
     /// Press a hardware button: {"button": {"name": "home"}}.
     Button(PressButtonArgs),

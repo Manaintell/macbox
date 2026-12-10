@@ -1,6 +1,6 @@
 //! Drive a detached `macbox --backend darling` session through the inspector: the UI tree and
-//! the direct actions of [`ElementActions`] (the `macbox` CLI and MCP server do not expose
-//! `press_element` / `set_text` yet).
+//! the direct actions of [`ElementActions`] (the same actions as `macbox press` / `macbox set-text`
+//! and `macbox ui-tree --raw`).
 //!
 //! ```text
 //! cargo run -p macbox-darling --example inspect -- tree

@@ -27,10 +27,20 @@ What `build.mjs` adds on top of the Dockerfile:
 1. A check that the Darling prefix was created during the build
    (`/etc/macbox-darling` says `prefix=prebuilt`). E2B's builder runs in a Firecracker VM, where
    Darling can mount its overlay, so `docker/darling-preinit.sh` succeeds there.
-2. `/usr/local/bin/darling-boot` as the start command, with `waitForFile('/tmp/darling-ready')`.
-   E2B snapshots the sandbox after that file appears, so every new sandbox resumes with the
-   Darling container (darlingserver, launchd) already running for `macbox`. The Dockerfile's
+2. A check that the optional Darling runtime pieces are at the paths `macbox` discovers
+   (`scripts/install-runtime-extras.sh`, run by the Dockerfile): the inspector, the asset-catalog
+   shim and `car-extract`, `MacboxTheme.backend`, `libMacboxCompat2.dylib`, the fonts shim and
+   `register-app-fonts.sh`, the desktop's `start-desktop.sh`, and the Inter mapping.
+3. `/usr/local/bin/macbox-sandbox-boot` (`docker/sandbox-boot.sh`) as the start command, with
+   `waitForFile('/tmp/darling-ready')`: it starts the Mac-style desktop (`runtime/desktop`) on
+   `:99` as `macbox` (Xvfb with MIT-SHM off, xfwm4, picom, menu bar, dock), then runs
+   `darling-boot`, which boots the Darling container and writes the marker. E2B snapshots the
+   sandbox after that, so every new sandbox resumes with both already running. The Dockerfile's
    ENTRYPOINT/CMD are not used on E2B.
+4. `DISPLAY=:99`, `MACBOX_DARLING_DISPLAY=:99`, `MACBOX_DESKTOP=mac` in the sandbox environment,
+   so `macbox --backend darling` (CLI, MCP, `macbox view`) shows apps on that desktop.
+   `MACBOX_DESKTOP=bare` (and `MACBOX_DARLING_DISPLAY=` set empty) gives the old private, undecorated
+   Xvfb.
 
 The image's `ARG`s become environment variables in E2B sandboxes (E2B converts `ARG` to `ENV`);
 they are harmless. `HEALTHCHECK` is ignored by E2B.
@@ -83,6 +93,47 @@ Not verified here: a working-tree build while other `runtime/` changes are in pr
 working-tree build (2026-12-10) failed the verifier because `runtime/scripts/mac-cc` referenced
 `runtime/sdk/compat/*.m` files that were not yet in the tree; use `--git <ref>` for a coherent
 snapshot.
+
+## In a sandbox
+
+```sh
+macbox --backend darling boot                       # uses :99 (the desktop); starts it if it died
+macbox --backend darling install NotesApp.app && macbox --backend darling launch dev.macbox.notes
+macbox --backend darling ui-tree                    # inspector tree (Button "Add note" ...)
+macbox --backend darling ui-tree --raw              # with paths, for path:<p> targets
+macbox --backend darling set-text 'path:0/0/2' 'Buy milk'
+macbox --backend darling press 'Add note' --role Button
+macbox --backend darling view --listen 0.0.0.0:7701 --token "$TOKEN" --embed-origins '*'   # docs/EMBED.md
+```
+
+The image does not contain UIKit-on-Darling (`runtime/uikit`, built from Darling's sources in
+about 3.5 minutes with `build-uikit.sh all`); the desktop's Simulator needs it for iOS apps.
+
+## Verified: runtime pieces, desktop, element actions (2026-12-10)
+
+Both templates were built from `git archive d31b58b` plus this change's files (`macbox-6g` 350 s with
+the crates rebuilt, then 97 s / `macbox` 32 s after a packaging-only change). In a fresh `macbox`
+sandbox (2 vCPU / 4 GB), sandbox `i6bb9m82c4l5utq5mk1u6`, killed afterwards:
+
+- The start command had the desktop up on `:99` before the first command (xfwm4, picom, shell);
+  `DISPLAY`/`MACBOX_DARLING_DISPLAY` were `:99`; every discovery path existed.
+- Notes (`examples/darling-notes`): `ui-tree` listed `Button "Add note" [848 366 80x32]`;
+  `ui-tree --raw` gave the TextField path `0/0/2`; three `set-text path:0/0/2 …` + `press 'Add
+  note' --role Button` (all `via: inspector`) logged three `ADD` lines and `Notes: 3`.
+- Asset catalog (`runtime/assets/tests/apps/appkit_assets.m` with a `car-extract` test catalog):
+  every `imageNamed:`/`colorNamed:` probe found; the installed copy got loose PNGs, the original
+  bundle kept only `Assets.car` (`docs/img/desktop-assets.png`).
+- Bundled font (`runtime/fonts/tests/apps/fonts_appkit.m`, Lobster in `ATSApplicationFontsPath`):
+  resolved from the per-app fontconfig dir and drawn (`docs/img/desktop-fonts.png`).
+- NSURLSession: with `MACBOX_COMPAT2=off` the app died (`defaultSessionConfiguration`
+  unrecognized); with compat2 (default) a local GET returned 200 and the JSON body, and
+  `https://example.com/` returned 200.
+- Theme: `MacboxTheme.backend` installed in the prefix; one title bar with traffic lights (the
+  shell removed the WM frame). UIKit was built in the sandbox (242 s, not part of the image) and
+  `uikit_tap` in the Simulator got `TAP 1`/`TAP 2`: `docs/img/desktop-notes-simulator.png`.
+- `macbox view --token … --embed-origins '*'`: `/frame` 200 (1512x982 PNG), 401 without the
+  token; a local parent page in headless Chrome got `macbox:ready 1512x982` from the iframe
+  (`docs/img/desktop-embed.png`).
 
 ## Notes
 

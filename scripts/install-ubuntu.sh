@@ -14,6 +14,10 @@
 #   * macbox + macboxd built from this checkout with cargo (rustup is installed for the invoking
 #     user if cargo is missing), unless --macbox-bin DIR points at prebuilt binaries
 #   * the Darling prefix of the invoking user (~/.darling) with macbox's corecrypto fix
+#   * the optional Darling runtime pieces at the paths macbox discovers (inspector, asset-catalog
+#     shim + car-extract, AppKit theme, fonts shim + open fonts + Inter mapping,
+#     register-app-fonts.sh) and the Mac-style desktop (runtime/desktop), through
+#     scripts/install-runtime-extras.sh (same as docker/Dockerfile)
 #
 # Options:
 #   --macbox-bin DIR   install macbox/macboxd from DIR instead of building them
@@ -21,6 +25,8 @@
 #   --with-xtool       also install xtool (latest AppImage, extracted; unverified) - iOS builds
 #   --with-node        also install Node.js 24 (official tarball, SHASUMS256-checked)
 #   --no-prefix        do not create the Darling prefix now
+#   --no-extras        skip scripts/install-runtime-extras.sh
+#   --no-desktop       install the extras without the Mac-style desktop
 #   -h, --help
 #
 # Pins (keep in sync with docker/Dockerfile): Darling v0.1.20260608, rcodesign 0.29.0.
@@ -39,7 +45,7 @@ NODE_MAJOR=24
 die() { printf 'install-ubuntu: error: %s\n' "$*" >&2; exit 1; }
 log() { printf '\n==> %s\n' "$*"; }
 
-MACBOX_BIN=""; NO_MACBOX=0; WITH_XTOOL=0; WITH_NODE=0; NO_PREFIX=0
+MACBOX_BIN=""; NO_MACBOX=0; WITH_XTOOL=0; WITH_NODE=0; NO_PREFIX=0; NO_EXTRAS=0; NO_DESKTOP=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --macbox-bin) MACBOX_BIN="${2:-}"; shift 2 ;;
@@ -47,7 +53,9 @@ while [ $# -gt 0 ]; do
     --with-xtool) WITH_XTOOL=1; shift ;;
     --with-node) WITH_NODE=1; shift ;;
     --no-prefix) NO_PREFIX=1; shift ;;
-    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+    --no-extras) NO_EXTRAS=1; shift ;;
+    --no-desktop) NO_DESKTOP=1; shift ;;
+    -h|--help) sed -n '2,38p' "$0"; exit 0 ;;
     *) die "unknown option $1 (see --help)" ;;
   esac
 done
@@ -73,7 +81,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q --no-install-recommends \
   ca-certificates curl git file jq unzip xz-utils build-essential pkg-config libssl-dev procps util-linux \
-  python3 clang-18 llvm-18 lld-18 xvfb xauth x11-utils xdotool imagemagick
+  python3 clang-18 llvm-18 lld-18 xvfb xauth x11-utils xdotool imagemagick fontconfig
 ln -sf /usr/lib/llvm-18/bin/ld64.lld /usr/local/bin/ld64.lld
 
 log "Darling ${DARLING_DEB_VERSION}"
@@ -157,6 +165,20 @@ if [ "$NO_MACBOX" = 0 ]; then
   macbox --version
 fi
 
+if [ "$NO_EXTRAS" = 0 ]; then
+  log "Darling runtime extras (inspector, asset catalogs, theme, fonts$([ "$NO_DESKTOP" = 1 ] || echo ', desktop'))"
+  car=()
+  if as_user bash -lc 'export PATH="$HOME/.cargo/bin:$PATH"; command -v cargo' >/dev/null 2>&1; then
+    target="$TARGET_HOME/.cache/macbox-target"
+    as_user bash -lc "export PATH=\"\$HOME/.cargo/bin:\$PATH\"; CARGO_TARGET_DIR='$target' cargo build --release --locked --manifest-path '$REPO/runtime/assets/car-extract/Cargo.toml'"
+    car=(--car-extract "$target/release/car-extract")
+  fi
+  extra=()
+  [ "$NO_DESKTOP" = 1 ] && extra=(--no-desktop)
+  bash "$REPO/scripts/install-runtime-extras.sh" --repo "$REPO" "${car[@]}" "${extra[@]}"
+  mkdir -p /opt/macbox && [ -e /opt/macbox/runtime ] || ln -sfn "$dst/runtime" /opt/macbox/runtime
+fi
+
 if [ "$NO_PREFIX" = 0 ] && [ "$TARGET_USER" != root ]; then
   log "Darling prefix for $TARGET_USER (~/.darling) + corecrypto fix"
   as_user env HOME="$TARGET_HOME" DARLING_PREINIT=1 "$REPO/docker/darling-preinit.sh" || \
@@ -171,5 +193,8 @@ Try it (as $TARGET_USER):
   mac-bundle NotesApp dev.macbox.notes NotesApp.app "macbox Notes"
   macbox --backend darling boot && macbox --backend darling install NotesApp.app
   macbox --backend darling launch dev.macbox.notes && macbox --backend darling screenshot -o s.png
+  macbox --backend darling ui-tree && macbox --backend darling set-text 'path:0/0/2' 'Buy milk'
+  macbox --backend darling press 'Add note' --role Button
   macbox --backend darling shutdown
+(boot also starts the Mac-style desktop on macbox's display; MACBOX_DESKTOP=bare turns it off.)
 EOF
