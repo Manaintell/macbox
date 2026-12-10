@@ -1,0 +1,105 @@
+(00.000000) CRIU run id = 3acf526b-6fa1-407a-90d0-0ed38960b26e
+(00.000062) Version: 4.3 (gitid 0)
+(00.000067) Running on e2b.local Linux 6.1.190+ #1 SMP PREEMPT_DYNAMIC Mon Nov 16 07:57:19 UTC 2026 x86_64
+(00.000077) Loaded kdat cache from /run/criu.kdat
+(00.000092) Hugetlb size 2 Mb is supported but cannot get dev's number
+(00.000103) Hugetlb size 1024 Mb is supported but cannot get dev's number
+(00.000754) cpu: x86_family 6 x86_vendor_id GenuineIntel x86_model_id Intel(R) Xeon(R) Processor @ 2.60GHz
+(00.000791) cpu: fpu: xfeatures_mask 0xe5 xsave_size 2688 xsave_size_max 2688 xsaves_size 2432
+(00.000907) cpu: fpu: x87 floating point registers     xstate_offsets      0 / 0      xstate_sizes    160 / 160   
+(00.000911) cpu: fpu: AVX registers                    xstate_offsets    576 / 576    xstate_sizes    256 / 256   
+(00.000913) cpu: fpu: AVX-512 opmask                   xstate_offsets   1088 / 832    xstate_sizes     64 / 64    
+(00.000915) cpu: fpu: AVX-512 Hi256                    xstate_offsets   1152 / 896    xstate_sizes    512 / 512   
+(00.000916) cpu: fpu: AVX-512 ZMM_Hi256                xstate_offsets   1664 / 1408   xstate_sizes   1024 / 1024  
+(00.000924) ========================================
+(00.000944) Dumping processes (pid: 3416 comm: sh)
+(00.000946) ========================================
+(00.000949) rlimit: RLIMIT_NOFILE unlimited for self
+(00.000959) Running pre-dump scripts
+(00.000982) irmap: Searching irmap cache in work dir
+(00.000993) No irmap-cache image
+(00.000996) irmap: Searching irmap cache in parent
+(00.000999) No parent images directory provided
+(00.001000) irmap: No irmap cache
+(00.001002) cpu: fpu:1 fxsr:1 xsave:1 xsaveopt:1 xsavec:1 xgetbv1:1 xsaves:1
+(00.001106) cg-prop: Parsing controller "cpu"
+(00.001109) cg-prop: 	Strategy "replace"
+(00.001110) cg-prop: 	Property "cpu.shares"
+(00.001112) cg-prop: 	Property "cpu.cfs_period_us"
+(00.001113) cg-prop: 	Property "cpu.cfs_quota_us"
+(00.001114) cg-prop: 	Property "cpu.rt_period_us"
+(00.001116) cg-prop: 	Property "cpu.rt_runtime_us"
+(00.001118) cg-prop: Parsing controller "memory"
+(00.001121) cg-prop: 	Strategy "replace"
+(00.001123) cg-prop: 	Property "memory.limit_in_bytes"
+(00.001124) cg-prop: 	Property "memory.memsw.limit_in_bytes"
+(00.001126) cg-prop: 	Property "memory.swappiness"
+(00.001127) cg-prop: 	Property "memory.soft_limit_in_bytes"
+(00.001128) cg-prop: 	Property "memory.move_charge_at_immigrate"
+(00.001130) cg-prop: 	Property "memory.oom_control"
+(00.001131) cg-prop: 	Property "memory.use_hierarchy"
+(00.001132) cg-prop: 	Property "memory.kmem.limit_in_bytes"
+(00.001134) cg-prop: 	Property "memory.kmem.tcp.limit_in_bytes"
+(00.001135) cg-prop: Parsing controller "cpuset"
+(00.001137) cg-prop: 	Strategy "replace"
+(00.001138) cg-prop: 	Property "cpuset.cpus"
+(00.001140) cg-prop: 	Property "cpuset.mems"
+(00.001142) cg-prop: 	Property "cpuset.memory_migrate"
+(00.001144) cg-prop: 	Property "cpuset.cpu_exclusive"
+(00.001145) cg-prop: 	Property "cpuset.mem_exclusive"
+(00.001146) cg-prop: 	Property "cpuset.mem_hardwall"
+(00.001148) cg-prop: 	Property "cpuset.memory_spread_page"
+(00.001149) cg-prop: 	Property "cpuset.memory_spread_slab"
+(00.001150) cg-prop: 	Property "cpuset.sched_load_balance"
+(00.001152) cg-prop: 	Property "cpuset.sched_relax_domain_level"
+(00.001153) cg-prop: Parsing controller "blkio"
+(00.001154) cg-prop: 	Strategy "replace"
+(00.001156) cg-prop: 	Property "blkio.weight"
+(00.001157) cg-prop: Parsing controller "freezer"
+(00.001159) cg-prop: 	Strategy "replace"
+(00.001160) cg-prop: Parsing controller "perf_event"
+(00.001162) cg-prop: 	Strategy "replace"
+(00.001163) cg-prop: Parsing controller "net_cls"
+(00.001164) cg-prop: 	Strategy "replace"
+(00.001166) cg-prop: 	Property "net_cls.classid"
+(00.001167) cg-prop: Parsing controller "net_prio"
+(00.001168) cg-prop: 	Strategy "replace"
+(00.001170) cg-prop: 	Property "net_prio.ifpriomap"
+(00.001171) cg-prop: Parsing controller "pids"
+(00.001172) cg-prop: 	Strategy "replace"
+(00.001175) cg-prop: 	Property "pids.max"
+(00.001176) cg-prop: Parsing controller "devices"
+(00.001177) cg-prop: 	Strategy "replace"
+(00.001184) cg-prop: 	Property "devices.list"
+(00.001201) No parent images directory provided
+(00.001203) Preparing image inventory (version 2)
+(00.001220) Add pid ns 1 pid 3430
+(00.001226) Add net ns 2 pid 3430
+(00.001232) Add ipc ns 3 pid 3430
+(00.001237) Add uts ns 4 pid 3430
+(00.001243) Add time ns 5 pid 3430
+(00.001253) Add mnt ns 6 pid 3430
+(00.001258) Add user ns 7 pid 3430
+(00.001263) Add cgroup ns 8 pid 3430
+(00.001265) cg: Dumping cgroups for thread 3430
+(00.001275) cg:  `- New css ID 1
+(00.001276) cg:     `- [] -> [/user] [0]
+(00.001278) cg: Set 1 is criu one
+(00.001315) Detected cgroup V1 freezer
+(00.001407) Seized task 3416, state 1
+(00.001411) seccomp: Collected tid_real 3416 mode 0
+(00.001424) Collected (4 attempts, 0 in_progress)
+(00.001513) Seized task 3426, state 1
+(00.001517) seccomp: Collected tid_real 3426 mode 0
+(00.001529) Collected (4 attempts, 0 in_progress)
+(00.001544) Collected (4 attempts, 0 in_progress)
+(00.001553) Collected 3426 in 1 state
+(00.001566) Collected (3 attempts, 0 in_progress)
+(00.001571) Collected 3416 in 1 state
+(00.001577) Error (criu/kcmp-ids.c:108): kcmp failed: pid (3430 3416) type 1 idx (0 0): Function not implemented
+(00.001580) Error (criu/cr-dump.c:671): Can't make VM id for 3416
+(00.001585) net: Unlock network
+(00.001588) Unfreezing tasks into 1
+(00.001590) 	Unseizing 3416 into 1
+(00.001609) 	Unseizing 3426 into 1
+(00.001638) Error (criu/cr-dump.c:2005): Dumping FAILED.

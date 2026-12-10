@@ -1,0 +1,9 @@
+# criu 4.3 (ppa:criu/ppa), uid=1001 (non-root), binary with setcap cap_checkpoint_restore,cap_sys_ptrace+eip
+# $ criu-cap dump --unprivileged -t <sleep pid> -D /tmp/u1 --shell-job -o d.log   -> rc=1
+Error (criu/sockets.c:216): sockets: Diag module missing (-2)
+Error (criu/sockets.c:216): sockets: Diag module missing (-2)
+Error (criu/sockets.c:216): sockets: Diag module missing (-2)
+Error (criu/util.c:1619): Unable to open the binfmt_misc file system: Operation not permitted
+Error (criu/kcmp-ids.c:108): kcmp failed: pid (4012 4004) type 1 idx (0 0): Function not implemented
+Error (criu/cr-dump.c:671): Can't make VM id for 4004
+Error (criu/cr-dump.c:2005): Dumping FAILED.

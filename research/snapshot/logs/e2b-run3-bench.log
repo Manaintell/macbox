@@ -1,0 +1,128 @@
+$ cd ~/mb && chmod +x runtime/gui/*.sh snapapp.sh && tar xzf NotesApp.tgz
+
+[exit 0, 475 ms]
+$ bash ~/mb/runtime/gui/setup-sandbox.sh 2>&1 | tail -1
+setup ok: 11.7.4 xdotool=1:3.20160805.1-5build1
+[exit 0, 4754 ms]
+$ ~/mb/snapapp.sh launch
+XVFB_MS=829
+DARLING_BOOT_MS=95
+TIME_TO_WINDOW_MS=4462
+WINDOW_ID=0x200004
+APP_LAUNCH_MS=4659 rc=0
+LAUNCH_TOTAL_MS=5584
+[exit 0, 5908 ms]
+$ ~/mb/snapapp.sh probe cold0
+PROBE_OK token=cold0 input_to_ADD_MS=796
+ADD_LINES_IN_LOG=1 :: ADD cold0|
+SHOT=/tmp/probe-cold0.png
+[exit 0, 1890 ms]
+COLD {"i":0,"createMs":1427,"rttMs":615,"uploadMs":3150,"darlingSetupMs":4754,"xvfbMs":829,"timeToWindowMs":4462,"launchCmdMs":5909,"probeOk":true,"inputToAddMs":796,"probeCmdMs":1891,"totalExclUploadMs":14596}
+saved cold-0.png
+$ ~/mb/snapapp.sh relaunch
+TIME_TO_WINDOW_MS=579
+RELAUNCH_MS=720 rc=0
+pkill: killing pid 1581 failed: Operation not permitted
+[exit 0, 1127 ms]
+$ ~/mb/snapapp.sh probe warm0x0
+PROBE_OK token=warm0x0 input_to_ADD_MS=831
+ADD_LINES_IN_LOG=1 :: ADD warm0x0|
+SHOT=/tmp/probe-warm0x0.png
+[exit 0, 1720 ms]
+WARM {"i":0,"j":0,"relaunchMs":720,"timeToWindowMs":579,"probeOk":true,"inputToAddMs":831,"clientRelaunchToInputProvenMs":2849}
+$ ~/mb/snapapp.sh relaunch
+TIME_TO_WINDOW_MS=574
+RELAUNCH_MS=712 rc=0
+pkill: killing pid 2022 failed: Operation not permitted
+[exit 0, 1091 ms]
+$ ~/mb/snapapp.sh probe warm0x1
+PROBE_OK token=warm0x1 input_to_ADD_MS=830
+ADD_LINES_IN_LOG=1 :: ADD warm0x1|
+SHOT=/tmp/probe-warm0x1.png
+[exit 0, 1719 ms]
+WARM {"i":0,"j":1,"relaunchMs":712,"timeToWindowMs":574,"probeOk":true,"inputToAddMs":830,"clientRelaunchToInputProvenMs":2812}
+$ cd ~/mb && chmod +x runtime/gui/*.sh snapapp.sh && tar xzf NotesApp.tgz
+
+[exit 0, 316 ms]
+$ bash ~/mb/runtime/gui/setup-sandbox.sh 2>&1 | tail -1
+setup ok: 11.7.4 xdotool=1:3.20160805.1-5build1
+[exit 0, 3068 ms]
+$ ~/mb/snapapp.sh launch
+XVFB_MS=126
+DARLING_BOOT_MS=97
+TIME_TO_WINDOW_MS=1617
+WINDOW_ID=0x200004
+APP_LAUNCH_MS=1771 rc=0
+LAUNCH_TOTAL_MS=1995
+[exit 0, 2294 ms]
+$ ~/mb/snapapp.sh probe cold1
+PROBE_OK token=cold1 input_to_ADD_MS=797
+ADD_LINES_IN_LOG=1 :: ADD cold1|
+SHOT=/tmp/probe-cold1.png
+[exit 0, 1782 ms]
+COLD {"i":1,"createMs":1161,"rttMs":505,"uploadMs":2957,"darlingSetupMs":3068,"xvfbMs":126,"timeToWindowMs":1617,"launchCmdMs":2294,"probeOk":true,"inputToAddMs":797,"probeCmdMs":1783,"totalExclUploadMs":8811}
+$ ~/mb/snapapp.sh relaunch
+TIME_TO_WINDOW_MS=709
+RELAUNCH_MS=874 rc=0
+pkill: killing pid 1574 failed: Operation not permitted
+[exit 0, 1282 ms]
+$ ~/mb/snapapp.sh probe warm1x0
+PROBE_OK token=warm1x0 input_to_ADD_MS=833
+ADD_LINES_IN_LOG=1 :: ADD warm1x0|
+SHOT=/tmp/probe-warm1x0.png
+[exit 0, 1731 ms]
+WARM {"i":1,"j":0,"relaunchMs":874,"timeToWindowMs":709,"probeOk":true,"inputToAddMs":833,"clientRelaunchToInputProvenMs":3014}
+$ ~/mb/snapapp.sh relaunch
+TIME_TO_WINDOW_MS=700
+RELAUNCH_MS=844 rc=0
+pkill: killing pid 1800 failed: Operation not permitted
+[exit 0, 1242 ms]
+$ ~/mb/snapapp.sh probe warm1x1
+PROBE_OK token=warm1x1 input_to_ADD_MS=828
+ADD_LINES_IN_LOG=1 :: ADD warm1x1|
+SHOT=/tmp/probe-warm1x1.png
+[exit 0, 1732 ms]
+WARM {"i":1,"j":1,"relaunchMs":844,"timeToWindowMs":700,"probeOk":true,"inputToAddMs":828,"clientRelaunchToInputProvenMs":2975}
+$ cd ~/mb && chmod +x runtime/gui/*.sh snapapp.sh && tar xzf NotesApp.tgz
+
+[exit 0, 300 ms]
+$ bash ~/mb/runtime/gui/setup-sandbox.sh 2>&1 | tail -1
+setup ok: 11.7.4 xdotool=1:3.20160805.1-5build1
+[exit 0, 2291 ms]
+$ ~/mb/snapapp.sh launch
+XVFB_MS=132
+DARLING_BOOT_MS=65
+TIME_TO_WINDOW_MS=1125
+WINDOW_ID=0x200004
+APP_LAUNCH_MS=1231 rc=0
+LAUNCH_TOTAL_MS=1429
+[exit 0, 1733 ms]
+$ ~/mb/snapapp.sh probe cold2
+PROBE_OK token=cold2 input_to_ADD_MS=794
+ADD_LINES_IN_LOG=1 :: ADD cold2|
+SHOT=/tmp/probe-cold2.png
+[exit 0, 1745 ms]
+COLD {"i":2,"createMs":508,"rttMs":499,"uploadMs":2853,"darlingSetupMs":2291,"xvfbMs":132,"timeToWindowMs":1125,"launchCmdMs":1733,"probeOk":true,"inputToAddMs":794,"probeCmdMs":1745,"totalExclUploadMs":6776}
+$ ~/mb/snapapp.sh relaunch
+TIME_TO_WINDOW_MS=462
+RELAUNCH_MS=575 rc=0
+pkill: killing pid 1575 failed: Operation not permitted
+[exit 0, 973 ms]
+$ ~/mb/snapapp.sh probe warm2x0
+PROBE_OK token=warm2x0 input_to_ADD_MS=825
+ADD_LINES_IN_LOG=1 :: ADD warm2x0|
+SHOT=/tmp/probe-warm2x0.png
+[exit 0, 1699 ms]
+WARM {"i":2,"j":0,"relaunchMs":575,"timeToWindowMs":462,"probeOk":true,"inputToAddMs":825,"clientRelaunchToInputProvenMs":2672}
+$ ~/mb/snapapp.sh relaunch
+TIME_TO_WINDOW_MS=567
+RELAUNCH_MS=681 rc=0
+pkill: killing pid 1769 failed: Operation not permitted
+[exit 0, 1062 ms]
+$ ~/mb/snapapp.sh probe warm2x1
+PROBE_OK token=warm2x1 input_to_ADD_MS=826
+ADD_LINES_IN_LOG=1 :: ADD warm2x1|
+SHOT=/tmp/probe-warm2x1.png
+[exit 0, 1678 ms]
+WARM {"i":2,"j":1,"relaunchMs":681,"timeToWindowMs":567,"probeOk":true,"inputToAddMs":826,"clientRelaunchToInputProvenMs":2741}
+done

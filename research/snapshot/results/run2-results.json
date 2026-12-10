@@ -1,0 +1,261 @@
+{
+  "template": "macbox-darling-6g",
+  "date": "2026-12-10T14:38:26.937Z",
+  "cold": [
+    {
+      "i": 0,
+      "createMs": 1150,
+      "rttMs": 581,
+      "uploadMs": 3123,
+      "darlingSetupMs": 4532,
+      "xvfbMs": 722,
+      "timeToWindowMs": 3870,
+      "launchCmdMs": 5179,
+      "probeOk": true,
+      "inputToAddMs": 798,
+      "probeCmdMs": 1840,
+      "totalExclUploadMs": 13282
+    },
+    {
+      "i": 1,
+      "createMs": 1159,
+      "rttMs": 494,
+      "uploadMs": 3016,
+      "darlingSetupMs": 4753,
+      "xvfbMs": 687,
+      "timeToWindowMs": 3593,
+      "launchCmdMs": 4838,
+      "probeOk": true,
+      "inputToAddMs": 796,
+      "probeCmdMs": 1816,
+      "totalExclUploadMs": 13060
+    },
+    {
+      "i": 2,
+      "createMs": 1214,
+      "rttMs": 501,
+      "uploadMs": 3024,
+      "darlingSetupMs": 4739,
+      "xvfbMs": 694,
+      "timeToWindowMs": 3887,
+      "launchCmdMs": 5200,
+      "probeOk": true,
+      "inputToAddMs": 796,
+      "probeCmdMs": 1874,
+      "totalExclUploadMs": 13528
+    }
+  ],
+  "warm": [
+    {
+      "i": 0,
+      "j": 0,
+      "relaunchCmdMs": 443,
+      "timeToWindowMs": 11,
+      "probeOk": false,
+      "inputToAddMs": 0,
+      "relaunchToInputProvenMs": 12712
+    },
+    {
+      "i": 0,
+      "j": 1,
+      "relaunchCmdMs": 434,
+      "timeToWindowMs": 8,
+      "probeOk": false,
+      "inputToAddMs": 0,
+      "relaunchToInputProvenMs": 12719
+    },
+    {
+      "i": 1,
+      "j": 0,
+      "relaunchCmdMs": 405,
+      "timeToWindowMs": 7,
+      "probeOk": false,
+      "inputToAddMs": 0,
+      "relaunchToInputProvenMs": 12719
+    },
+    {
+      "i": 1,
+      "j": 1,
+      "relaunchCmdMs": 416,
+      "timeToWindowMs": 9,
+      "probeOk": false,
+      "inputToAddMs": 0,
+      "relaunchToInputProvenMs": 12680
+    },
+    {
+      "i": 2,
+      "j": 0,
+      "relaunchCmdMs": 439,
+      "timeToWindowMs": 9,
+      "probeOk": false,
+      "inputToAddMs": 0,
+      "relaunchToInputProvenMs": 12771
+    },
+    {
+      "i": 2,
+      "j": 1,
+      "relaunchCmdMs": 476,
+      "timeToWindowMs": 9,
+      "probeOk": false,
+      "inputToAddMs": 0,
+      "relaunchToInputProvenMs": 12836
+    }
+  ],
+  "snapshot": {
+    "snapshotId": "<team>/macbox-notes-snap-1796913686406:default",
+    "names": [
+      "<team>/macbox-notes-snap-1796913686406"
+    ],
+    "createSnapshotMs": 898,
+    "rttBeforeMs": 861,
+    "rttAfterMs": 327,
+    "sourceWindowAlive": true
+  },
+  "restores": [
+    {
+      "i": 0,
+      "createFromSnapshotMs": 1865,
+      "firstCmdRttMs": 689,
+      "readyForCommandsMs": 2554,
+      "probeOk": true,
+      "inputToAddMs": 1365,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 5753,
+      "memUsedMb": 446
+    },
+    {
+      "i": 1,
+      "createFromSnapshotMs": 1301,
+      "firstCmdRttMs": 650,
+      "readyForCommandsMs": 1951,
+      "probeOk": true,
+      "inputToAddMs": 1320,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 4500,
+      "memUsedMb": 431
+    },
+    {
+      "i": 2,
+      "createFromSnapshotMs": 1105,
+      "firstCmdRttMs": 565,
+      "readyForCommandsMs": 1670,
+      "probeOk": true,
+      "inputToAddMs": 884,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 3649,
+      "memUsedMb": 436
+    },
+    {
+      "i": 3,
+      "createFromSnapshotMs": 994,
+      "firstCmdRttMs": 496,
+      "readyForCommandsMs": 1490,
+      "probeOk": true,
+      "inputToAddMs": 865,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 3497,
+      "memUsedMb": 426
+    },
+    {
+      "i": 4,
+      "createFromSnapshotMs": 968,
+      "firstCmdRttMs": 512,
+      "readyForCommandsMs": 1480,
+      "probeOk": true,
+      "inputToAddMs": 850,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 3525,
+      "memUsedMb": 443
+    },
+    {
+      "i": 5,
+      "createFromSnapshotMs": 1041,
+      "firstCmdRttMs": 680,
+      "readyForCommandsMs": 1721,
+      "probeOk": true,
+      "inputToAddMs": 845,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 3641,
+      "memUsedMb": 435
+    },
+    {
+      "i": 6,
+      "createFromSnapshotMs": 1141,
+      "firstCmdRttMs": 550,
+      "readyForCommandsMs": 1691,
+      "probeOk": true,
+      "inputToAddMs": 960,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 3952,
+      "memUsedMb": 438
+    },
+    {
+      "i": 7,
+      "createFromSnapshotMs": 1991,
+      "firstCmdRttMs": 674,
+      "readyForCommandsMs": 2665,
+      "probeOk": true,
+      "inputToAddMs": 869,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 4816,
+      "memUsedMb": 426
+    }
+  ],
+  "fork": {
+    "count": 3,
+    "forkApiMs": 2231,
+    "per": [
+      {
+        "k": 0,
+        "rttMs": 624,
+        "probeOk": true,
+        "addLinesInLog": 1
+      },
+      {
+        "k": 1,
+        "rttMs": 574,
+        "probeOk": true,
+        "addLinesInLog": 1
+      },
+      {
+        "k": 2,
+        "rttMs": 581,
+        "probeOk": true,
+        "addLinesInLog": 1
+      }
+    ]
+  },
+  "pause": [
+    {
+      "i": 0,
+      "pauseMs": 587,
+      "connectMs": 603,
+      "firstCmdRttMs": 301,
+      "windowAlive": true,
+      "probe": null
+    },
+    {
+      "i": 1,
+      "pauseMs": 598,
+      "connectMs": 527,
+      "firstCmdRttMs": 313,
+      "windowAlive": true,
+      "probe": null
+    },
+    {
+      "i": 2,
+      "pauseMs": 564,
+      "connectMs": 457,
+      "firstCmdRttMs": 318,
+      "windowAlive": true,
+      "probe": {
+        "ok": true,
+        "inputToAddMs": 851
+      }
+    }
+  ],
+  "golden": {
+    "createMs": 1233,
+    "memUsedMb": 428
+  }
+}

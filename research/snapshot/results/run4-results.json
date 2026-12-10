@@ -1,0 +1,102 @@
+{
+  "template": "macbox-darling-6g",
+  "date": "2026-12-10T14:48:25.467Z",
+  "cold": [],
+  "warm": [],
+  "snapshot": {
+    "snapshotId": "<team>/macbox-notes-snap-1796914123930:default",
+    "names": [
+      "<team>/macbox-notes-snap-1796914123930"
+    ],
+    "createSnapshotMs": 774,
+    "rttBeforeMs": 291,
+    "rttAfterMs": 328,
+    "sourceWindowAlive": true
+  },
+  "restores": [
+    {
+      "i": 0,
+      "createFromSnapshotMs": 1980,
+      "firstCmdRttMs": 532,
+      "readyForCommandsMs": 2512,
+      "firstScreenshotMs": 3891,
+      "firstScreenshotBytes": 12195,
+      "probeOk": true,
+      "inputToAddMs": 851,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 5689,
+      "memUsedMb": 430
+    },
+    {
+      "i": 1,
+      "createFromSnapshotMs": 1171,
+      "firstCmdRttMs": 507,
+      "readyForCommandsMs": 1678,
+      "firstScreenshotMs": 2644,
+      "firstScreenshotBytes": 12195,
+      "probeOk": true,
+      "inputToAddMs": 846,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 4440,
+      "memUsedMb": 446
+    },
+    {
+      "i": 2,
+      "createFromSnapshotMs": 1148,
+      "firstCmdRttMs": 520,
+      "readyForCommandsMs": 1668,
+      "firstScreenshotMs": 2841,
+      "firstScreenshotBytes": 12195,
+      "probeOk": true,
+      "inputToAddMs": 870,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 4674,
+      "memUsedMb": 437
+    },
+    {
+      "i": 3,
+      "createFromSnapshotMs": 1065,
+      "firstCmdRttMs": 462,
+      "readyForCommandsMs": 1527,
+      "firstScreenshotMs": 2725,
+      "firstScreenshotBytes": 12195,
+      "probeOk": true,
+      "inputToAddMs": 843,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 4501,
+      "memUsedMb": 443
+    },
+    {
+      "i": 4,
+      "createFromSnapshotMs": 951,
+      "firstCmdRttMs": 519,
+      "readyForCommandsMs": 1470,
+      "firstScreenshotMs": 2722,
+      "firstScreenshotBytes": 12195,
+      "probeOk": true,
+      "inputToAddMs": 863,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 4593,
+      "memUsedMb": 439
+    },
+    {
+      "i": 5,
+      "createFromSnapshotMs": 1110,
+      "firstCmdRttMs": 512,
+      "readyForCommandsMs": 1622,
+      "firstScreenshotMs": 2667,
+      "firstScreenshotBytes": 12195,
+      "probeOk": true,
+      "inputToAddMs": 870,
+      "addLinesInLog": 1,
+      "restoreToInputProvenMs": 4558,
+      "memUsedMb": 433
+    }
+  ],
+  "fork": null,
+  "pause": [],
+  "golden": {
+    "createMs": 1374,
+    "memUsedMb": 426
+  }
+}

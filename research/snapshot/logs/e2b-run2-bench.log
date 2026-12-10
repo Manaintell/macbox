@@ -1,0 +1,348 @@
+$ cd ~/mb && chmod +x runtime/gui/*.sh snapapp.sh && tar xzf NotesApp.tgz
+
+[exit 0, 452 ms]
+$ bash ~/mb/runtime/gui/setup-sandbox.sh 2>&1 | tail -1
+setup ok: 11.7.4 xdotool=1:3.20160805.1-5build1
+[exit 0, 4532 ms]
+$ ~/mb/snapapp.sh launch
+XVFB_MS=722
+DARLING_BOOT_MS=77
+TIME_TO_WINDOW_MS=3870
+WINDOW_ID=0x200004
+APP_LAUNCH_MS=4035 rc=0
+LAUNCH_TOTAL_MS=4836
+[exit 0, 5178 ms]
+$ ~/mb/snapapp.sh probe cold0
+PROBE_OK token=cold0 input_to_ADD_MS=798
+ADD_LINES_IN_LOG=1 :: ADD cold0|
+SHOT=/tmp/probe-cold0.png
+[exit 0, 1840 ms]
+COLD {"i":0,"createMs":1150,"rttMs":581,"uploadMs":3123,"darlingSetupMs":4532,"xvfbMs":722,"timeToWindowMs":3870,"launchCmdMs":5179,"probeOk":true,"inputToAddMs":798,"probeCmdMs":1840,"totalExclUploadMs":13282}
+saved cold-0.png
+$ bash ~/mb/runtime/gui/gui-ctl.sh kill NotesApp >/dev/null 2>&1; for k in $(seq 50); do DISPLAY=:99 xdotool search --onlyvisible --name 'macbox Notes' >/dev/null
+
+[exit 0, 5565 ms]
+$ bash ~/mb/runtime/gui/run-gui-app.sh --no-fix -d :99 -t 'macbox Notes' -l /tmp/notes.log ~/mb/NotesApp.app | grep TIME_TO
+TIME_TO_WINDOW_MS=11
+[exit 0, 443 ms]
+$ ~/mb/snapapp.sh probe warm0x0
+PROBE_FAIL token=warm0x0
+ADD_LINES_IN_LOG=0 :: 
+SHOT=/tmp/probe-warm0x0.png
+[exit 0, 12269 ms]
+WARM {"i":0,"j":0,"relaunchCmdMs":443,"timeToWindowMs":11,"probeOk":false,"inputToAddMs":0,"relaunchToInputProvenMs":12712}
+$ bash ~/mb/runtime/gui/gui-ctl.sh kill NotesApp >/dev/null 2>&1; for k in $(seq 50); do DISPLAY=:99 xdotool search --onlyvisible --name 'macbox Notes' >/dev/null
+
+[exit 0, 5603 ms]
+$ bash ~/mb/runtime/gui/run-gui-app.sh --no-fix -d :99 -t 'macbox Notes' -l /tmp/notes.log ~/mb/NotesApp.app | grep TIME_TO
+TIME_TO_WINDOW_MS=8
+[exit 0, 433 ms]
+$ ~/mb/snapapp.sh probe warm0x1
+PROBE_FAIL token=warm0x1
+ADD_LINES_IN_LOG=0 :: 
+SHOT=/tmp/probe-warm0x1.png
+[exit 0, 12284 ms]
+WARM {"i":0,"j":1,"relaunchCmdMs":434,"timeToWindowMs":8,"probeOk":false,"inputToAddMs":0,"relaunchToInputProvenMs":12719}
+$ cd ~/mb && chmod +x runtime/gui/*.sh snapapp.sh && tar xzf NotesApp.tgz
+
+[exit 0, 432 ms]
+$ bash ~/mb/runtime/gui/setup-sandbox.sh 2>&1 | tail -1
+setup ok: 11.7.4 xdotool=1:3.20160805.1-5build1
+[exit 0, 4753 ms]
+$ ~/mb/snapapp.sh launch
+XVFB_MS=687
+DARLING_BOOT_MS=77
+TIME_TO_WINDOW_MS=3593
+WINDOW_ID=0x200004
+APP_LAUNCH_MS=3761 rc=0
+LAUNCH_TOTAL_MS=4525
+[exit 0, 4838 ms]
+$ ~/mb/snapapp.sh probe cold1
+PROBE_OK token=cold1 input_to_ADD_MS=796
+ADD_LINES_IN_LOG=1 :: ADD cold1|
+SHOT=/tmp/probe-cold1.png
+[exit 0, 1814 ms]
+COLD {"i":1,"createMs":1159,"rttMs":494,"uploadMs":3016,"darlingSetupMs":4753,"xvfbMs":687,"timeToWindowMs":3593,"launchCmdMs":4838,"probeOk":true,"inputToAddMs":796,"probeCmdMs":1816,"totalExclUploadMs":13060}
+$ bash ~/mb/runtime/gui/gui-ctl.sh kill NotesApp >/dev/null 2>&1; for k in $(seq 50); do DISPLAY=:99 xdotool search --onlyvisible --name 'macbox Notes' >/dev/null
+
+[exit 0, 5588 ms]
+$ bash ~/mb/runtime/gui/run-gui-app.sh --no-fix -d :99 -t 'macbox Notes' -l /tmp/notes.log ~/mb/NotesApp.app | grep TIME_TO
+TIME_TO_WINDOW_MS=7
+[exit 0, 404 ms]
+$ ~/mb/snapapp.sh probe warm1x0
+PROBE_FAIL token=warm1x0
+ADD_LINES_IN_LOG=0 :: 
+SHOT=/tmp/probe-warm1x0.png
+[exit 0, 12313 ms]
+WARM {"i":1,"j":0,"relaunchCmdMs":405,"timeToWindowMs":7,"probeOk":false,"inputToAddMs":0,"relaunchToInputProvenMs":12719}
+$ bash ~/mb/runtime/gui/gui-ctl.sh kill NotesApp >/dev/null 2>&1; for k in $(seq 50); do DISPLAY=:99 xdotool search --onlyvisible --name 'macbox Notes' >/dev/null
+
+[exit 0, 5567 ms]
+$ bash ~/mb/runtime/gui/run-gui-app.sh --no-fix -d :99 -t 'macbox Notes' -l /tmp/notes.log ~/mb/NotesApp.app | grep TIME_TO
+TIME_TO_WINDOW_MS=9
+[exit 0, 416 ms]
+$ ~/mb/snapapp.sh probe warm1x1
+PROBE_FAIL token=warm1x1
+ADD_LINES_IN_LOG=0 :: 
+SHOT=/tmp/probe-warm1x1.png
+[exit 0, 12264 ms]
+WARM {"i":1,"j":1,"relaunchCmdMs":416,"timeToWindowMs":9,"probeOk":false,"inputToAddMs":0,"relaunchToInputProvenMs":12680}
+$ cd ~/mb && chmod +x runtime/gui/*.sh snapapp.sh && tar xzf NotesApp.tgz
+
+[exit 0, 427 ms]
+$ bash ~/mb/runtime/gui/setup-sandbox.sh 2>&1 | tail -1
+setup ok: 11.7.4 xdotool=1:3.20160805.1-5build1
+[exit 0, 4739 ms]
+$ ~/mb/snapapp.sh launch
+XVFB_MS=694
+DARLING_BOOT_MS=90
+TIME_TO_WINDOW_MS=3887
+WINDOW_ID=0x200004
+APP_LAUNCH_MS=4091 rc=0
+LAUNCH_TOTAL_MS=4875
+[exit 0, 5200 ms]
+$ ~/mb/snapapp.sh probe cold2
+PROBE_OK token=cold2 input_to_ADD_MS=796
+ADD_LINES_IN_LOG=1 :: ADD cold2|
+SHOT=/tmp/probe-cold2.png
+[exit 0, 1874 ms]
+COLD {"i":2,"createMs":1214,"rttMs":501,"uploadMs":3024,"darlingSetupMs":4739,"xvfbMs":694,"timeToWindowMs":3887,"launchCmdMs":5200,"probeOk":true,"inputToAddMs":796,"probeCmdMs":1874,"totalExclUploadMs":13528}
+$ bash ~/mb/runtime/gui/gui-ctl.sh kill NotesApp >/dev/null 2>&1; for k in $(seq 50); do DISPLAY=:99 xdotool search --onlyvisible --name 'macbox Notes' >/dev/null
+
+[exit 0, 5599 ms]
+$ bash ~/mb/runtime/gui/run-gui-app.sh --no-fix -d :99 -t 'macbox Notes' -l /tmp/notes.log ~/mb/NotesApp.app | grep TIME_TO
+TIME_TO_WINDOW_MS=9
+[exit 0, 439 ms]
+$ ~/mb/snapapp.sh probe warm2x0
+PROBE_FAIL token=warm2x0
+ADD_LINES_IN_LOG=0 :: 
+SHOT=/tmp/probe-warm2x0.png
+[exit 0, 12331 ms]
+WARM {"i":2,"j":0,"relaunchCmdMs":439,"timeToWindowMs":9,"probeOk":false,"inputToAddMs":0,"relaunchToInputProvenMs":12771}
+$ bash ~/mb/runtime/gui/gui-ctl.sh kill NotesApp >/dev/null 2>&1; for k in $(seq 50); do DISPLAY=:99 xdotool search --onlyvisible --name 'macbox Notes' >/dev/null
+
+[exit 0, 5595 ms]
+$ bash ~/mb/runtime/gui/run-gui-app.sh --no-fix -d :99 -t 'macbox Notes' -l /tmp/notes.log ~/mb/NotesApp.app | grep TIME_TO
+TIME_TO_WINDOW_MS=9
+[exit 0, 475 ms]
+$ ~/mb/snapapp.sh probe warm2x1
+PROBE_FAIL token=warm2x1
+ADD_LINES_IN_LOG=0 :: 
+SHOT=/tmp/probe-warm2x1.png
+[exit 0, 12360 ms]
+WARM {"i":2,"j":1,"relaunchCmdMs":476,"timeToWindowMs":9,"probeOk":false,"inputToAddMs":0,"relaunchToInputProvenMs":12836}
+$ cd ~/mb && chmod +x runtime/gui/*.sh snapapp.sh && tar xzf NotesApp.tgz
+
+[exit 0, 540 ms]
+$ bash ~/mb/runtime/gui/setup-sandbox.sh 2>&1 | tail -1
+setup ok: 11.7.4 xdotool=1:3.20160805.1-5build1
+[exit 0, 5284 ms]
+$ ~/mb/snapapp.sh launch
+XVFB_MS=711
+DARLING_BOOT_MS=91
+TIME_TO_WINDOW_MS=3901
+WINDOW_ID=0x200004
+APP_LAUNCH_MS=4118 rc=0
+LAUNCH_TOTAL_MS=4921
+[exit 0, 5228 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=428 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215176 mldr
+73452 mldr
+66004 Xvfb
+27164 darlingserver
+25048 mldr
+21328 envd
+13976 mldr
+TOP7_RSS_MB=431
+[exit 0, 318 ms]
+$ DISPLAY=:99 import -window root /tmp/golden.png
+
+[exit 0, 634 ms]
+saved golden.png
+$ DISPLAY=:99 xdotool search --onlyvisible --name 'macbox Notes' | head -1
+2097156
+[exit 0, 350 ms]
+SNAPSHOT {"snapshotId":"<team>/macbox-notes-snap-1796913686406:default","names":["<team>/macbox-notes-snap-1796913686406"],"createSnapshotMs":898,"rttBeforeMs":861,"rttAfterMs":327,"sourceWindowAlive":true}
+$ ~/mb/snapapp.sh probe restore0
+PROBE_OK token=restore0 input_to_ADD_MS=1365
+ADD_LINES_IN_LOG=1 :: ADD restore0|
+SHOT=/tmp/probe-restore0.png
+[exit 0, 3199 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=446 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215784 mldr
+73420 mldr
+66320 Xvfb
+27164 darlingserver
+26892 envd
+25048 mldr
+13976 mldr
+TOP7_RSS_MB=438
+[exit 0, 340 ms]
+RESTORE {"i":0,"createFromSnapshotMs":1865,"firstCmdRttMs":689,"readyForCommandsMs":2554,"probeOk":true,"inputToAddMs":1365,"addLinesInLog":1,"restoreToInputProvenMs":5753,"memUsedMb":446}
+saved restore-0.png
+$ ~/mb/snapapp.sh probe restore1
+PROBE_OK token=restore1 input_to_ADD_MS=1320
+ADD_LINES_IN_LOG=1 :: ADD restore1|
+SHOT=/tmp/probe-restore1.png
+[exit 0, 2549 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=431 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215772 mldr
+73452 mldr
+66840 Xvfb
+27164 darlingserver
+26164 envd
+25048 mldr
+13976 mldr
+TOP7_RSS_MB=437
+[exit 0, 340 ms]
+RESTORE {"i":1,"createFromSnapshotMs":1301,"firstCmdRttMs":650,"readyForCommandsMs":1951,"probeOk":true,"inputToAddMs":1320,"addLinesInLog":1,"restoreToInputProvenMs":4500,"memUsedMb":431}
+$ ~/mb/snapapp.sh probe restore2
+PROBE_OK token=restore2 input_to_ADD_MS=884
+ADD_LINES_IN_LOG=1 :: ADD restore2|
+SHOT=/tmp/probe-restore2.png
+[exit 0, 1979 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=436 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215512 mldr
+73452 mldr
+66576 Xvfb
+27164 darlingserver
+26532 envd
+25048 mldr
+13976 mldr
+TOP7_RSS_MB=437
+[exit 0, 332 ms]
+RESTORE {"i":2,"createFromSnapshotMs":1105,"firstCmdRttMs":565,"readyForCommandsMs":1670,"probeOk":true,"inputToAddMs":884,"addLinesInLog":1,"restoreToInputProvenMs":3649,"memUsedMb":436}
+$ ~/mb/snapapp.sh probe restore3
+PROBE_OK token=restore3 input_to_ADD_MS=865
+ADD_LINES_IN_LOG=1 :: ADD restore3|
+SHOT=/tmp/probe-restore3.png
+[exit 0, 2007 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=426 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215472 mldr
+73452 mldr
+66576 Xvfb
+27164 darlingserver
+26512 envd
+25048 mldr
+13976 mldr
+TOP7_RSS_MB=437
+[exit 0, 353 ms]
+RESTORE {"i":3,"createFromSnapshotMs":994,"firstCmdRttMs":496,"readyForCommandsMs":1490,"probeOk":true,"inputToAddMs":865,"addLinesInLog":1,"restoreToInputProvenMs":3497,"memUsedMb":426}
+$ ~/mb/snapapp.sh probe restore4
+PROBE_OK token=restore4 input_to_ADD_MS=850
+ADD_LINES_IN_LOG=1 :: ADD restore4|
+SHOT=/tmp/probe-restore4.png
+[exit 0, 2043 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=443 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215472 mldr
+73452 mldr
+67368 Xvfb
+29548 envd
+27164 darlingserver
+25048 mldr
+13976 mldr
+TOP7_RSS_MB=441
+[exit 0, 370 ms]
+RESTORE {"i":4,"createFromSnapshotMs":968,"firstCmdRttMs":512,"readyForCommandsMs":1480,"probeOk":true,"inputToAddMs":850,"addLinesInLog":1,"restoreToInputProvenMs":3525,"memUsedMb":443}
+$ ~/mb/snapapp.sh probe restore5
+PROBE_OK token=restore5 input_to_ADD_MS=845
+ADD_LINES_IN_LOG=1 :: ADD restore5|
+SHOT=/tmp/probe-restore5.png
+[exit 0, 1920 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=435 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215500 mldr
+73452 mldr
+66576 Xvfb
+27164 darlingserver
+26728 envd
+25048 mldr
+13976 mldr
+TOP7_RSS_MB=437
+[exit 0, 366 ms]
+RESTORE {"i":5,"createFromSnapshotMs":1041,"firstCmdRttMs":680,"readyForCommandsMs":1721,"probeOk":true,"inputToAddMs":845,"addLinesInLog":1,"restoreToInputProvenMs":3641,"memUsedMb":435}
+$ ~/mb/snapapp.sh probe restore6
+PROBE_OK token=restore6 input_to_ADD_MS=960
+ADD_LINES_IN_LOG=1 :: ADD restore6|
+SHOT=/tmp/probe-restore6.png
+[exit 0, 2261 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=438 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215476 mldr
+73452 mldr
+67824 Xvfb
+27344 envd
+27164 darlingserver
+25048 mldr
+13976 mldr
+TOP7_RSS_MB=439
+[exit 0, 343 ms]
+RESTORE {"i":6,"createFromSnapshotMs":1141,"firstCmdRttMs":550,"readyForCommandsMs":1691,"probeOk":true,"inputToAddMs":960,"addLinesInLog":1,"restoreToInputProvenMs":3952,"memUsedMb":438}
+$ ~/mb/snapapp.sh probe restore7
+PROBE_OK token=restore7 input_to_ADD_MS=869
+ADD_LINES_IN_LOG=1 :: ADD restore7|
+SHOT=/tmp/probe-restore7.png
+[exit 0, 2151 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=426 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215784 mldr
+73420 mldr
+66576 Xvfb
+27164 darlingserver
+26352 envd
+25048 mldr
+13976 mldr
+TOP7_RSS_MB=437
+[exit 0, 340 ms]
+RESTORE {"i":7,"createFromSnapshotMs":1991,"firstCmdRttMs":674,"readyForCommandsMs":2665,"probeOk":true,"inputToAddMs":869,"addLinesInLog":1,"restoreToInputProvenMs":4816,"memUsedMb":426}
+$ ~/mb/snapapp.sh probe fork0
+PROBE_OK token=fork0 input_to_ADD_MS=882
+ADD_LINES_IN_LOG=1 :: ADD fork0|
+SHOT=/tmp/probe-fork0.png
+[exit 0, 2165 ms]
+$ ~/mb/snapapp.sh probe fork1
+PROBE_OK token=fork1 input_to_ADD_MS=800
+ADD_LINES_IN_LOG=1 :: ADD fork1|
+SHOT=/tmp/probe-fork1.png
+[exit 0, 1983 ms]
+$ ~/mb/snapapp.sh probe fork2
+PROBE_OK token=fork2 input_to_ADD_MS=798
+ADD_LINES_IN_LOG=1 :: ADD fork2|
+SHOT=/tmp/probe-fork2.png
+[exit 0, 1994 ms]
+FORK {"count":3,"forkApiMs":2231,"per":[{"k":0,"rttMs":624,"probeOk":true,"addLinesInLog":1},{"k":1,"rttMs":574,"probeOk":true,"addLinesInLog":1},{"k":2,"rttMs":581,"probeOk":true,"addLinesInLog":1}]}
+$ DISPLAY=:99 xdotool search --onlyvisible --name 'macbox Notes' | head -1
+2097156
+[exit 0, 318 ms]
+PAUSE {"i":0,"pauseMs":587,"connectMs":603,"firstCmdRttMs":301,"windowAlive":true,"probe":null}
+$ DISPLAY=:99 xdotool search --onlyvisible --name 'macbox Notes' | head -1
+2097156
+[exit 0, 307 ms]
+PAUSE {"i":1,"pauseMs":598,"connectMs":527,"firstCmdRttMs":313,"windowAlive":true,"probe":null}
+$ ~/mb/snapapp.sh probe resumed
+PROBE_OK token=resumed input_to_ADD_MS=851
+ADD_LINES_IN_LOG=1 :: ADD resumed|
+SHOT=/tmp/probe-resumed.png
+[exit 0, 1746 ms]
+saved resumed.png
+$ DISPLAY=:99 xdotool search --onlyvisible --name 'macbox Notes' | head -1
+2097156
+[exit 0, 308 ms]
+PAUSE {"i":2,"pauseMs":564,"connectMs":457,"firstCmdRttMs":318,"windowAlive":true,"probe":{"ok":true,"inputToAddMs":851}}
+deleteSnapshot <team>/macbox-notes-snap-1796913686406:default true
+done

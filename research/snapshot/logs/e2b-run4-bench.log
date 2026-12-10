@@ -1,0 +1,145 @@
+$ cd ~/mb && chmod +x runtime/gui/*.sh snapapp.sh && tar xzf NotesApp.tgz
+
+[exit 0, 603 ms]
+$ bash ~/mb/runtime/gui/setup-sandbox.sh 2>&1 | tail -1
+setup ok: 11.7.4 xdotool=1:3.20160805.1-5build1
+[exit 0, 5203 ms]
+$ ~/mb/snapapp.sh launch
+XVFB_MS=719
+DARLING_BOOT_MS=107
+TIME_TO_WINDOW_MS=4013
+WINDOW_ID=0x200004
+APP_LAUNCH_MS=4236 rc=0
+LAUNCH_TOTAL_MS=5063
+[exit 0, 5358 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=426 MEM_TOTAL_MB=5940
+  RSS COMMAND
+214800 mldr
+73320 mldr
+65900 Xvfb
+27200 darlingserver
+24640 mldr
+20676 envd
+14012 mldr
+TOP7_RSS_MB=430
+[exit 0, 319 ms]
+$ DISPLAY=:99 import -window root /tmp/golden.png
+
+[exit 0, 617 ms]
+saved golden.png
+$ DISPLAY=:99 xdotool search --onlyvisible --name 'macbox Notes' | head -1
+2097156
+[exit 0, 423 ms]
+SNAPSHOT {"snapshotId":"<team>/macbox-notes-snap-1796914123930:default","names":["<team>/macbox-notes-snap-1796914123930"],"createSnapshotMs":774,"rttBeforeMs":291,"rttAfterMs":328,"sourceWindowAlive":true}
+$ ~/mb/snapapp.sh probe restore0
+PROBE_OK token=restore0 input_to_ADD_MS=851
+ADD_LINES_IN_LOG=1 :: ADD restore0|
+SHOT=/tmp/probe-restore0.png
+[exit 0, 1798 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=430 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215276 mldr
+73280 mldr
+66200 Xvfb
+28340 envd
+27200 darlingserver
+24640 mldr
+14012 mldr
+TOP7_RSS_MB=438
+[exit 0, 344 ms]
+RESTORE {"i":0,"createFromSnapshotMs":1980,"firstCmdRttMs":532,"readyForCommandsMs":2512,"firstScreenshotMs":3891,"firstScreenshotBytes":12195,"probeOk":true,"inputToAddMs":851,"addLinesInLog":1,"restoreToInputProvenMs":5689,"memUsedMb":430}
+saved restore-0.png
+$ ~/mb/snapapp.sh probe restore1
+PROBE_OK token=restore1 input_to_ADD_MS=846
+ADD_LINES_IN_LOG=1 :: ADD restore1|
+SHOT=/tmp/probe-restore1.png
+[exit 0, 1796 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=446 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215312 mldr
+73320 mldr
+66460 Xvfb
+28148 envd
+27200 darlingserver
+24640 mldr
+14012 mldr
+TOP7_RSS_MB=438
+[exit 0, 309 ms]
+RESTORE {"i":1,"createFromSnapshotMs":1171,"firstCmdRttMs":507,"readyForCommandsMs":1678,"firstScreenshotMs":2644,"firstScreenshotBytes":12195,"probeOk":true,"inputToAddMs":846,"addLinesInLog":1,"restoreToInputProvenMs":4440,"memUsedMb":446}
+$ ~/mb/snapapp.sh probe restore2
+PROBE_OK token=restore2 input_to_ADD_MS=870
+ADD_LINES_IN_LOG=1 :: ADD restore2|
+SHOT=/tmp/probe-restore2.png
+[exit 0, 1832 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=437 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215316 mldr
+73320 mldr
+66460 Xvfb
+28100 envd
+27200 darlingserver
+24640 mldr
+14012 mldr
+TOP7_RSS_MB=438
+[exit 0, 331 ms]
+RESTORE {"i":2,"createFromSnapshotMs":1148,"firstCmdRttMs":520,"readyForCommandsMs":1668,"firstScreenshotMs":2841,"firstScreenshotBytes":12195,"probeOk":true,"inputToAddMs":870,"addLinesInLog":1,"restoreToInputProvenMs":4674,"memUsedMb":437}
+$ ~/mb/snapapp.sh probe restore3
+PROBE_OK token=restore3 input_to_ADD_MS=843
+ADD_LINES_IN_LOG=1 :: ADD restore3|
+SHOT=/tmp/probe-restore3.png
+[exit 0, 1776 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=443 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215580 mldr
+73320 mldr
+66460 Xvfb
+28240 envd
+27200 darlingserver
+24640 mldr
+14012 mldr
+TOP7_RSS_MB=438
+[exit 0, 315 ms]
+RESTORE {"i":3,"createFromSnapshotMs":1065,"firstCmdRttMs":462,"readyForCommandsMs":1527,"firstScreenshotMs":2725,"firstScreenshotBytes":12195,"probeOk":true,"inputToAddMs":843,"addLinesInLog":1,"restoreToInputProvenMs":4501,"memUsedMb":443}
+$ ~/mb/snapapp.sh probe restore4
+PROBE_OK token=restore4 input_to_ADD_MS=863
+ADD_LINES_IN_LOG=1 :: ADD restore4|
+SHOT=/tmp/probe-restore4.png
+[exit 0, 1871 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=439 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215312 mldr
+73320 mldr
+66460 Xvfb
+28008 envd
+27200 darlingserver
+24640 mldr
+14012 mldr
+TOP7_RSS_MB=438
+[exit 0, 315 ms]
+RESTORE {"i":4,"createFromSnapshotMs":951,"firstCmdRttMs":519,"readyForCommandsMs":1470,"firstScreenshotMs":2722,"firstScreenshotBytes":12195,"probeOk":true,"inputToAddMs":863,"addLinesInLog":1,"restoreToInputProvenMs":4593,"memUsedMb":439}
+$ ~/mb/snapapp.sh probe restore5
+PROBE_OK token=restore5 input_to_ADD_MS=870
+ADD_LINES_IN_LOG=1 :: ADD restore5|
+SHOT=/tmp/probe-restore5.png
+[exit 0, 1891 ms]
+$ ~/mb/snapapp.sh stats
+MEM_USED_MB=433 MEM_TOTAL_MB=5940
+  RSS COMMAND
+215580 mldr
+73320 mldr
+66464 Xvfb
+28136 envd
+27200 darlingserver
+24640 mldr
+14012 mldr
+TOP7_RSS_MB=438
+[exit 0, 354 ms]
+RESTORE {"i":5,"createFromSnapshotMs":1110,"firstCmdRttMs":512,"readyForCommandsMs":1622,"firstScreenshotMs":2667,"firstScreenshotBytes":12195,"probeOk":true,"inputToAddMs":870,"addLinesInLog":1,"restoreToInputProvenMs":4558,"memUsedMb":433}
+deleteSnapshot <team>/macbox-notes-snap-1796914123930:default true
+done

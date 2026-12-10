@@ -1,0 +1,108 @@
+{
+  "template": "macbox-darling-6g",
+  "date": "2026-12-10T14:44:04.245Z",
+  "cold": [
+    {
+      "i": 0,
+      "createMs": 1427,
+      "rttMs": 615,
+      "uploadMs": 3150,
+      "darlingSetupMs": 4754,
+      "xvfbMs": 829,
+      "timeToWindowMs": 4462,
+      "launchCmdMs": 5909,
+      "probeOk": true,
+      "inputToAddMs": 796,
+      "probeCmdMs": 1891,
+      "totalExclUploadMs": 14596
+    },
+    {
+      "i": 1,
+      "createMs": 1161,
+      "rttMs": 505,
+      "uploadMs": 2957,
+      "darlingSetupMs": 3068,
+      "xvfbMs": 126,
+      "timeToWindowMs": 1617,
+      "launchCmdMs": 2294,
+      "probeOk": true,
+      "inputToAddMs": 797,
+      "probeCmdMs": 1783,
+      "totalExclUploadMs": 8811
+    },
+    {
+      "i": 2,
+      "createMs": 508,
+      "rttMs": 499,
+      "uploadMs": 2853,
+      "darlingSetupMs": 2291,
+      "xvfbMs": 132,
+      "timeToWindowMs": 1125,
+      "launchCmdMs": 1733,
+      "probeOk": true,
+      "inputToAddMs": 794,
+      "probeCmdMs": 1745,
+      "totalExclUploadMs": 6776
+    }
+  ],
+  "warm": [
+    {
+      "i": 0,
+      "j": 0,
+      "relaunchMs": 720,
+      "timeToWindowMs": 579,
+      "probeOk": true,
+      "inputToAddMs": 831,
+      "clientRelaunchToInputProvenMs": 2849
+    },
+    {
+      "i": 0,
+      "j": 1,
+      "relaunchMs": 712,
+      "timeToWindowMs": 574,
+      "probeOk": true,
+      "inputToAddMs": 830,
+      "clientRelaunchToInputProvenMs": 2812
+    },
+    {
+      "i": 1,
+      "j": 0,
+      "relaunchMs": 874,
+      "timeToWindowMs": 709,
+      "probeOk": true,
+      "inputToAddMs": 833,
+      "clientRelaunchToInputProvenMs": 3014
+    },
+    {
+      "i": 1,
+      "j": 1,
+      "relaunchMs": 844,
+      "timeToWindowMs": 700,
+      "probeOk": true,
+      "inputToAddMs": 828,
+      "clientRelaunchToInputProvenMs": 2975
+    },
+    {
+      "i": 2,
+      "j": 0,
+      "relaunchMs": 575,
+      "timeToWindowMs": 462,
+      "probeOk": true,
+      "inputToAddMs": 825,
+      "clientRelaunchToInputProvenMs": 2672
+    },
+    {
+      "i": 2,
+      "j": 1,
+      "relaunchMs": 681,
+      "timeToWindowMs": 567,
+      "probeOk": true,
+      "inputToAddMs": 826,
+      "clientRelaunchToInputProvenMs": 2741
+    }
+  ],
+  "snapshot": null,
+  "restores": [],
+  "fork": null,
+  "pause": []
+}
