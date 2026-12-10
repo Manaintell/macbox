@@ -1,0 +1,125 @@
+## status, all  (n=3783, weight=14948)
+  missing                                                                 2170  57.4%  w   5754  38.5%
+  match                                                                   1490  39.4%  w   8729  58.4%
+  match-modulo-platform-types                                              119   3.1%  w    459   3.1%
+  match-modulo-foreign-module-spelling                                       4   0.1%  w      6   0.0%
+## status, apps>=10  (n=375, weight=5881)
+  match                                                                    286  76.3%  w   4736  80.5%
+  missing                                                                   76  20.3%  w    946  16.1%
+  match-modulo-platform-types                                               13   3.5%  w    199   3.4%
+## status, milestone  (n=55, weight=969)
+  match                                                                     50  90.9%  w    912  94.1%
+  match-modulo-platform-types                                                3   5.5%  w     41   4.2%
+  missing                                                                    2   3.6%  w     16   1.7%
+## layer x status  (n=3783, weight=14948)
+  ('descriptor/witness', 'missing')                                       1147  30.3%  w   3131  20.9%
+  ('function', 'missing')                                                 1005  26.6%  w   2581  17.3%
+  ('descriptor/witness', 'match')                                          850  22.5%  w   5269  35.2%
+  ('function', 'match')                                                    592  15.6%  w   3234  21.6%
+  ('function', 'match-modulo-platform-types')                               98   2.6%  w    390   2.6%
+  ('layout', 'match')                                                       48   1.3%  w    226   1.5%
+  ('descriptor/witness', 'match-modulo-platform-types')                     21   0.6%  w     69   0.5%
+  ('layout', 'missing')                                                     18   0.5%  w     42   0.3%
+  ('function', 'match-modulo-foreign-module-spelling')                       4   0.1%  w      6   0.0%
+## missing reasons  (n=2170, weight=5754)
+  type absent from OpenSwiftUI                                            1216  56.0%  w   2733  47.5%
+  type present; member/conformance missing                                 710  32.7%  w   1861  32.3%
+  type present, Linux-excluded                                             180   8.3%  w    819  14.2%
+  type added by Darling fork (not in base build)                            64   2.9%  w    341   5.9%
+## groups by missing weight
+  View (modifier methods)                       missing_w  1151 /  1617  match 415  plat 51
+  NSViewRepresentable                           missing_w   256 /   256  match 0  plat 0
+  EnvironmentValues                             missing_w   227 /   963  match 661  plat 75
+  UIViewRepresentable                           missing_w   161 /   161  match 0  plat 0
+  ModifiedContent                               missing_w    86 /   169  match 83  plat 0
+  UIViewControllerRepresentable                 missing_w    83 /    83  match 0  plat 0
+  Section                                       missing_w    81 /    81  match 0  plat 0
+  Label                                         missing_w    69 /    69  match 0  plat 0
+  NSViewControllerRepresentable                 missing_w    69 /    69  match 0  plat 0
+  List                                          missing_w    65 /    65  match 0  plat 0
+  Picker                                        missing_w    61 /    61  match 0  plat 0
+  AppStorage                                    missing_w    61 /    61  match 0  plat 0
+  Scene                                         missing_w    60 /   125  match 63  plat 2
+  AccessibilityTraits                           missing_w    56 /    56  match 0  plat 0
+  DragGesture                                   missing_w    50 /    50  match 0  plat 0
+  UIHostingController                           missing_w    47 /    47  match 0  plat 0
+  NSHostingController                           missing_w    46 /    46  match 0  plat 0
+  TextField                                     missing_w    45 /    45  match 0  plat 0
+  _TaskModifier2                                missing_w    44 /    44  match 0  plat 0
+  ?                                             missing_w    43 /    44  match 1  plat 0
+  ToolbarItemPlacement                          missing_w    42 /    42  match 0  plat 0
+  Button                                        missing_w    41 /   111  match 70  plat 0
+  _TagTraitWritingModifier                      missing_w    39 /    39  match 0  plat 0
+  ScrollView                                    missing_w    39 /    39  match 0  plat 0
+  GridItem                                      missing_w    38 /    38  match 0  plat 0
+  Color                                         missing_w    36 /   307  match 271  plat 0
+  Menu                                          missing_w    36 /    36  match 0  plat 0
+  NSHostingView                                 missing_w    35 /    35  match 0  plat 0
+  Form                                          missing_w    31 /    31  match 0  plat 0
+  NSApplicationDelegateAdaptor                  missing_w    31 /    31  match 0  plat 0
+  ToolbarContentBuilder                         missing_w    30 /    30  match 0  plat 0
+  _HoverRegionModifier                          missing_w    30 /    30  match 0  plat 0
+  AccessibilityChildBehavior                    missing_w    29 /    45  match 16  plat 0
+  ScrollViewProxy                               missing_w    29 /    29  match 0  plat 0
+  InlinePickerStyle                             missing_w    28 /    28  match 0  plat 0
+  MenuPickerStyle                               missing_w    28 /    28  match 0  plat 0
+  PlainListStyle                                missing_w    28 /    28  match 0  plat 0
+  NavigationStack                               missing_w    27 /    27  match 0  plat 0
+  LabelStyleConfiguration                       missing_w    27 /    27  match 0  plat 0
+  NavigationSplitView                           missing_w    25 /    25  match 0  plat 0
+## milestone rows
+   match |  | static (extension in SwiftUI):SwiftUI.View._viewListCount(inputs: SwiftUI._ViewListCountInputs) -> Swift.Int?
+   match |  | static (extension in SwiftUI):SwiftUI.View._makeViewList(view: SwiftUI._GraphValue<A>, inputs: SwiftUI._ViewListInputs) -> SwiftUI._ViewList
+   match |  | static (extension in SwiftUI):SwiftUI.View._makeView(view: SwiftUI._GraphValue<A>, inputs: SwiftUI._ViewInputs) -> SwiftUI._ViewOutputs
+   match |  | associated conformance descriptor for SwiftUI.View.SwiftUI.View.Body: SwiftUI.View
+   match |  | method descriptor for SwiftUI.View.body.getter : A.Body
+   match |  | method descriptor for static SwiftUI.View._viewListCount(inputs: SwiftUI._ViewListCountInputs) -> Swift.Int?
+   match |  | method descriptor for static SwiftUI.View._makeViewList(view: SwiftUI._GraphValue<A>, inputs: SwiftUI._ViewListInputs) -> SwiftUI._ViewListO
+   match |  | method descriptor for static SwiftUI.View._makeView(view: SwiftUI._GraphValue<A>, inputs: SwiftUI._ViewInputs) -> SwiftUI._ViewOutputs
+   match |  | protocol descriptor for SwiftUI.View
+   match |  | nominal type descriptor for SwiftUI.Text
+   match |  | associated type descriptor for SwiftUI.View.Body
+   match |  | nominal type descriptor for SwiftUI.TupleView
+   match |  | SwiftUI.LocalizedStringKey.init(stringLiteral: Swift.String) -> SwiftUI.LocalizedStringKey
+   match |  | nominal type descriptor for SwiftUI.State
+   match |  | SwiftUI.State.init(wrappedValue: A) -> SwiftUI.State<A>
+   match |  | protocol witness table for SwiftUI.Text : SwiftUI.View in SwiftUI
+   match |  | nominal type descriptor for SwiftUI.Button
+   match |  | SwiftUI.State.wrappedValue.getter : A
+   match |  | static SwiftUI.Edge.Set.all.getter : SwiftUI.Edge.Set
+   match |  | nominal type descriptor for SwiftUI.VStack
+   match |  | type metadata for SwiftUI.Text
+   match |  | protocol conformance descriptor for SwiftUI.VStack<A> : SwiftUI.View in SwiftUI
+   match |  | protocol conformance descriptor for SwiftUI.Button<A> : SwiftUI.View in SwiftUI
+   match |  | static SwiftUI.HorizontalAlignment.center.getter : SwiftUI.HorizontalAlignment
+   match |  | type metadata accessor for SwiftUI.State
+   match |  | SwiftUI.State.wrappedValue.setter : A
+   match |  | protocol conformance descriptor for SwiftUI.TupleView<A> : SwiftUI.View in SwiftUI
+   match |  | SwiftUI.LocalizedStringKey.init(stringInterpolation: SwiftUI.LocalizedStringKey.StringInterpolation) -> SwiftUI.LocalizedStringKey
+   match |  | type metadata accessor for SwiftUI.LocalizedStringKey.StringInterpolation
+   match |  | SwiftUI.LocalizedStringKey.StringInterpolation.init(literalCapacity: Swift.Int, interpolationCount: Swift.Int) -> SwiftUI.LocalizedStringKey
+   match |  | SwiftUI.LocalizedStringKey.StringInterpolation.appendLiteral(Swift.String) -> ()
+   match |  | protocol descriptor for SwiftUI.Scene
+   match |  | method descriptor for SwiftUI.App.init() -> A
+   match |  | static (extension in SwiftUI):SwiftUI.App.main() -> ()
+   match |  | associated conformance descriptor for SwiftUI.App.SwiftUI.App.Body: SwiftUI.Scene
+   match |  | method descriptor for SwiftUI.App.body.getter : A.Body
+   match |  | protocol descriptor for SwiftUI.App
+   match |  | associated type descriptor for SwiftUI.App.Body
+   match |  | protocol witness table for Swift.Int : SwiftUI._FormatSpecifiable in SwiftUI
+   match |  | SwiftUI.TupleView.init(A) -> SwiftUI.TupleView<A>
+   match |  | type metadata accessor for SwiftUI.TupleView
+   match |  | SwiftUI.LocalizedStringKey.StringInterpolation.appendInterpolation<A where A: SwiftUI._FormatSpecifiable>(_: A, specifier: Swift.String) -> 
+   match |  | type metadata accessor for SwiftUI.VStack
+   match |  | protocol descriptor for SwiftUI.DynamicProperty
+   match |  | static SwiftUI.SceneBuilder.buildBlock<A where A: SwiftUI.Scene>(A) -> A
+   match |  | protocol conformance descriptor for SwiftUI.WindowGroup<A> : SwiftUI.Scene in SwiftUI
+   match |  | nominal type descriptor for SwiftUI.WindowGroup
+   match |  | nominal type descriptor for SwiftUI.LocalizedStringKey
+   match |  | type metadata accessor for SwiftUI.Button
+   match |  | associated type descriptor for SwiftUI.Scene.Body
+   match-modulo-platform-types |  | SwiftUI.Text.init(_: SwiftUI.LocalizedStringKey, tableName: Swift.String?, bundle: __C.NSBundle?, comment: Swift.StaticString?) -> SwiftUI.T
+   match-modulo-platform-types |  | SwiftUI.VStack.init(alignment: SwiftUI.HorizontalAlignment, spacing: CoreGraphics.CGFloat?, content: () -> A) -> SwiftUI.VStack<A>
+   match-modulo-platform-types |  | (extension in SwiftUI):SwiftUI.View.padding(SwiftUI.Edge.Set, CoreGraphics.CGFloat?) -> some
+   missing | type present; member/conformance missing | (extension in SwiftUI):SwiftUI.Button< where A == SwiftUI.Text>.init(_: SwiftUI.LocalizedStringKey, action: () -> ()) -> SwiftUI.Button<Swif
+   missing | type present; member/conformance missing | SwiftUI.WindowGroup.init(id: Swift.String?, title: SwiftUI.Text?, lazyContent: () -> A) -> SwiftUI.WindowGroup<A>

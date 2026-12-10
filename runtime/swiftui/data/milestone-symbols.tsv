@@ -1,0 +1,56 @@
+apps	status	kind	demangled	mangled
+29	match	nominal type descriptor	nominal type descriptor for SwiftUI.Text	_$s7SwiftUI4TextVMn
+29	match	function/accessor	static (extension in SwiftUI):SwiftUI.View._viewListCount(inputs: SwiftUI._ViewListCountInputs) -> Swift.Int?	_$s7SwiftUI4ViewPAAE14_viewListCount6inputsSiSgAA01_ceF6InputsV_tFZ
+29	match	function/accessor	static (extension in SwiftUI):SwiftUI.View._makeViewList(view: SwiftUI._GraphValue<A>, inputs: SwiftUI._ViewListInputs) -> SwiftUI._ViewListOutputs	_$s7SwiftUI4ViewPAAE05_makeC4List4view6inputsAA01_cE7OutputsVAA11_GraphValueVyxG_AA01_cE6InputsVtFZ
+29	match	function/accessor	static (extension in SwiftUI):SwiftUI.View._makeView(view: SwiftUI._GraphValue<A>, inputs: SwiftUI._ViewInputs) -> SwiftUI._ViewOutputs	_$s7SwiftUI4ViewPAAE05_makeC04view6inputsAA01_C7OutputsVAA11_GraphValueVyxG_AA01_C6InputsVtFZ
+29	match	method descriptor	method descriptor for SwiftUI.View.body.getter : A.Body	_$s7SwiftUI4ViewP4body4BodyQzvgTq
+29	match	method descriptor	method descriptor for static SwiftUI.View._viewListCount(inputs: SwiftUI._ViewListCountInputs) -> Swift.Int?	_$s7SwiftUI4ViewP14_viewListCount6inputsSiSgAA01_ceF6InputsV_tFZTq
+29	match	method descriptor	method descriptor for static SwiftUI.View._makeViewList(view: SwiftUI._GraphValue<A>, inputs: SwiftUI._ViewListInputs) -> SwiftUI._ViewListOutputs	_$s7SwiftUI4ViewP05_makeC4List4view6inputsAA01_cE7OutputsVAA11_GraphValueVyxG_AA01_cE6InputsVtFZTq
+29	match	method descriptor	method descriptor for static SwiftUI.View._makeView(view: SwiftUI._GraphValue<A>, inputs: SwiftUI._ViewInputs) -> SwiftUI._ViewOutputs	_$s7SwiftUI4ViewP05_makeC04view6inputsAA01_C7OutputsVAA11_GraphValueVyxG_AA01_C6InputsVtFZTq
+29	match	protocol descriptor	protocol descriptor for SwiftUI.View	_$s7SwiftUI4ViewMp
+29	match	associated type descriptor	associated type descriptor for SwiftUI.View.Body	_$s4Body7SwiftUI4ViewPTl
+29	match	associated conformance descriptor	associated conformance descriptor for SwiftUI.View.SwiftUI.View.Body: SwiftUI.View	_$s7SwiftUI4ViewP4BodyAC_AaBTn
+28	match	nominal type descriptor	nominal type descriptor for SwiftUI.TupleView	_$s7SwiftUI9TupleViewVMn
+27	match	function/accessor	SwiftUI.LocalizedStringKey.init(stringLiteral: Swift.String) -> SwiftUI.LocalizedStringKey	_$s7SwiftUI18LocalizedStringKeyV13stringLiteralACSS_tcfC
+25	match	nominal type descriptor	nominal type descriptor for SwiftUI.State	_$s7SwiftUI5StateVMn
+25	match	function/accessor	SwiftUI.State.init(wrappedValue: A) -> SwiftUI.State<A>	_$s7SwiftUI5StateV12wrappedValueACyxGx_tcfC
+25	match	protocol witness table	protocol witness table for SwiftUI.Text : SwiftUI.View in SwiftUI	_$s7SwiftUI4TextVAA4ViewAAWP
+25	match-modulo-platform-types	function/accessor	SwiftUI.Text.init(_: SwiftUI.LocalizedStringKey, tableName: Swift.String?, bundle: __C.NSBundle?, comment: Swift.StaticString?) -> SwiftUI.Text	_$s7SwiftUI4TextV_9tableName6bundle7commentAcA18LocalizedStringKeyV_SSSgSo8NSBundleCSgs06StaticI0VSgtcfC
+24	match	nominal type descriptor	nominal type descriptor for SwiftUI.Button	_$s7SwiftUI6ButtonVMn
+24	match	function/accessor	static SwiftUI.Edge.Set.all.getter : SwiftUI.Edge.Set	_$s7SwiftUI4EdgeO3SetV3allAEvgZ
+24	match	function/accessor	SwiftUI.State.wrappedValue.getter : A	_$s7SwiftUI5StateV12wrappedValuexvg
+23	match	type metadata	type metadata for SwiftUI.Text	_$s7SwiftUI4TextVN
+23	match	nominal type descriptor	nominal type descriptor for SwiftUI.VStack	_$s7SwiftUI6VStackVMn
+22	match	protocol conformance descriptor	protocol conformance descriptor for SwiftUI.Button<A> : SwiftUI.View in SwiftUI	_$s7SwiftUI6ButtonVyxGAA4ViewAAMc
+22	match	function/accessor	static SwiftUI.HorizontalAlignment.center.getter : SwiftUI.HorizontalAlignment	_$s7SwiftUI19HorizontalAlignmentV6centerACvgZ
+22	match	protocol conformance descriptor	protocol conformance descriptor for SwiftUI.VStack<A> : SwiftUI.View in SwiftUI	_$s7SwiftUI6VStackVyxGAA4ViewAAMc
+21	match	type metadata accessor	type metadata accessor for SwiftUI.State	_$s7SwiftUI5StateVMa
+21	match	function/accessor	SwiftUI.State.wrappedValue.setter : A	_$s7SwiftUI5StateV12wrappedValuexvs
+20	match	protocol conformance descriptor	protocol conformance descriptor for SwiftUI.TupleView<A> : SwiftUI.View in SwiftUI	_$s7SwiftUI9TupleViewVyxGAA0D0AAMc
+17	match	function/accessor	SwiftUI.LocalizedStringKey.init(stringInterpolation: SwiftUI.LocalizedStringKey.StringInterpolation) -> SwiftUI.LocalizedStringKey	_$s7SwiftUI18LocalizedStringKeyV19stringInterpolationA2C0dG0V_tcfC
+17	match	type metadata accessor	type metadata accessor for SwiftUI.LocalizedStringKey.StringInterpolation	_$s7SwiftUI18LocalizedStringKeyV0D13InterpolationVMa
+17	match	function/accessor	SwiftUI.LocalizedStringKey.StringInterpolation.init(literalCapacity: Swift.Int, interpolationCount: Swift.Int) -> SwiftUI.LocalizedStringKey.StringInterpolation	_$s7SwiftUI18LocalizedStringKeyV0D13InterpolationV15literalCapacity18interpolationCountAESi_SitcfC
+17	match	function/accessor	SwiftUI.LocalizedStringKey.StringInterpolation.appendLiteral(Swift.String) -> ()	_$s7SwiftUI18LocalizedStringKeyV0D13InterpolationV13appendLiteralyySSF
+12	missing	function/accessor	(extension in SwiftUI):SwiftUI.Button< where A == SwiftUI.Text>.init(_: SwiftUI.LocalizedStringKey, action: () -> ()) -> SwiftUI.Button<SwiftUI.Text>	_$s7SwiftUI6ButtonVA2A4TextVRszrlE_6actionACyAEGAA18LocalizedStringKeyV_yyctcfC
+11	match	method descriptor	method descriptor for SwiftUI.App.init() -> A	_$s7SwiftUI3AppPxycfCTq
+11	match	function/accessor	static (extension in SwiftUI):SwiftUI.App.main() -> ()	_$s7SwiftUI3AppPAAE4mainyyFZ
+11	match	associated conformance descriptor	associated conformance descriptor for SwiftUI.App.SwiftUI.App.Body: SwiftUI.Scene	_$s7SwiftUI3AppP4BodyAC_AA5SceneTn
+11	match	method descriptor	method descriptor for SwiftUI.App.body.getter : A.Body	_$s7SwiftUI3AppP4body4BodyQzvgTq
+11	match	protocol descriptor	protocol descriptor for SwiftUI.App	_$s7SwiftUI3AppMp
+11	match	associated type descriptor	associated type descriptor for SwiftUI.App.Body	_$s4Body7SwiftUI3AppPTl
+11	match	protocol descriptor	protocol descriptor for SwiftUI.Scene	_$s7SwiftUI5SceneMp
+9	match	function/accessor	SwiftUI.LocalizedStringKey.StringInterpolation.appendInterpolation<A where A: SwiftUI._FormatSpecifiable>(_: A, specifier: Swift.String) -> ()	_$s7SwiftUI18LocalizedStringKeyV0D13InterpolationV06appendF0_9specifieryx_SStAA18_FormatSpecifiableRzlF
+9	match	function/accessor	SwiftUI.TupleView.init(A) -> SwiftUI.TupleView<A>	_$s7SwiftUI9TupleViewVyACyxGxcfC
+9	match	type metadata accessor	type metadata accessor for SwiftUI.TupleView	_$s7SwiftUI9TupleViewVMa
+9	match	protocol witness table	protocol witness table for Swift.Int : SwiftUI._FormatSpecifiable in SwiftUI	_$sSi7SwiftUI18_FormatSpecifiableAAWP
+8	match	type metadata accessor	type metadata accessor for SwiftUI.VStack	_$s7SwiftUI6VStackVMa
+8	match-modulo-platform-types	function/accessor	SwiftUI.VStack.init(alignment: SwiftUI.HorizontalAlignment, spacing: CoreGraphics.CGFloat?, content: () -> A) -> SwiftUI.VStack<A>	_$s7SwiftUI6VStackV9alignment7spacing7contentACyxGAA19HorizontalAlignmentV_12CoreGraphics7CGFloatVSgxyXEtcfC
+8	match-modulo-platform-types	function/accessor	(extension in SwiftUI):SwiftUI.View.padding(SwiftUI.Edge.Set, CoreGraphics.CGFloat?) -> some	_$s7SwiftUI4ViewPAAE7paddingyQrAA4EdgeO3SetV_12CoreGraphics7CGFloatVSgtF
+5	match	protocol descriptor	protocol descriptor for SwiftUI.DynamicProperty	_$s7SwiftUI15DynamicPropertyMp
+5	match	function/accessor	static SwiftUI.SceneBuilder.buildBlock<A where A: SwiftUI.Scene>(A) -> A	_$s7SwiftUI12SceneBuilderV10buildBlockyxxAA0C0RzlFZ
+5	match	protocol conformance descriptor	protocol conformance descriptor for SwiftUI.WindowGroup<A> : SwiftUI.Scene in SwiftUI	_$s7SwiftUI11WindowGroupVyxGAA5SceneAAMc
+5	match	nominal type descriptor	nominal type descriptor for SwiftUI.WindowGroup	_$s7SwiftUI11WindowGroupVMn
+4	match	nominal type descriptor	nominal type descriptor for SwiftUI.LocalizedStringKey	_$s7SwiftUI18LocalizedStringKeyVMn
+4	missing	function/accessor	SwiftUI.WindowGroup.init(id: Swift.String?, title: SwiftUI.Text?, lazyContent: () -> A) -> SwiftUI.WindowGroup<A>	_$s7SwiftUI11WindowGroupV2id5title11lazyContentACyxGSSSg_AA4TextVSgxyctcfC
+2	match	type metadata accessor	type metadata accessor for SwiftUI.Button	_$s7SwiftUI6ButtonVMa
+2	match	associated type descriptor	associated type descriptor for SwiftUI.Scene.Body	_$s4Body7SwiftUI5ScenePTl

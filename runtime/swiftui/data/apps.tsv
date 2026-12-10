@@ -1,0 +1,36 @@
+app	swiftui_imports_arm64e	mac_catalyst	executable
+Weather	1844	yes	/System/Applications/Weather.app/Contents/MacOS/Weather
+Journal	1419	yes	/System/Applications/Journal.app/Contents/MacOS/Journal
+Books	1314	yes	/System/Applications/Books.app/Contents/MacOS/Books
+Font Book	1204	no	/System/Applications/Font Book.app/Contents/MacOS/Font Book
+Calculator	955	no	/System/Applications/Calculator.app/Contents/MacOS/Calculator
+Maps	876	yes	/System/Applications/Maps.app/Contents/MacOS/Maps
+Tips	772	no	/System/Applications/Tips.app/Contents/MacOS/Tips
+Freeform	660	no	/System/Applications/Freeform.app/Contents/MacOS/Freeform
+System Settings	595	no	/System/Applications/System Settings.app/Contents/MacOS/System Settings
+Podcasts	580	yes	/System/Applications/Podcasts.app/Contents/MacOS/Podcasts
+VoiceOver Utility	478	no	/System/Applications/Utilities/VoiceOver Utility.app/Contents/MacOS/VoiceOver Utility
+Screen Sharing	459	no	/System/Applications/Utilities/Screen Sharing.app/Contents/MacOS/Screen Sharing
+Print Center	438	no	/System/Applications/Utilities/Print Center.app/Contents/MacOS/Print Center
+Shortcuts	378	no	/System/Applications/Shortcuts.app/Contents/MacOS/Shortcuts
+VoiceMemos	373	yes	/System/Applications/VoiceMemos.app/Contents/MacOS/VoiceMemos
+Preview	362	no	/System/Applications/Preview.app/Contents/MacOS/Preview
+Notes	350	no	/System/Applications/Notes.app/Contents/MacOS/Notes
+Music	332	no	/System/Applications/Music.app/Contents/MacOS/Music
+Contacts	238	no	/System/Applications/Contacts.app/Contents/MacOS/Contacts
+Games	214	no	/System/Applications/Games.app/Contents/MacOS/Games
+Photos	185	no	/System/Applications/Photos.app/Contents/MacOS/Photos
+FindMy	172	yes	/System/Applications/FindMy.app/Contents/MacOS/FindMy
+Passwords	135	no	/System/Applications/Passwords.app/Contents/MacOS/Passwords
+System Information	130	no	/System/Applications/Utilities/System Information.app/Contents/MacOS/System Information
+Image Playground	128	no	/System/Applications/Image Playground.app/Contents/MacOS/Image Playground
+Reminders	124	no	/System/Applications/Reminders.app/Contents/MacOS/Reminders
+Clock	94	yes	/System/Applications/Clock.app/Contents/MacOS/Clock
+FaceTime	35	yes	/System/Applications/FaceTime.app/Contents/MacOS/FaceTime
+QuickTime Player	34	no	/System/Applications/QuickTime Player.app/Contents/MacOS/QuickTime Player
+iPhone Mirroring	23	no	/System/Applications/iPhone Mirroring.app/Contents/MacOS/iPhone Mirroring
+App Store	18	no	/System/Applications/App Store.app/Contents/MacOS/App Store
+Phone	12	yes	/System/Applications/Phone.app/Contents/MacOS/Phone
+Magnifier	11	no	/System/Applications/Utilities/Magnifier.app/Contents/MacOS/Magnifier
+Mail	6	no	/System/Applications/Mail.app/Contents/MacOS/Mail
+Home	0	yes	/System/Applications/Home.app/Contents/MacOS/Home
