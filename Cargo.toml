@@ -59,3 +59,12 @@ futures-util = "0.3"
 uuid = { version = "1", features = ["v4", "serde"] }
 tower-http = { version = "0.6", features = ["trace", "limit", "timeout", "request-id"] }
 libc = "0.2"
+
+# Keep build output small: agents and sandboxes have limited disk.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+
+[profile.test]
+debug = "line-tables-only"
+incremental = false
