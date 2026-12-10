@@ -16,7 +16,11 @@
 #               "timeout": seconds         per-request read timeout (default 180)
 #   {"label": "...", "raw_method": "tools/call", "params": {...}}   any JSON-RPC request
 #   {"label": "...", "sleep": seconds}
+# Inside "args", a value {"$from": "<step label>", "element": "<label>", "coord": "x"|"y"} is
+# replaced by the centre of that element, read from the earlier step's text in the `observe`
+# format `"<label>" @center_x,center_y wxh` (device points).
 import base64
+import re
 import json
 import os
 import select
@@ -99,6 +103,9 @@ def strip_images(msg, save_as):
             if c.get("type") == "image":
                 data = base64.b64decode(c.get("data", ""))
                 if save_as and saved is None:
+                    if save_as.endswith(".img"):  # extension from the MIME type
+                        ext = {"image/png": ".png", "image/jpeg": ".jpg"}.get(c.get("mimeType"), ".bin")
+                        save_as = save_as[:-4] + ext
                     saved = os.path.join(shots_dir, save_as)
                     open(saved, "wb").write(data)
                 c["data"] = "<%d bytes base64-decoded>" % len(data)
@@ -113,6 +120,25 @@ init, err, ms = request("initialize", {
 transcript["initialize"] = {"response": init, "error": err, "ms": ms}
 if init is not None:
     send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+by_label = {}
+
+
+def resolve(v):
+    if isinstance(v, dict) and "$from" in v:
+        txt = by_label.get(v["$from"], {}).get("text", "")
+        num = r"(-?\d+(?:\.\d+)?)"
+        m = re.search(re.escape('"%s"' % v["element"]) + r" @" + num + "," + num + " " + num + "x" + num, txt)
+        if not m:
+            raise KeyError("element %r not found in step %r" % (v["element"], v["$from"]))
+        cx, cy = float(m.group(1)), float(m.group(2))  # observe prints the centre
+        return cx if v.get("coord") == "x" else cy
+    if isinstance(v, dict):
+        return {k: resolve(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [resolve(x) for x in v]
+    return v
+
 
 for st in steps:
     rec = {"label": st.get("label")}
@@ -130,7 +156,13 @@ for st in steps:
     elif "raw_method" in st:
         method, params = st["raw_method"], st.get("params", {})
     else:
-        method, params = "tools/call", {"name": st["tool"], "arguments": st.get("args", {})}
+        try:
+            method, params = "tools/call", {"name": st["tool"], "arguments": resolve(st.get("args", {}))}
+        except KeyError as e:
+            rec["error"] = "argument template: %s" % e
+            transcript["steps"].append(rec)
+            by_label[rec["label"]] = rec
+            continue
     rec["method"], rec["params"] = method, params
     tries = 0
     deadline = time.time() + st.get("until_timeout", 30)
@@ -149,6 +181,7 @@ for st in steps:
     rec["response"] = msg
     rec["is_error"] = bool(msg and isinstance(msg.get("result"), dict) and msg["result"].get("isError"))
     transcript["steps"].append(rec)
+    by_label[rec["label"]] = rec
     if st.get("sleep_after"):
         time.sleep(st["sleep_after"])
 

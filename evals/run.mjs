@@ -19,11 +19,12 @@ import mcpContract from './scenarios/mcp_contract.mjs'
 import toolchain from './scenarios/toolchain.mjs'
 import darlingNotes from './scenarios/darling_notes.mjs'
 import electronTodo from './scenarios/electron_todo.mjs'
+import electronObserveAct from './scenarios/electron_observe_act.mjs'
 import publishDryRun from './scenarios/publish_dry_run.mjs'
 import uikitTap from './scenarios/uikit_tap.mjs'
 
 // Order matters: uikit-tap rewrites the Darling prefix (install_uikit.sh), so it runs last.
-const SCENARIOS = [mcpContract, toolchain, darlingNotes, electronTodo, publishDryRun, uikitTap]
+const SCENARIOS = [mcpContract, toolchain, darlingNotes, electronTodo, electronObserveAct, publishDryRun, uikitTap]
 
 const EVALS_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO = path.resolve(EVALS_DIR, '..')
@@ -91,7 +92,7 @@ function writeReport(runDir, summary, results) {
     L.push('', `Timings (ms): ${JSON.stringify(r.timings_ms)}`)
     if (r.rss_mb != null) L.push('', `Sandbox memory used: ${r.rss_mb} MB; top RSS: ${(r.top_rss || []).map((t) => `${t.comm} ${t.rss_mb} MB`).join(', ')}`)
     if (r.notes.length) L.push('', 'Notes:', ...r.notes.map((n) => `- ${n.replace(/\n/g, ' ')}`))
-    const shots = r.artifacts.filter((a) => a.endsWith('.png'))
+    const shots = r.artifacts.filter((a) => /\.(png|jpg)$/.test(a))
     if (shots.length) L.push('', 'Screenshots:', ...shots.map((s) => `- [${path.basename(s)}](${path.relative(runDir, path.join(REPO, s)).split(path.sep).join('/')})`))
   }
   fs.writeFileSync(path.join(runDir, 'report.md'), L.join('\n') + '\n')
@@ -106,6 +107,7 @@ function keyValues(r) {
     case 'electron-todo': return `${show(find(/Items: 3/))}; mac .app exe: ${(show(find(/Mach-O/)).match(/Mach-O 64-bit \w+/) || ['none'])[0]}`
     case 'mcp-contract': return `tools: ${(find(/tool count/) || {}).actual}`
     case 'publish-dry-run': return `exit ${show(find(/exits 0/))}; ${show(find(/signed \.ipa preflight/))}; Assets.car ${find(/Assets\.car/) && find(/Assets\.car/).passed ? 'yes' : 'no'}`
+    case 'electron-observe-act': return `act: ${show(find(/act observe shows "Items/))}; since: ${find(/since/) && find(/since/).passed ? 'unchanged' : 'no'}`
     case 'uikit-tap': return `TAP1 ${find(/TAP 1/) && find(/TAP 1/).passed ? 'yes' : 'no'}, TAP2 ${find(/TAP 2/) && find(/TAP 2/).passed ? 'yes' : 'no'}`
     default: return ''
   }
