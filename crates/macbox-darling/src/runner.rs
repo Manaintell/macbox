@@ -150,6 +150,30 @@ pub trait ProcessRunner: Send + Sync {
     fn signal(&self, pid: u32, sig: libc::c_int) {
         kill_group(Some(pid), sig);
     }
+
+    /// Send `sig` to exactly `pid` (no process group). `false` if it failed (e.g. `EPERM`).
+    fn kill_pid(&self, pid: u32, sig: libc::c_int) -> bool {
+        let Ok(p) = i32::try_from(pid) else {
+            return false;
+        };
+        if p <= 1 {
+            return false;
+        }
+        // SAFETY: kill(2) takes plain integers.
+        unsafe { libc::kill(p, sig) == 0 }
+    }
+
+    /// Host pid of the app that is pid `inner` inside Darling (see
+    /// [`crate::session::host_pid_for_inner`]); lets `terminate` signal it without a
+    /// `darling shell /bin/kill` round trip.
+    fn host_pid_of_inner(&self, inner: u32, needle: &str) -> Option<u32> {
+        crate::session::host_pid_for_inner(inner, needle)
+    }
+
+    /// Is darlingserver for `prefix` running (see [`crate::session::darlingserver_alive`])?
+    fn darlingserver_alive(&self, prefix: &Path) -> bool {
+        crate::session::darlingserver_alive(prefix)
+    }
 }
 
 /// Runs real processes with tokio.
@@ -454,8 +478,14 @@ pub struct FakeRunner {
     pub alive: Mutex<Vec<Arc<Mutex<bool>>>>,
     /// Fake pids that were "reused" by an unrelated process (see [`FakeRunner::reuse_pid`]).
     pub reused: Mutex<std::collections::HashSet<u32>>,
-    /// Every `(pid, signal)` passed to [`signal`](ProcessRunner::signal), in order.
+    /// Every `(pid, signal)` passed to [`signal`](ProcessRunner::signal) or
+    /// [`kill_pid`](ProcessRunner::kill_pid), in order.
     pub signals: Mutex<Vec<(u32, libc::c_int)>>,
+    /// Inner (Darling) pid -> fake host pid, for [`ProcessRunner::host_pid_of_inner`]. Empty by
+    /// default, so `terminate` goes through `darling shell /bin/kill`.
+    pub inner_hosts: Mutex<HashMap<u32, u32>>,
+    /// Answer of [`ProcessRunner::darlingserver_alive`] (default `false`).
+    pub server_alive: Mutex<bool>,
 }
 
 impl std::fmt::Debug for FakeRunner {
@@ -615,6 +645,19 @@ impl ProcessRunner for FakeRunner {
         } else {
             1
         })
+    }
+
+    fn kill_pid(&self, pid: u32, sig: libc::c_int) -> bool {
+        self.signal(pid, sig);
+        true
+    }
+
+    fn host_pid_of_inner(&self, inner: u32, _needle: &str) -> Option<u32> {
+        self.inner_hosts.lock().unwrap().get(&inner).copied()
+    }
+
+    fn darlingserver_alive(&self, _prefix: &Path) -> bool {
+        *self.server_alive.lock().unwrap()
     }
 
     fn signal(&self, pid: u32, sig: libc::c_int) {

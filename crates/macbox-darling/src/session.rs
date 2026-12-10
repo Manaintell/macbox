@@ -168,6 +168,90 @@ pub fn parse_start_time(stat: &str) -> Option<u64> {
     rest.split_whitespace().nth(19)?.parse().ok()
 }
 
+/// The `NSpid:` line of a `/proc/<pid>/status` text: the pid in each pid namespace, outermost
+/// first (see proc(5)).
+pub fn parse_nspid(status: &str) -> Vec<u32> {
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("NSpid:"))
+        .map(|rest| {
+            rest.split_whitespace()
+                .filter_map(|t| t.parse().ok())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Host pid of the process that is pid `inner` in a *nested* pid namespace (Darling's
+/// container) and whose command line contains `needle` (the app's executable name). Darling
+/// runs apps as ordinary Linux processes of the invoking user in its own pid namespace, and the
+/// launch wrapper reports `$$` there. `None` unless exactly one process matches.
+pub fn host_pid_for_inner(inner: u32, needle: &str) -> Option<u32> {
+    if inner == 0 || needle.is_empty() {
+        return None;
+    }
+    let mut found = None;
+    for e in std::fs::read_dir("/proc").ok()?.flatten() {
+        let Some(pid) = e.file_name().to_str().and_then(|n| n.parse::<u32>().ok()) else {
+            continue;
+        };
+        let Ok(status) = std::fs::read_to_string(format!("/proc/{pid}/status")) else {
+            continue;
+        };
+        let ns = parse_nspid(&status);
+        if ns.len() < 2 || ns.last() != Some(&inner) {
+            continue;
+        }
+        if !pid_alive(pid, needle) {
+            continue;
+        }
+        if std::fs::read(format!("/proc/{pid}/cmdline")).map_or(true, |c| c.is_empty()) {
+            continue;
+        }
+        if found.is_some() {
+            return None;
+        }
+        found = Some(pid);
+    }
+    found
+}
+
+/// Is a `darlingserver` for `prefix` running? Its command line is
+/// `darlingserver <prefix> <uid> <gid> ...` (seen in E2B: `darlingserver /home/user/.darling
+/// 1001 1001 5 0`).
+pub fn darlingserver_alive(prefix: &Path) -> bool {
+    let want = prefix.to_string_lossy();
+    let want = want.trim_end_matches('/');
+    let Ok(rd) = std::fs::read_dir("/proc") else {
+        return false;
+    };
+    for e in rd.flatten() {
+        let Some(pid) = e.file_name().to_str().and_then(|n| n.parse::<u32>().ok()) else {
+            continue;
+        };
+        let Ok(c) = std::fs::read(format!("/proc/{pid}/cmdline")) else {
+            continue;
+        };
+        if cmdline_is_darlingserver_for(&c, want) && pid_alive(pid, "") {
+            return true;
+        }
+    }
+    false
+}
+
+/// Pure part of [`darlingserver_alive`]: NUL-separated `cmdline` whose program basename is
+/// `darlingserver` and whose first argument is `prefix` (trailing `/` ignored).
+pub fn cmdline_is_darlingserver_for(cmdline: &[u8], prefix: &str) -> bool {
+    let mut it = cmdline.split(|b| *b == 0);
+    let prog = it.next().unwrap_or_default();
+    let base = prog.rsplit(|b| *b == b'/').next().unwrap_or_default();
+    if base != b"darlingserver" {
+        return false;
+    }
+    let arg = String::from_utf8_lossy(it.next().unwrap_or_default());
+    !prefix.is_empty() && arg.trim_end_matches('/') == prefix
+}
+
 /// Parse a detached app's log file into lines (newest last, at most `limit`), keeping lines
 /// whose process (`process`) matches `want` (case-insensitive substring; `None` = all).
 /// Lines carry no timestamp: the log file has none.
@@ -263,6 +347,28 @@ mod tests {
             assert_eq!(pid_start_time(me), Some(t), "stable");
             assert_eq!(pid_start_time(u32::MAX - 1), None);
         }
+    }
+
+    #[test]
+    fn nspid_and_darlingserver_cmdline() {
+        let st = "Name:\tMacboxHello\nTgid:\t4242\nNSpid:\t4242\t30\nNSpgid:\t1\n";
+        assert_eq!(parse_nspid(st), [4242, 30]);
+        assert!(parse_nspid("Name: x\n").is_empty());
+        let c = b"darlingserver\0/home/user/.darling\x001001\x001001\x005\x000\0";
+        assert!(cmdline_is_darlingserver_for(c, "/home/user/.darling"));
+        assert!(cmdline_is_darlingserver_for(
+            b"/usr/bin/darlingserver\0/home/user/.darling/\0",
+            "/home/user/.darling"
+        ));
+        assert!(!cmdline_is_darlingserver_for(c, "/other"));
+        assert!(!cmdline_is_darlingserver_for(
+            b"bash\0/home/user/.darling\0",
+            "/home/user/.darling"
+        ));
+        assert!(!cmdline_is_darlingserver_for(c, ""));
+        // Our own process is not in a nested namespace (normally), and pid 0 never matches.
+        assert_eq!(host_pid_for_inner(0, "x"), None);
+        assert_eq!(host_pid_for_inner(std::process::id(), ""), None);
     }
 
     #[test]

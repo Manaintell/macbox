@@ -19,7 +19,9 @@ Measured (2026-12-10): compile 0.47 s, whole flow ~49 s, ~410 MB RAM used of 4 G
 | ![](screenshots/notes-1-launched.png) | ![](screenshots/notes-2-after-adding.png) |
 
 Known issues found by this demo:
-- Only the first note is added: after the button click the text field does not regain
-  keyboard focus, so later typing is lost (Darling AppKit focus / input path; under investigation).
+- Only the first note is added: Darling's AppKit leaves the NSTextField itself as first responder
+  after `setStringValue:` ends editing, so the next click does not restart editing (X focus is not
+  the cause; see docs/DARLING.md). Being fixed in Darling's AppKit; app-side workaround:
+  `[[self.input window] makeFirstResponder:nil]` after `setStringValue:@""`.
 - The clean-room headers lack `+[NSTextField labelWithString:]` and
   `+[NSButton buttonWithTitle:target:action:]`; this example uses plain initializers instead.

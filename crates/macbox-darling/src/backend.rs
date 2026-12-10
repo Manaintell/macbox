@@ -13,8 +13,12 @@
 //!   so the app's pid *inside* Darling is known. The `darling` client is setuid root, so the
 //!   host cannot signal it; `terminate` instead runs `darling shell /bin/kill -TERM <pid>`
 //!   (then `-KILL`), which also makes the client exit.
-//! - **Input/screenshots** go through the X server: `xdotool` and ImageMagick `import`.
-//!   Coordinates are X screen pixels; Xvfb is a 1x display, so points == pixels.
+//! - **Input/screenshots** go through the X server, in-process over one cached connection
+//!   ([`crate::xserver`]): `GetImage` on the root window + PNG encoding, and XTEST events that
+//!   mirror what `xdotool` sends ([`crate::keymap`]). `import` / `xdotool` remain the fallback
+//!   ([`XMode`]). Coordinates are X screen pixels; Xvfb is a 1x display, so points == pixels.
+//! - **Terminate** signals the app's host process directly when it can be found (`NSpid` in
+//!   `/proc`), else `darling shell /bin/kill`.
 //! - **ui_tree** is unsupported (no accessibility bridge from Darling's AppKit is known).
 //! - **Detached sessions** (`DarlingConfig::state_dir`, used by the `macbox` CLI where every
 //!   command is its own process): Xvfb and apps are started detached and recorded in
@@ -36,10 +40,13 @@ use tokio::sync::Mutex;
 
 use crate::argv;
 use crate::bundle::{self, AppInfo};
-use crate::config::DarlingConfig;
+use crate::config::{DarlingConfig, XMode};
+use crate::frame::{Frame, Rect};
+use crate::keymap::{self, InputEvent, KeyMap};
 use crate::logs::LogBuffer;
 use crate::runner::{CommandOutput, ProcessRunner, RunningProcess, SpawnSpec, SystemRunner};
 use crate::session::{self, SessionApp, SessionState};
+use crate::xserver::{Backoff, WindowInfo, X11Connector, XConnector, XServer};
 
 /// `DeviceBackend::name()`.
 pub const BACKEND: &str = "darling";
@@ -79,6 +86,40 @@ pub struct DarlingBackend {
     seq: AtomicU64,
     /// True when using [`SystemRunner`] (enables the Drop clean-up).
     real_processes: bool,
+    /// In-process X access (`None` => always the external tools).
+    x: Option<Arc<dyn XConnector>>,
+    x_mode: XMode,
+    /// The cached X connection (blocking I/O; only touched from `spawn_blocking`).
+    xcache: Arc<std::sync::Mutex<Option<XCached>>>,
+}
+
+struct XCached {
+    display: String,
+    server: Box<dyn XServer>,
+}
+
+/// Why the in-process X path did not complete.
+enum XFail {
+    /// Nothing was sent (no connection, no XTEST, unmappable text): the tools can do it instead.
+    Unavailable(Error),
+    /// Failed part-way (events may have been sent): report, do not repeat.
+    Failed(Error),
+}
+
+impl XFail {
+    fn into_error(self) -> Error {
+        match self {
+            XFail::Unavailable(e) | XFail::Failed(e) => e,
+        }
+    }
+}
+
+/// Outcome of an in-process input attempt.
+enum Sent {
+    /// Sent up to the first pause; the remaining events (starting with a pause) follow.
+    Done(Vec<InputEvent>),
+    /// The keymap cannot express it (e.g. a character not on the keyboard): use xdotool.
+    Unmappable,
 }
 
 impl std::fmt::Debug for DarlingBackend {
@@ -172,12 +213,28 @@ impl DarlingBackend {
     pub fn new(cfg: DarlingConfig) -> Self {
         let mut b = Self::with_runner(cfg, Arc::new(SystemRunner));
         b.real_processes = true;
+        b.x = Some(Arc::new(X11Connector));
+        if let Some(m) = std::env::var("MACBOX_DARLING_X")
+            .ok()
+            .and_then(|v| XMode::parse(&v))
+        {
+            b.x_mode = m;
+        }
         b
+    }
+
+    /// Use `x` for in-process screenshots and input (tests pass a
+    /// [`crate::xserver::FakeXServer`]). Without it ([`with_runner`](Self::with_runner)'s
+    /// default) the backend always runs `import` / `xdotool`.
+    pub fn with_x(mut self, x: Arc<dyn XConnector>) -> Self {
+        self.x = Some(x);
+        self
     }
 
     /// A backend with a custom [`ProcessRunner`] (tests use [`crate::runner::FakeRunner`]).
     pub fn with_runner(cfg: DarlingConfig, runner: Arc<dyn ProcessRunner>) -> Self {
         let logs = Arc::new(LogBuffer::new(cfg.log_capacity));
+        let cfg_mode = cfg.x_mode;
         DarlingBackend {
             cfg,
             runner,
@@ -185,6 +242,9 @@ impl DarlingBackend {
             logs,
             seq: AtomicU64::new(0),
             real_processes: false,
+            x: None,
+            x_mode: cfg_mode,
+            xcache: Arc::new(std::sync::Mutex::new(None)),
         }
     }
 
@@ -295,6 +355,7 @@ impl DarlingBackend {
                 env: Vec::new(),
                 logs: None,
             })?;
+            let mut bo = Backoff::new(Duration::from_millis(20));
             loop {
                 if sock.exists() {
                     self.note(&format!(
@@ -317,7 +378,7 @@ impl DarlingBackend {
                         format!("Xvfb :{n} did not create {}", sock.display()),
                     ));
                 }
-                tokio::time::sleep(Duration::from_millis(50)).await;
+                bo.wait().await;
             }
             n += 1;
         }
@@ -343,6 +404,7 @@ impl DarlingBackend {
             logs: None,
         })?;
         let deadline = t + self.cfg.boot_timeout;
+        let mut bo = Backoff::new(Duration::from_millis(50));
         let code = loop {
             if let Some(code) = proc.try_exit() {
                 break code;
@@ -358,7 +420,7 @@ impl DarlingBackend {
                     ),
                 ));
             }
-            tokio::time::sleep(Duration::from_millis(50)).await;
+            bo.wait().await;
         };
         if code != Some(0) {
             return Err(Error::Process {
@@ -402,17 +464,11 @@ impl DarlingBackend {
             };
             if let Some(pid) = pid {
                 for sig in ["TERM", "KILL"] {
-                    let argv = kill_argv(&self.cfg.darling_bin, sig, pid);
-                    if let Err(e) = self
-                        .runner
-                        .run(&argv, &self.darling_env(), self.cfg.command_timeout)
-                        .await
-                    {
-                        tracing::warn!(error = %e, "darling kill failed");
-                    }
+                    self.signal_inner(pid, &name, sig).await;
                     let deadline = Instant::now() + Duration::from_secs(3);
+                    let mut bo = Backoff::new(Duration::from_millis(50));
                     while Instant::now() < deadline && app.proc.try_exit().is_none() {
-                        tokio::time::sleep(Duration::from_millis(100)).await;
+                        bo.wait().await;
                     }
                     if app.proc.try_exit().is_some() {
                         break;
@@ -436,6 +492,31 @@ impl DarlingBackend {
             .iter()
             .rev()
             .find_map(|l| parse_pid_marker(&l.message, token))
+    }
+
+    /// Signal the app that is `pid` inside Darling. When its host process can be identified
+    /// (`NSpid` ends in `pid`, command line contains the executable name) it is signalled
+    /// directly, which is what `darling shell /bin/kill` ends up doing but without starting a
+    /// Darling shell (~0.5 s); otherwise, or if that fails, `darling shell /bin/kill`.
+    async fn signal_inner(&self, pid: u32, exe_name: &str, sig: &str) {
+        let signum = match sig {
+            "KILL" => libc::SIGKILL,
+            _ => libc::SIGTERM,
+        };
+        if let Some(host) = self.runner.host_pid_of_inner(pid, exe_name) {
+            if self.runner.kill_pid(host, signum) {
+                tracing::debug!(pid, host, sig, "signalled the app on the host");
+                return;
+            }
+        }
+        let argv = kill_argv(&self.cfg.darling_bin, sig, pid);
+        if let Err(e) = self
+            .runner
+            .run(&argv, &self.darling_env(), self.cfg.command_timeout)
+            .await
+        {
+            tracing::warn!(error = %e, "darling kill failed");
+        }
     }
 
     fn install_blocking(
@@ -719,6 +800,7 @@ impl DeviceBackend for DarlingBackend {
         // Wait for the pid marker (normally < 1 s) or an early exit.
         let deadline = Instant::now() + self.cfg.command_timeout.min(Duration::from_secs(30));
         let mut inner_pid = None;
+        let mut bo = Backoff::new(Duration::from_millis(25));
         loop {
             if let Some(p) = self.pid_from_logs(&token) {
                 inner_pid = Some(p);
@@ -748,7 +830,7 @@ impl DeviceBackend for DarlingBackend {
                 );
                 break;
             }
-            tokio::time::sleep(Duration::from_millis(50)).await;
+            bo.wait().await;
         }
         st.running.insert(
             bundle_id.to_string(),
@@ -788,6 +870,16 @@ impl DeviceBackend for DarlingBackend {
     }
 
     async fn screenshot(&self) -> Result<Screenshot> {
+        if self.x_enabled() {
+            let display = self.display_name().await?;
+            match self.x_capture(display, None).await {
+                Ok(frame) => return encode_png(frame).await,
+                Err(e) if self.x_mode == XMode::InProcess => return Err(e.into_error()),
+                Err(e) => {
+                    tracing::debug!(error = %e.into_error(), "in-process screenshot failed; using import")
+                }
+            }
+        }
         let env = self.x_env().await?;
         let out = self
             .run_checked(
@@ -805,6 +897,15 @@ impl DeviceBackend for DarlingBackend {
 
     async fn tap(&self, at: Point) -> Result<()> {
         let argv = argv::tap(&self.cfg.xdotool_bin, at)?;
+        let (x, y) = argv::pixel(at)?;
+        if self
+            .x_input(self.cfg.command_timeout, false, move |_| {
+                keymap::tap_plan(x, y)
+            })
+            .await?
+        {
+            return Ok(());
+        }
         let env = self.x_env().await?;
         self.run_checked(argv, env, self.cfg.command_timeout)
             .await?;
@@ -813,6 +914,18 @@ impl DeviceBackend for DarlingBackend {
 
     async fn swipe(&self, swipe: Swipe) -> Result<()> {
         let argv = argv::swipe(&self.cfg.xdotool_bin, swipe.from, swipe.to, swipe.duration)?;
+        let (from, to) = (argv::pixel(swipe.from)?, argv::pixel(swipe.to)?);
+        let duration = swipe.duration;
+        if self
+            .x_input(
+                self.cfg.command_timeout + Duration::from_secs(10),
+                false,
+                move |_| keymap::swipe_plan(from, to, duration),
+            )
+            .await?
+        {
+            return Ok(());
+        }
         let env = self.x_env().await?;
         self.run_checked(
             argv,
@@ -827,9 +940,19 @@ impl DeviceBackend for DarlingBackend {
         if text.is_empty() {
             return Ok(());
         }
-        let env = self.x_env().await?;
-        let per_char = Duration::from_millis(u64::from(self.cfg.type_delay_ms) + 5);
+        let per_char = Duration::from_millis(
+            u64::from(self.cfg.type_delay_ms.max(self.cfg.x_type_delay_ms)) + 5,
+        );
         let timeout = self.cfg.command_timeout + per_char * text.chars().count() as u32;
+        let delay = Duration::from_millis(u64::from(self.cfg.x_type_delay_ms));
+        let owned = text.to_string();
+        if self
+            .x_input(timeout, true, move |m| keymap::type_plan(m?, &owned, delay))
+            .await?
+        {
+            return Ok(());
+        }
+        let env = self.x_env().await?;
         self.run_checked(
             argv::type_text(&self.cfg.xdotool_bin, text, self.cfg.type_delay_ms),
             env,
@@ -849,6 +972,15 @@ impl DeviceBackend for DarlingBackend {
                 ),
             )
         })?;
+        let chord = key.clone();
+        if self
+            .x_input(self.cfg.command_timeout, true, move |m| {
+                keymap::chord_plan(m?, &chord)
+            })
+            .await?
+        {
+            return Ok(());
+        }
         let env = self.x_env().await?;
         self.run_checked(
             argv::key(&self.cfg.xdotool_bin, &key),
@@ -891,6 +1023,283 @@ impl DeviceBackend for DarlingBackend {
         }
         st.warmed = false;
         Ok(())
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// In-process X11 (screenshots, input, windows).
+
+async fn encode_png(frame: Frame) -> Result<Screenshot> {
+    let png = tokio::task::spawn_blocking(move || frame.to_png())
+        .await
+        .map_err(|e| Error::Config(format!("png task failed: {e}")))??;
+    Ok(Screenshot::from_bytes(png))
+}
+
+impl DarlingBackend {
+    /// Is the in-process X path on (a connector is set and the mode is not `Subprocess`)?
+    pub fn x_enabled(&self) -> bool {
+        self.x.is_some() && self.x_mode != XMode::Subprocess
+    }
+
+    /// The effective [`XMode`] (config, overridden by `MACBOX_DARLING_X` in [`Self::new`]).
+    pub fn x_mode(&self) -> XMode {
+        self.x_mode
+    }
+
+    async fn display_name(&self) -> Result<String> {
+        let env = self.x_env().await?;
+        Ok(env.into_iter().next().map(|(_, v)| v).unwrap_or_default())
+    }
+
+    /// Run `op` on the cached connection to `display` in a blocking task. A cached connection is
+    /// checked with one round trip first and replaced if dead; any error drops it.
+    async fn x_call<T, F>(
+        &self,
+        display: String,
+        timeout: Duration,
+        op: F,
+    ) -> std::result::Result<T, XFail>
+    where
+        T: Send + 'static,
+        F: FnOnce(&mut dyn XServer) -> std::result::Result<T, XFail> + Send + 'static,
+    {
+        let Some(conn) = self.x.clone() else {
+            return Err(XFail::Unavailable(Error::Config(
+                "in-process X is not configured".into(),
+            )));
+        };
+        let cache = self.xcache.clone();
+        let task = tokio::task::spawn_blocking(move || {
+            let mut g = cache.lock().unwrap_or_else(|p| p.into_inner());
+            match g.as_mut() {
+                Some(c) if c.display == display => {
+                    if c.server.sync().is_err() {
+                        *g = None;
+                    }
+                }
+                _ => *g = None,
+            }
+            if g.is_none() {
+                let server = conn.connect(&display).map_err(XFail::Unavailable)?;
+                *g = Some(XCached { display, server });
+            }
+            let Some(c) = g.as_mut() else {
+                return Err(XFail::Unavailable(Error::protocol("X connection lost")));
+            };
+            let r = op(c.server.as_mut());
+            if r.is_err() {
+                *g = None;
+            }
+            r
+        });
+        match tokio::time::timeout(timeout, task).await {
+            Ok(Ok(r)) => r,
+            Ok(Err(e)) => Err(XFail::Failed(Error::Config(format!("X task failed: {e}")))),
+            Err(_) => Err(XFail::Failed(Error::Timeout(
+                timeout,
+                "in-process X11 call".into(),
+            ))),
+        }
+    }
+
+    async fn x_capture(
+        &self,
+        display: String,
+        rect: Option<Rect>,
+    ) -> std::result::Result<Frame, XFail> {
+        self.x_call(display, self.cfg.command_timeout, move |x| {
+            let (w, h) = x.screen_size();
+            let r = rect.unwrap_or(Rect {
+                x: 0,
+                y: 0,
+                width: w,
+                height: h,
+            });
+            x.capture(r).map_err(XFail::Failed)
+        })
+        .await
+    }
+
+    /// Send the events `plan` returns (given the keymap if `needs_keymap`) in-process.
+    /// `Ok(false)`: not done, run the external tool instead (in-process off or unavailable in
+    /// `Auto` mode, or `plan` returned `None`). Nothing has been sent in that case.
+    async fn x_input<P>(&self, timeout: Duration, needs_keymap: bool, plan: P) -> Result<bool>
+    where
+        P: FnOnce(Option<&KeyMap>) -> Option<Vec<InputEvent>> + Send + 'static,
+    {
+        if !self.x_enabled() {
+            return Ok(false);
+        }
+        let display = self.display_name().await?;
+        let deadline = Instant::now() + timeout;
+        let focus = self.cfg.x_focus_on_input;
+        let plan = move |m: Option<&KeyMap>| {
+            plan(m).map(|mut ev| {
+                if focus {
+                    // After the first pointer motion (so the target is under the pointer), or
+                    // first for keyboard input.
+                    let at = ev
+                        .iter()
+                        .position(|e| matches!(e, InputEvent::Motion { .. }))
+                        .map_or(0, |i| i + 1);
+                    ev.insert(at, InputEvent::FocusUnderPointer);
+                }
+                ev
+            })
+        };
+        // Events up to the first pause go out in the first call; the rest after async sleeps,
+        // so the connection (and its lock) is not held while a swipe or a slow typing waits.
+        let d2 = display.clone();
+        let r = self
+            .x_call(d2, timeout, move |x| {
+                let map = if needs_keymap {
+                    Some(x.keymap().map_err(XFail::Unavailable)?)
+                } else {
+                    None
+                };
+                let Some(mut events) = plan(map.as_ref()) else {
+                    return Ok(Sent::Unmappable);
+                };
+                let cut = events
+                    .iter()
+                    .position(|e| matches!(e, InputEvent::Pause(_)))
+                    .unwrap_or(events.len());
+                let rest = events.split_off(cut);
+                x.send(&events).map_err(XFail::Failed)?;
+                Ok(Sent::Done(rest))
+            })
+            .await;
+        let mut rest = match r {
+            Ok(Sent::Done(rest)) => rest,
+            Ok(Sent::Unmappable) if self.x_mode == XMode::InProcess => {
+                return Err(Error::unsupported(
+                    BACKEND,
+                    "input not expressible with the X keyboard map in-process (x_mode = InProcess)",
+                ))
+            }
+            Ok(Sent::Unmappable) => {
+                tracing::debug!("input not on the keymap; using xdotool");
+                return Ok(false);
+            }
+            Err(XFail::Unavailable(e)) if self.x_mode == XMode::Auto => {
+                tracing::debug!(error = %e, "in-process X unavailable; using xdotool");
+                return Ok(false);
+            }
+            Err(e) => return Err(e.into_error()),
+        };
+        while !rest.is_empty() {
+            while let Some(InputEvent::Pause(d)) = rest.first().copied() {
+                tokio::time::sleep(d).await;
+                rest.remove(0);
+            }
+            let cut = rest
+                .iter()
+                .position(|e| matches!(e, InputEvent::Pause(_)))
+                .unwrap_or(rest.len());
+            let tail = rest.split_off(cut);
+            let chunk = std::mem::replace(&mut rest, tail);
+            if chunk.is_empty() {
+                continue;
+            }
+            let left = deadline.saturating_duration_since(Instant::now());
+            self.x_call(
+                display.clone(),
+                left.max(Duration::from_secs(1)),
+                move |x| x.send(&chunk).map_err(XFail::Failed),
+            )
+            .await
+            .map_err(XFail::into_error)?;
+        }
+        Ok(true)
+    }
+
+    /// The screen (or `rect` of it) as an RGB frame, for callers that do not need PNG (e.g.
+    /// streaming with [`crate::frame::changed_region`]). Falls back to `import` + decode.
+    pub async fn capture_frame(&self, rect: Option<Rect>) -> Result<Frame> {
+        if self.x_enabled() {
+            let display = self.display_name().await?;
+            match self.x_capture(display, rect).await {
+                Ok(f) => return Ok(f),
+                Err(e) if self.x_mode == XMode::InProcess => return Err(e.into_error()),
+                Err(e) => {
+                    tracing::debug!(error = %e.into_error(), "in-process capture failed; using import")
+                }
+            }
+        }
+        let png = self.screenshot().await?.data;
+        let (width, height, rgba) =
+            tokio::task::spawn_blocking(move || crate::frame::decode_png_rgba(&png))
+                .await
+                .map_err(|e| Error::Config(format!("png task failed: {e}")))??;
+        let frame = Frame {
+            width,
+            height,
+            rgb: rgba
+                .chunks_exact(4)
+                .flat_map(|p| [p[0], p[1], p[2]])
+                .collect(),
+        };
+        Ok(match rect {
+            Some(r) => frame.crop(r),
+            None => frame,
+        })
+    }
+
+    /// Mapped top-level windows (bottom to top). In-process X only.
+    pub async fn windows(&self) -> Result<Vec<WindowInfo>> {
+        let display = self.display_name().await?;
+        self.x_call(display, self.cfg.command_timeout, |x| {
+            x.windows().map_err(XFail::Failed)
+        })
+        .await
+        .map_err(XFail::into_error)
+    }
+
+    /// Wait until a mapped top-level window whose name contains `name` (any window if `None`)
+    /// exists; polls with a short backoff (2 ms growing to 50 ms). In-process X only.
+    pub async fn wait_for_window(
+        &self,
+        name: Option<&str>,
+        timeout: Duration,
+    ) -> Result<WindowInfo> {
+        let deadline = Instant::now() + timeout;
+        let mut bo = Backoff::new(Duration::from_millis(50));
+        loop {
+            if let Some(w) = self
+                .windows()
+                .await?
+                .into_iter()
+                .rev()
+                .find(|w| name.is_none_or(|n| w.name.contains(n)))
+            {
+                return Ok(w);
+            }
+            if Instant::now() >= deadline {
+                return Err(Error::Timeout(
+                    timeout,
+                    format!("window {}", name.unwrap_or("(any)")),
+                ));
+            }
+            bo.wait().await;
+        }
+    }
+
+    /// PNG of one top-level window: the screen pixels under its rectangle (identical to cropping
+    /// a full screenshot). In-process X only.
+    pub async fn screenshot_window(&self, window: u32) -> Result<Screenshot> {
+        let w = self
+            .windows()
+            .await?
+            .into_iter()
+            .find(|w| w.id == window)
+            .ok_or_else(|| Error::NotFound(format!("no mapped top-level window 0x{window:x}")))?;
+        let display = self.display_name().await?;
+        let frame = self
+            .x_capture(display, Some(w.rect))
+            .await
+            .map_err(XFail::into_error)?;
+        encode_png(frame).await
     }
 }
 
@@ -952,6 +1361,7 @@ impl DarlingBackend {
                 &[],
                 Some(&log),
             )?;
+            let mut bo = Backoff::new(Duration::from_millis(20));
             loop {
                 if sock.exists() {
                     self.note(&format!(
@@ -971,7 +1381,7 @@ impl DarlingBackend {
                         format!("Xvfb :{n} did not create {}", sock.display()),
                     ));
                 }
-                tokio::time::sleep(Duration::from_millis(50)).await;
+                bo.wait().await;
             }
             n += 1;
         }
@@ -1001,7 +1411,17 @@ impl DarlingBackend {
             s.warmed = false;
             s.save(dir)?;
         }
-        // Cheap when darlingserver already runs (~0.4 s); also restarts it after a crash.
+        // Skip the warm-up (a `darling shell` round trip) when this session already warmed and
+        // darlingserver for the prefix is still running; otherwise it starts or restarts it.
+        let server_up = s.warmed
+            && self
+                .cfg
+                .resolved_prefix()
+                .is_some_and(|p| self.runner.darlingserver_alive(&p));
+        if server_up {
+            tracing::debug!("darlingserver running and session warm; skipping warm-up");
+            return Ok(());
+        }
         self.warm().await?;
         s.warmed = true;
         s.save(dir)?;
@@ -1091,6 +1511,7 @@ impl DarlingBackend {
                 .and_then(|t| t.lines().find_map(|l| parse_pid_marker(l, &token)))
         };
         let mut inner_pid = None;
+        let mut bo = Backoff::new(Duration::from_millis(25));
         loop {
             if let Some(p) = marker(&log) {
                 inner_pid = Some(p);
@@ -1114,7 +1535,7 @@ impl DarlingBackend {
                 );
                 break;
             }
-            tokio::time::sleep(Duration::from_millis(50)).await;
+            bo.wait().await;
         }
         let mut s = SessionState::load(dir);
         s.apps.insert(
@@ -1134,17 +1555,11 @@ impl DarlingBackend {
         if self.s_app_alive(app) {
             if let Some(pid) = app.inner_pid {
                 for sig in ["TERM", "KILL"] {
-                    let argv = kill_argv(&self.cfg.darling_bin, sig, pid);
-                    if let Err(e) = self
-                        .runner
-                        .run(&argv, &self.darling_env(), self.cfg.command_timeout)
-                        .await
-                    {
-                        tracing::warn!(error = %e, "darling kill failed");
-                    }
+                    self.signal_inner(pid, &app.executable_name, sig).await;
                     let deadline = Instant::now() + Duration::from_secs(3);
+                    let mut bo = Backoff::new(Duration::from_millis(50));
                     while Instant::now() < deadline && self.s_app_alive(app) {
-                        tokio::time::sleep(Duration::from_millis(100)).await;
+                        bo.wait().await;
                     }
                     if !self.s_app_alive(app) {
                         break;
@@ -1192,8 +1607,9 @@ impl DarlingBackend {
         if let Some(pid) = s.xvfb_pid.filter(|p| self.runner.is_alive(*p, "Xvfb")) {
             self.runner.signal(pid, libc::SIGTERM);
             let deadline = Instant::now() + Duration::from_secs(2);
+            let mut bo = Backoff::new(Duration::from_millis(20));
             while Instant::now() < deadline && self.runner.is_alive(pid, "Xvfb") {
-                tokio::time::sleep(Duration::from_millis(50)).await;
+                bo.wait().await;
             }
             if self.runner.is_alive(pid, "Xvfb") {
                 self.runner.signal(pid, libc::SIGKILL);
@@ -1678,6 +2094,305 @@ mod tests {
         assert!(argvs.contains(&sv(&["xdotool", "type", "--delay", "12", "--", "hi"])));
         // Terminate went through darling's /bin/kill with the reported pid.
         assert!(argvs.contains(&sv(&["darling", "shell", "/bin/kill", "-TERM", "30"])));
+    }
+
+    fn booted_with_x(
+        f: &Fixture,
+        mode: XMode,
+    ) -> (DarlingBackend, Arc<FakeRunner>, crate::xserver::FakeXServer) {
+        let runner = Arc::new(fake(f.cfg.x11_socket_dir.clone()));
+        let x = crate::xserver::FakeXServer::new();
+        let cfg = DarlingConfig {
+            x_mode: mode,
+            ..f.cfg.clone()
+        };
+        let b = DarlingBackend::with_runner(cfg, runner.clone()).with_x(Arc::new(x.clone()));
+        (b, runner, x)
+    }
+
+    fn xdotool_calls(r: &FakeRunner) -> usize {
+        r.argvs()
+            .iter()
+            .filter(|a| a[0] == "xdotool" || a[0] == "import")
+            .count()
+    }
+
+    #[tokio::test]
+    async fn in_process_x_input_and_screenshot() {
+        use crate::keymap::InputEvent as E;
+        let f = fixture();
+        let (b, runner, x) = booted_with_x(&f, XMode::Auto);
+        assert!(b.x_enabled());
+        // Not booted: same error as before, nothing sent.
+        assert!(b.tap(Point { x: 1.0, y: 1.0 }).await.is_err());
+        b.boot().await.unwrap();
+
+        b.tap(Point { x: 640.4, y: 435.6 }).await.unwrap();
+        b.type_text("aA").await.unwrap();
+        b.press_button("ctrl+a").await.unwrap();
+        b.swipe(Swipe {
+            from: Point { x: 0.0, y: 0.0 },
+            to: Point { x: 100.0, y: 50.0 },
+            duration: 0.0,
+        })
+        .await
+        .unwrap();
+        let key = |keycode, press| E::Key { keycode, press };
+        // x_focus_on_input (default): focus the window under the pointer first.
+        let focus = E::FocusUnderPointer;
+        let btn = |press| E::Button { button: 1, press };
+        // Default x_type_delay_ms = 0: no pauses.
+        assert_eq!(
+            x.events(),
+            [
+                E::Motion { x: 640, y: 436 },
+                focus,
+                btn(true),
+                btn(false),
+                focus,
+                key(38, true),
+                key(38, false),
+                key(50, true),
+                key(38, true),
+                key(38, false),
+                key(50, false),
+                focus,
+                key(37, true),
+                key(38, true),
+                key(38, false),
+                key(37, false),
+                E::Motion { x: 0, y: 0 },
+                focus,
+                btn(true),
+                E::Motion { x: 50, y: 25 },
+                E::Motion { x: 100, y: 50 },
+                btn(false),
+            ]
+        );
+        assert_eq!(xdotool_calls(&runner), 0, "{:?}", runner.argvs());
+
+        let shot = b.screenshot().await.unwrap();
+        assert_eq!((shot.width, shot.height), (1280, 800));
+        let (w, h, rgba) = crate::frame::decode_png_rgba(&shot.data).unwrap();
+        assert_eq!((w, h), (1280, 800));
+        assert_eq!(rgba, x.image().to_rgba());
+        let r = Rect {
+            x: 5,
+            y: 6,
+            width: 7,
+            height: 8,
+        };
+        assert_eq!(b.capture_frame(Some(r)).await.unwrap(), x.image().crop(r));
+        assert_eq!(xdotool_calls(&runner), 0);
+        // One connection, reused (with a liveness round trip) for every call.
+        assert_eq!(x.log.lock().unwrap().connects, [":4242"]);
+
+        // A character not on the keymap: the whole string goes to xdotool, nothing in-process.
+        let before = x.events().len();
+        b.type_text("a€").await.unwrap();
+        assert_eq!(x.events().len(), before);
+        assert!(runner
+            .argvs()
+            .contains(&sv(&["xdotool", "type", "--delay", "12", "--", "a€"])));
+        // Unknown keysym name: xdotool.
+        b.press_button("XF86AudioPlay").await.unwrap();
+        assert!(runner
+            .argvs()
+            .contains(&sv(&["xdotool", "key", "XF86AudioPlay"])));
+
+        // Dead cached connection: reconnect transparently.
+        x.log.lock().unwrap().fail_next = 1;
+        b.tap(Point { x: 1.0, y: 2.0 }).await.unwrap();
+        assert_eq!(x.log.lock().unwrap().connects.len(), 2);
+        assert_eq!(
+            x.events().last(),
+            Some(&E::Button {
+                button: 1,
+                press: false
+            })
+        );
+
+        // X server unreachable: Auto falls back to the tools.
+        x.log.lock().unwrap().refuse = true;
+        x.log.lock().unwrap().fail_next = 1; // kill the cached connection too
+        let n = xdotool_calls(&runner);
+        b.tap(Point { x: 3.0, y: 4.0 }).await.unwrap();
+        assert!(b.screenshot().await.is_ok());
+        assert_eq!(xdotool_calls(&runner), n + 2);
+        assert!(runner
+            .argvs()
+            .contains(&sv(&["xdotool", "mousemove", "3", "4", "click", "1"])));
+    }
+
+    /// Pauses (a timed swipe) are slept between X calls, not while holding the connection: a
+    /// screenshot during a swipe does not wait for the swipe to finish.
+    #[tokio::test]
+    async fn timed_swipe_releases_connection_between_moves() {
+        use crate::keymap::InputEvent as E;
+        let f = fixture();
+        let (b, _runner, x) = booted_with_x(&f, XMode::InProcess);
+        let b = Arc::new(b);
+        b.boot().await.unwrap();
+        let b2 = b.clone();
+        let t = Instant::now();
+        let swipe = tokio::spawn(async move {
+            b2.swipe(Swipe {
+                from: Point { x: 0.0, y: 0.0 },
+                to: Point { x: 60.0, y: 0.0 },
+                duration: 1.0,
+            })
+            .await
+        });
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        b.screenshot().await.unwrap();
+        // The screenshot did not wait for the 1 s swipe to finish.
+        assert!(!swipe.is_finished(), "screenshot waited {:?}", t.elapsed());
+        swipe.await.unwrap().unwrap();
+        assert!(t.elapsed() >= Duration::from_millis(950));
+        let ev = x.events();
+        assert!(!ev.iter().any(|e| matches!(e, E::Pause(_))));
+        assert_eq!(
+            ev.iter().filter(|e| matches!(e, E::Motion { .. })).count(),
+            61
+        );
+        assert_eq!(
+            ev.last(),
+            Some(&E::Button {
+                button: 1,
+                press: false
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn in_process_only_mode_reports_instead_of_falling_back() {
+        let f = fixture();
+        let (b, runner, x) = booted_with_x(&f, XMode::InProcess);
+        b.boot().await.unwrap();
+        x.log.lock().unwrap().refuse = true;
+        assert!(b.tap(Point { x: 1.0, y: 1.0 }).await.is_err());
+        assert!(b.screenshot().await.is_err());
+        x.log.lock().unwrap().refuse = false;
+        assert!(matches!(
+            b.type_text("€").await,
+            Err(Error::Unsupported { .. })
+        ));
+        assert_eq!(xdotool_calls(&runner), 0);
+        // Subprocess mode never touches the X connector.
+        let (b, runner, x) = booted_with_x(&f, XMode::Subprocess);
+        b.boot().await.unwrap();
+        b.tap(Point { x: 1.0, y: 1.0 }).await.unwrap();
+        assert!(x.log.lock().unwrap().connects.is_empty());
+        assert_eq!(xdotool_calls(&runner), 1);
+    }
+
+    #[tokio::test]
+    async fn windows_wait_and_window_screenshot() {
+        let f = fixture();
+        let (b, _runner, x) = booted_with_x(&f, XMode::Auto);
+        b.boot().await.unwrap();
+        let e = b
+            .wait_for_window(Some("Notes"), Duration::from_millis(30))
+            .await
+            .unwrap_err();
+        assert!(matches!(e, Error::Timeout(..)), "{e}");
+        let win = WindowInfo {
+            id: 0x20_0004,
+            name: "macbox Notes".into(),
+            rect: Rect {
+                x: 80,
+                y: 100,
+                width: 560,
+                height: 420,
+            },
+        };
+        let x2 = x.clone();
+        let w2 = win.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            x2.windows.lock().unwrap().push(w2);
+        });
+        let got = b
+            .wait_for_window(Some("Notes"), Duration::from_secs(5))
+            .await
+            .unwrap();
+        assert_eq!(got, win);
+        let shot = b.screenshot_window(win.id).await.unwrap();
+        let (w, h, rgba) = crate::frame::decode_png_rgba(&shot.data).unwrap();
+        assert_eq!((w, h), (560, 420));
+        assert_eq!(rgba, x.image().crop(win.rect).to_rgba());
+        assert!(matches!(
+            b.screenshot_window(1).await,
+            Err(Error::NotFound(_))
+        ));
+    }
+
+    /// When the app's host process is known, terminate signals it directly: no
+    /// `darling shell /bin/kill`.
+    #[tokio::test]
+    async fn terminate_signals_host_process_directly() {
+        let f = fixture();
+        let runner = Arc::new(fake(f.cfg.x11_socket_dir.clone()));
+        runner.inner_hosts.lock().unwrap().insert(30, 4242);
+        let b = DarlingBackend::with_runner(f.cfg.clone(), runner.clone());
+        b.boot().await.unwrap();
+        b.install(&artifact(
+            make_app(&f.work, "Hello.app", "dev.macbox.hello"),
+            None,
+        ))
+        .await
+        .unwrap();
+        b.launch("dev.macbox.hello").await.unwrap();
+        // The fake client "exits" once the host signal arrives.
+        let r2 = runner.clone();
+        let flip = tokio::spawn(async move {
+            loop {
+                if r2.signals.lock().unwrap().contains(&(4242, libc::SIGTERM)) {
+                    for a in r2.alive.lock().unwrap().iter().skip(1) {
+                        *a.lock().unwrap() = false;
+                    }
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        });
+        b.terminate("dev.macbox.hello").await.unwrap();
+        flip.await.unwrap();
+        assert!(!runner
+            .argvs()
+            .iter()
+            .any(|a| a.get(2).is_some_and(|x| x == "/bin/kill")));
+        assert_eq!(runner.signals.lock().unwrap()[0], (4242, libc::SIGTERM));
+    }
+
+    /// A second `boot` of a warm detached session skips the `darling shell` warm-up while
+    /// darlingserver runs, and warms again when it does not.
+    #[tokio::test]
+    async fn detached_boot_skips_warmup_when_server_runs() {
+        let f = fixture();
+        let state = f.work.join("state");
+        let runner = Arc::new(fake(f.cfg.x11_socket_dir.clone()));
+        let cfg = DarlingConfig {
+            state_dir: Some(state.clone()),
+            ..f.cfg.clone()
+        };
+        let new = || DarlingBackend::with_runner(cfg.clone(), runner.clone());
+        let warms = || {
+            runner
+                .argvs()
+                .iter()
+                .filter(|a| **a == argv::darling_warm(Path::new("darling")))
+                .count()
+        };
+        new().boot().await.unwrap();
+        assert_eq!(warms(), 1);
+        *runner.server_alive.lock().unwrap() = true;
+        new().boot().await.unwrap();
+        assert_eq!(warms(), 1);
+        assert!(new().status().await.unwrap().ready);
+        *runner.server_alive.lock().unwrap() = false;
+        new().boot().await.unwrap();
+        assert_eq!(warms(), 2);
     }
 
     #[tokio::test]

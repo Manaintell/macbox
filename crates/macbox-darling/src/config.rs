@@ -53,14 +53,57 @@ pub struct DarlingConfig {
     pub app_env: Vec<(String, String)>,
     /// Lines kept in the log ring buffer. Default 5000.
     pub log_capacity: usize,
-    /// Delay between characters for `type_text`, in milliseconds. Default 12.
+    /// Delay between characters for `type_text` through `xdotool type --delay`, in
+    /// milliseconds. Default 12 (xdotool then takes ~7.4 ms per character, measured).
     pub type_delay_ms: u32,
+    /// Per-character pause for in-process (XTEST) typing, in milliseconds (half after the key
+    /// press, half after the release, like xdotool). Default 0: the events are queued in the
+    /// X server in order, and a 100-character mixed-case/symbol string arrived intact in an
+    /// AppKit text field under Darling with 0 ms (E2B, 2026-12-10), in 1-2 ms instead of
+    /// ~740 ms. Raise it for an app that drops fast input.
+    pub x_type_delay_ms: u32,
+    /// In-process input gives X input focus to the top-level window under the pointer before a
+    /// click, drag, typing or key press (`SetInputFocus`, as a click-to-focus window manager
+    /// would; Xvfb has none, and Darling's AppKit only makes a window key/active on `FocusIn`,
+    /// see docs/DARLING.md). Default `true`.
+    pub x_focus_on_input: bool,
     /// Detached-session mode (`None` by default). When set, Xvfb and launched apps outlive the
     /// backend (and the process that created it), and the display, pids and app log files are
     /// recorded under this directory, so a *new* backend in a *new* process (one `macbox`
     /// command each) picks them up. `shutdown` stops them. See [`crate::session`];
     /// [`crate::session::default_state_dir`] is what the `macbox` CLI uses.
     pub state_dir: Option<PathBuf>,
+    /// How screenshots and input reach the X server. Default [`XMode::Auto`]: in-process
+    /// (`GetImage` + XTEST over one X connection, no child processes), falling back to
+    /// `import`/`xdotool` when the in-process path is unavailable. The environment variable
+    /// `MACBOX_DARLING_X` (`auto`, `inprocess`, `subprocess`) overrides it for
+    /// [`crate::DarlingBackend::new`].
+    pub x_mode: XMode,
+}
+
+/// See [`DarlingConfig::x_mode`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum XMode {
+    /// In-process, else the external tools.
+    #[default]
+    Auto,
+    /// In-process only (errors instead of falling back; for testing).
+    InProcess,
+    /// Always `import` / `xdotool` (the pre-0.2 behaviour).
+    Subprocess,
+}
+
+impl XMode {
+    /// Parse `auto` / `inprocess` / `subprocess` (case-insensitive; `in-process`, `x11`,
+    /// `tools` accepted too).
+    pub fn parse(s: &str) -> Option<XMode> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "auto" | "" => Some(XMode::Auto),
+            "inprocess" | "in-process" | "x11" | "xtest" => Some(XMode::InProcess),
+            "subprocess" | "tools" | "xdotool" => Some(XMode::Subprocess),
+            _ => None,
+        }
+    }
 }
 
 impl Default for DarlingConfig {
@@ -84,7 +127,10 @@ impl Default for DarlingConfig {
             app_env: Vec::new(),
             log_capacity: 5000,
             type_delay_ms: 12,
+            x_type_delay_ms: 0,
+            x_focus_on_input: true,
             state_dir: None,
+            x_mode: XMode::Auto,
         }
     }
 }
@@ -127,6 +173,15 @@ mod tests {
         assert_eq!(c.screen, (1280, 800, 24));
         assert_eq!(c.app_dir_in_prefix, "/Applications");
         assert!(c.display.is_none() && c.prefix.is_none());
+        assert_eq!(c.x_mode, XMode::Auto);
+    }
+
+    #[test]
+    fn x_mode_parse() {
+        assert_eq!(XMode::parse("Subprocess"), Some(XMode::Subprocess));
+        assert_eq!(XMode::parse("in-process"), Some(XMode::InProcess));
+        assert_eq!(XMode::parse(""), Some(XMode::Auto));
+        assert_eq!(XMode::parse("bogus"), None);
     }
 
     #[test]
