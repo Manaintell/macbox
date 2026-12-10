@@ -1,0 +1,13 @@
+menu: top=2 file=2 recent=2 save-key=s shift=1
+image: 64x64 view=64x64
+controls: label-sized=1 button=Apply check-type-ok=1 popup=Medium slider=25 entry=hello
+colors: blue.alpha=0.5 label=1 secondary=1 weight-font=1
+checkbox: on
+radio: Weekly
+slider: 60 progress=60
+apply: Applied Large / edited
+open recent: todo.md
+alert: buttons=2 response=cancel
+ticks=3
+READY
+quitting

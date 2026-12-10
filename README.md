@@ -241,7 +241,7 @@ in [docs/STATUS.md](docs/STATUS.md).
 - In E2B sandboxes with Darling (docs/DARLING.md, runtime/gui/NOTES.md, runtime/sdk/README.md):
   - the `darling` backend through the CLI and MCP;
   - headless AppKit apps on Xvfb, with clicks and typing;
-  - the clean-room `mac-cc` x86_64 toolchain (9 of 9 tests);
+  - the clean-room `mac-cc` x86_64 toolchain (17 of 17 tests, ~2,200 verified APIs);
   - a UIKit app on Darling's source-only UIKit receiving taps, through macbox's own input
     extension (runtime/ios/PLAN.md; 14 of 19 upstream UIKit tests pass).
 - The `macbox-host` daemon on a Mac without Xcode, over real TCP: uploads, incremental sync and

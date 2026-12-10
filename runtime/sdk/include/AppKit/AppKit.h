@@ -20,5 +20,14 @@
 #include <AppKit/NSScreen.h>
 #include <AppKit/NSMenu.h>
 #include <AppKit/NSApplication.h>
+#include <AppKit/NSLayoutConstraint.h>
+#include <AppKit/NSStackView.h>
+#include <AppKit/NSImage.h>
+#include <AppKit/NSScrollView.h>
+#include <AppKit/NSTableView.h>
+#include <AppKit/NSAlert.h>
+#include <AppKit/NSViewController.h>
+#include <AppKit/NSText.h>
+#include <AppKit/NSAttributedString.h>
 #endif
 #endif

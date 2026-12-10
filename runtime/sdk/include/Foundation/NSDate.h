@@ -12,6 +12,10 @@
 @property (class, readonly, copy) NSDate *distantFuture;
 @property (class, readonly, copy) NSDate *distantPast;
 - (instancetype)initWithTimeIntervalSinceNow:(NSTimeInterval)secs;
+- (instancetype)initWithTimeIntervalSince1970:(NSTimeInterval)secs;
+- (instancetype)initWithTimeIntervalSinceReferenceDate:(NSTimeInterval)ti;
+- (BOOL)isEqualToDate:(NSDate *)otherDate;
+@property (class, readonly) NSTimeInterval timeIntervalSinceReferenceDate;
 - (NSTimeInterval)timeIntervalSinceDate:(NSDate *)anotherDate;
 @property (readonly) NSTimeInterval timeIntervalSinceNow;
 @property (readonly) NSTimeInterval timeIntervalSince1970;

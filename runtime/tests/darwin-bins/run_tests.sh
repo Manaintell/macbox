@@ -4,15 +4,26 @@
 #
 # Usage: run_tests.sh [test-name ...]       (default: all)
 # Env:   BUILD_DIR   where binaries/outputs go (default: mktemp -d)
-#        MACBOX_SCREENSHOT=1  save an Xvfb screenshot of the AppKit test (needs ImageMagick `import`)
 #        RUN_TIMEOUT per-test timeout in seconds (default 90)
+#        GUI_HOLD    seconds a GUI test keeps its window up after READY (default 4)
 #
 # For each <name>.{c,m}: stdout must equal <name>.expected, the exit status
 # must equal <name>.exitcode, and an NSLog line matching <name>.log_regex (if
 # present) must appear on stdout or stderr; such lines are excluded from the diff.
+# Optional per-test files:
+#   <name>.flags  extra mac-cc flags (one line), e.g. "-fobjc-arc -framework AppKit"
+#   <name>.gui    marks a GUI test, lines "ready=<ERE>" and "min_colours=<n>". It runs
+#                 under Xvfb (-extension MIT-SHM, i.e. shared memory off) with
+#                 MACBOX_HOLD_SECONDS=$GUI_HOLD; once a stdout line matches `ready`
+#                 the root window is captured with ImageMagick `import`, and the test
+#                 fails unless the screenshot has at least min_colours distinct colours.
+# Default test list: hello files objc_foundation appkit_window, then every other
+# *.c / *.m here in name order.
 set -uo pipefail
 
 here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+# Build the compat libraries with -Werror here (they are -Wall only for users).
+export MACBOX_COMPAT_STRICT=1
 MAC_CC="${MAC_CC:-$here/../../scripts/mac-cc}"
 BUILD_DIR="${BUILD_DIR:-$(mktemp -d /tmp/macbox-darwin-bins.XXXXXX)}"
 RUN_TIMEOUT="${RUN_TIMEOUT:-90}"
@@ -36,6 +47,10 @@ echo "darling prewarm: $(( $(ms) - t0 )) ms"
 tests=("$@")
 if [[ ${#tests[@]} -eq 0 ]]; then
   tests=(hello files objc_foundation appkit_window)
+  for f in "$here"/*.c "$here"/*.m; do
+    n="$(basename "${f%.*}")"
+    [[ " ${tests[*]} " == *" $n "* ]] || tests+=("$n")
+  done
 fi
 
 xvfb_pid=""
@@ -100,6 +115,12 @@ if [[ $# -eq 0 ]]; then
   # 4. Links against Darling's libSystem (and libobjc), nothing else.
   check load_commands sh -c "'$OTOOL' -L '$tc/t' | tee /dev/stderr | grep -q '/usr/lib/libSystem.B.dylib'"
   # 5. mac-bundle writes MacboxTestBuild=true into Info.plist.
+  # 6. The compat library is force-loaded for AppKit links: the category that
+  #    supplies +[NSTextField labelWithString:] (absent from Darling) is in the binary.
+  printf '#import <AppKit/AppKit.h>\nint main(void){ @autoreleasepool { return [NSTextField labelWithString:@"x"] ? 0 : 1; } }\n' >"$tc/lbl.m"
+  check compat_appkit_linked sh -c "MACBOX_CC_VERBOSE=1 '$MAC_CC' -fobjc-arc -framework AppKit -o '$tc/lbl' '$tc/lbl.m' 2>&1 | grep -q 'force_load.*libmacbox_compat_appkit.a' && '$(dirname "$OBJDUMP")/llvm-nm' '$tc/lbl' | tee /dev/stderr | grep -q 'NSTextField(MacboxCompat) labelWithString:'"
+  # 7. ...and never for plain C links (no Foundation/AppKit, so nothing to add).
+  check compat_not_for_c sh -c "out=\$(MACBOX_CC_VERBOSE=1 '$MAC_CC' -o '$tc/t2' '$tc/t.c' 2>&1) && echo \"\$out\" && ! echo \"\$out\" | grep -q force_load"
   check bundle_plist sh -c "'$here/../../scripts/mac-bundle' '$tc/t' org.macbox.tc '$tc/T.app' >/dev/null && grep -A1 '<key>MacboxTestBuild</key>' '$tc/T.app/Contents/Info.plist' | tee /dev/stderr | grep -q '<true/>'"
 fi
 for name in "${tests[@]}"; do
@@ -112,6 +133,14 @@ for name in "${tests[@]}"; do
     objc_foundation) flags=(-fobjc-arc -framework Foundation) ;;
     appkit_window)   flags=(-fobjc-arc -framework AppKit) ;;
   esac
+  [[ -f "$here/$name.flags" ]] && read -r -a flags <"$here/$name.flags"
+  gui=0; ready_re=""; min_colours=3
+  if [[ -f "$here/$name.gui" ]]; then
+    gui=1
+    ready_re="$(sed -n 's/^ready=//p' "$here/$name.gui")"
+    min_colours="$(sed -n 's/^min_colours=//p' "$here/$name.gui")"
+    : "${min_colours:=3}"
+  fi
   args=()
   [[ "$name" == files ]] && args=("$DBUILD")
 
@@ -127,23 +156,34 @@ for name in "${tests[@]}"; do
   fi
   echo "  marker: __TEXT,__macbox_test present"
 
-  if [[ "$name" == appkit_window ]]; then
+  if (( gui )); then
     if ! ensure_display; then echo "SKIP: no DISPLAY and no Xvfb"; skip=$((skip+1)); results+=("SKIP $name"); continue; fi
+    if ! command -v import >/dev/null || ! command -v identify >/dev/null; then
+      echo "SKIP: GUI test needs ImageMagick (import, identify) for its screenshot check"
+      skip=$((skip+1)); results+=("SKIP $name (no ImageMagick)"); continue
+    fi
   fi
 
   start=$(ms)
-  if [[ "$name" == appkit_window && "${MACBOX_SCREENSHOT:-0}" == 1 ]]; then
-    MACBOX_HOLD_SECONDS=6 timeout "$RUN_TIMEOUT" darling shell "$DBUILD/$name" "${args[@]}" \
+  rm -f "$BUILD_DIR/$name.colors" "$BUILD_DIR/$name.png"
+  if (( gui )); then
+    MACBOX_HOLD_SECONDS="${GUI_HOLD:-4}" timeout "$RUN_TIMEOUT" darling shell "$DBUILD/$name" "${args[@]}" \
       </dev/null >"$BUILD_DIR/$name.out" 2>"$BUILD_DIR/$name.err" &
     rpid=$!
-    for _ in $(seq 1 300); do grep -q "window shown" "$BUILD_DIR/$name.out" 2>/dev/null && break; sleep 0.1; done
+    for _ in $(seq 1 600); do
+      grep -Eq "$ready_re" "$BUILD_DIR/$name.out" 2>/dev/null && break
+      kill -0 "$rpid" 2>/dev/null || break
+      sleep 0.1
+    done
     sleep 1.5
-    xwininfo -root -tree 2>/dev/null | grep -i 'macbox' | sed 's/^/  x11: /'
+    colors=0
     if import -window root "$BUILD_DIR/$name.png" 2>/dev/null; then
       colors=$(identify -format '%k' "$BUILD_DIR/$name.png" 2>/dev/null || echo 0)
-      echo "  screenshot: $BUILD_DIR/$name.png (distinct colours: $colors)"
-      echo "$colors" >"$BUILD_DIR/$name.colors"
+      echo "  screenshot: $BUILD_DIR/$name.png (distinct colours: $colors, need >= $min_colours)"
+    else
+      echo "  screenshot: FAILED (X capture failed)"
     fi
+    echo "$colors" >"$BUILD_DIR/$name.colors"
     wait "$rpid"; rc=$?
   else
     timeout "$RUN_TIMEOUT" darling shell "$DBUILD/$name" "${args[@]}" \
@@ -163,8 +203,11 @@ for name in "${tests[@]}"; do
   nslog_re='^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:.]+ [^ ]+\[[0-9]+:[0-9a-f]+\] '
   cmp_out="$BUILD_DIR/$name.out.nolog"
   grep -Ev "$nslog_re" "$BUILD_DIR/$name.out" >"$cmp_out"
-  if [[ -f "$BUILD_DIR/$name.colors" ]] && (( $(cat "$BUILD_DIR/$name.colors") < 3 )); then
-    ok=0; why+=("screenshot is blank ($(cat "$BUILD_DIR/$name.colors") colours)")
+  if (( gui )); then
+    if ! grep -Eq "$ready_re" "$BUILD_DIR/$name.out"; then ok=0; why+=("no READY line (/$ready_re/)"); fi
+    if (( $(cat "$BUILD_DIR/$name.colors") < min_colours )); then
+      ok=0; why+=("screenshot is blank ($(cat "$BUILD_DIR/$name.colors") colours < $min_colours)")
+    fi
   fi
   if [[ -f "$here/$name.log_regex" ]]; then
     if ! cat "$BUILD_DIR/$name.out" "$BUILD_DIR/$name.err" | grep -Eq -f "$here/$name.log_regex"; then

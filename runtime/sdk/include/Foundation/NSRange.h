@@ -12,6 +12,9 @@ NS_INLINE BOOL NSEqualRanges(NSRange a, NSRange b) { return (BOOL)(a.location ==
 @class NSString;
 __BEGIN_DECLS
 FOUNDATION_EXPORT NSString *NSStringFromRange(NSRange range);
+FOUNDATION_EXPORT NSRange NSRangeFromString(NSString *aString);
+FOUNDATION_EXPORT NSRange NSUnionRange(NSRange range1, NSRange range2);
+FOUNDATION_EXPORT NSRange NSIntersectionRange(NSRange range1, NSRange range2);
 __END_DECLS
 #endif
 #endif

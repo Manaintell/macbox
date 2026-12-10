@@ -1,0 +1,24 @@
+mkdir -p: 1 err=no
+write+read: 1 lines=2
+attributes: size=21 type=regular
+exists: file=1 dir=1 isDir=1 missing=0
+copy+move: 1 listing=moved.txt,notes
+subpaths: 4 remove missing: 0 error=1
+url: file=1 last=blob.bin ext=bin write=1 equal=1
+base64: AAEC+vv8bWI= roundtrip=1 sub=3
+web url: scheme=https host=example.com port=8443 path=/api/v1/items query=id=7&sort=asc fragment=top
+json: valid=1 roundtrip=1 keys=enabled,name,owner,ratio,tags,version
+json parsed: version=4 tags=mac/linux/darling owner-null=1 enabled=1
+json bad: nil=1 error=1
+defaults: launches=1 onboarded=1 zoom=2.5 theme=light recents=2 window.w=800 missing=1
+defaults removed: zoom=0.0
+standard defaults: v
+date: 2023-11-14T22:13:20Z parsed-equal=1
+calendar: 2023-11-14 22:13:20 weekday=3 month+20d=12 startOfDay=2023-11-14T00:00:00Z
+date styles: 11/14/23 | Nov 14, 2023 | November 14, 2023 | Tuesday, November 14, 2023
+number: decimal=1,234,567.89 percent=25% parsed=0.5
+number styles: currency=$1,234.50 scientific=1.23E4 spellout=forty-two
+interval: 1728000 later=1
+uuid: len=36 roundtrip=1
+process: args>=1:1 cpus>0:1 pid>0:1 bundle-path=1
+cleanup: 1 gone=1

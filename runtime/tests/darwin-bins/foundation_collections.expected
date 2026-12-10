@@ -1,0 +1,25 @@
+literals: count=5 second=2.5 bool=1 char=c sum=7
+subscript: first=10 last=appended answer=42 ratio=0.75 list1=b nested=yes
+boxed: boxed C string len=14
+string: trimmed=[The quick brown fox jumps over the lazy dog] words=9 contains=1 ci=1
+string: upper=THE QUICK cap=Hello World
+string: replaced=The quick br0wn f0x jumps over the lazy dog
+mutable: [a+b+c] replaced=2
+lines=3 numeric-compare=1
+path: last=report.final.json ext=json base=report.final dir=/tmp/macbox comps=4
+percent: a%20b&c=d/%C3%A9 back=a b&c=d/é
+format: obj| 3.14|007|ab  |99|1
+encoding: bytes=6 roundtrip=héllo
+sort: byName=apple($2),bread($4),cherry($9),pear($3) byPriceDesc=cherry($9),bread($4),pear($3),apple($2)
+filter: cheap=pear($3),apple($2) red=apple($2),cherry($9) b=banana,blueberry
+kvc: names=pear,apple,bread,cherry sum=18 max=9
+indexset: pricey=2..3 count=3 first=3 last=5 has4=1 has2=0 subset=bread($4),cherry($9)
+array: reverse=321 edit=a,z,d,e sub=z,d idx=3
+dict: keysByValue=pear,apple,fig inStock=apple,fig
+set: sum=17 a=3 inter=2,3 bag.x=3 has3=1
+regex: matches=2 user=Bob host=Example replaced=contact: <Bob>, <amy>
+attributed: Hello World len=11 bold=1 range={6, 5}
+values: range={3, 4} union={1, 5} null=1
+caught: NSRangeException
+finally ran
+raised: NSInvalidArgumentException reason=bad value 7

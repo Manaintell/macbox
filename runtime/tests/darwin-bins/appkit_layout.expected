@@ -1,0 +1,14 @@
+constraint api: first=1 attr=3 active=0
+viewDidLoad called=1 window content is vc view=1
+root      x=0 y=0 w=480 h=320
+banner    x=0 y=280 w=480 h=40
+stack     x=24 y=121 w=275 h=139
+badge     x=416 y=16 w=48 h=24
+checks: banner-full-width=1 banner-at-top=1 stack-below-banner=1 stack-left=24
+checks: title-top-left=1 buttons-in-row=1 save-right-of-cancel=1 badge-corner=1
+checks: arranged=5 nonzero-labels=1
+after resize: root w=560 banner w=560 badge x=496
+save clicked: status=Saved
+restored: root w=480 badge x=416
+READY
+quitting

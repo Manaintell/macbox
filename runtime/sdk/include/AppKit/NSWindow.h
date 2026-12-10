@@ -3,7 +3,7 @@
 #define _MACBOX_NSWINDOW_H
 #include <AppKit/NSResponder.h>
 #include <AppKit/NSEvent.h>
-@class NSView, NSColor, NSScreen, NSWindowController;
+@class NSView, NSColor, NSScreen, NSWindowController, NSViewController;
 typedef NS_OPTIONS(NSUInteger, NSWindowStyleMask) {
     NSWindowStyleMaskBorderless = 0, NSWindowStyleMaskTitled = 1 << 0,
     NSWindowStyleMaskClosable = 1 << 1, NSWindowStyleMaskMiniaturizable = 1 << 2,
@@ -47,6 +47,24 @@ typedef NSString *NSNotificationName;
 - (NSRect)contentRectForFrameRect:(NSRect)frameRect;
 - (NSRect)frameRectForContentRect:(NSRect)contentRect;
 - (void)center;
+- (void)setFrame:(NSRect)frameRect display:(BOOL)displayFlag animate:(BOOL)animateFlag;
+- (void)setFrameTopLeftPoint:(NSPoint)point;
+- (NSPoint)cascadeTopLeftFromPoint:(NSPoint)topLeftPoint;
+- (BOOL)setFrameAutosaveName:(NSString *)name;
+@property NSSize minSize;
+@property NSSize maxSize;
+@property BOOL hasShadow;
+@property BOOL ignoresMouseEvents;
+@property (strong) NSView *initialFirstResponder;
+@property (readonly, getter=isZoomed) BOOL zoomed;
+- (void)zoom:(id)sender;
+@property (readonly, strong) __kindof NSWindowController *windowController;
+/* macbox compat: Darling's NSWindow has no content view controller. The setter
+ * installs viewController.view as the content view and keeps a strong reference. */
+@property (strong) NSViewController *contentViewController;
++ (instancetype)windowWithContentViewController:(NSViewController *)contentViewController;
+/* macbox compat: runs the compat Auto Layout pass on the content view now. */
+- (void)layoutIfNeeded;
 - (void)makeKeyAndOrderFront:(id)sender;
 - (void)orderFront:(id)sender;
 - (void)orderFrontRegardless;

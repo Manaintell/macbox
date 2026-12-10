@@ -26,5 +26,26 @@
 #include <Foundation/NSTimer.h>
 #include <Foundation/NSThread.h>
 #include <Foundation/NSProcessInfo.h>
+#include <Foundation/NSSet.h>
+#include <Foundation/NSIndexSet.h>
+#include <Foundation/NSURL.h>
+#include <Foundation/NSPathUtilities.h>
+#include <Foundation/NSFileManager.h>
+#include <Foundation/NSUserDefaults.h>
+#include <Foundation/NSJSONSerialization.h>
+#include <Foundation/NSOperation.h>
+#include <Foundation/NSFormatter.h>
+#include <Foundation/NSLocale.h>
+#include <Foundation/NSUUID.h>
+#include <Foundation/NSBundle.h>
+#include <Foundation/NSException.h>
+#include <Foundation/NSNull.h>
+#include <Foundation/NSPredicate.h>
+#include <Foundation/NSKeyValueCoding.h>
+#include <Foundation/NSRegularExpression.h>
+#include <Foundation/NSAttributedString.h>
+#include <Foundation/NSLock.h>
+#include <Foundation/NSURLRequest.h>
+#include <dispatch/dispatch.h>
 #endif
 #endif

@@ -1,0 +1,8 @@
+table: columns=3 rows=5 col0=title header=Priority
+delegate selection: Selected: Write report (P2)
+selected: row=2 count=1
+after add: rows=6 first=Fix login bug done=1
+filtered: rows=3
+ticks=3 first=Fix login bug (3) notifications>=1:1
+READY
+quitting

@@ -1,0 +1,12 @@
+blocks: add(1)=11 copied(2)=12 chain=12
+group: waited=0 count=8 sum=204
+semaphore: wait=0 background=1
+serial: order=01234 label=org.macbox.serial
+barrier: saw=4
+apply: sum=45 once=1
+counter: 100
+operations: first,second,third finished=1
+observed: note:v1 note:v2 value:0->3 value:3->4 blockNotes=1
+url load: wait=0 body=payload loaded in the background
+main: after,hop-main=1,timer3 sourceFires=3
+main queue drained, exiting

@@ -104,6 +104,35 @@ if (( link )); then
   )
   # clang's Darwin driver adds -lSystem and "-platform_version macos <min> <min>"
   # itself (verified with MACBOX_CC_VERBOSE / -### and llvm-otool -l).
+
+  # macbox compat libraries (runtime/sdk/compat): clean-room categories for public
+  # API Darling lacks (e.g. +[NSTextField labelWithString:], Auto Layout anchors).
+  # Linked with -force_load (they hold only categories) when the link names
+  # Foundation, AppKit or Cocoa. MACBOX_NO_COMPAT=1 skips them.
+  want_fw=0; want_ak=0; want_cocoa=0; prev=""
+  for a in "$@"; do
+    fw=""
+    [[ "$prev" == -framework ]] && fw="$a"
+    case "$a" in -Wl,-framework,*) fw="${a#-Wl,-framework,}" ;; esac
+    case "$fw" in Foundation) want_fw=1 ;; AppKit) want_fw=1; want_ak=1 ;; Cocoa) want_fw=1; want_ak=1; want_cocoa=1 ;; esac
+    prev="$a"
+  done
+  # Darling's Cocoa.framework links AppKit and Foundation but does not re-export
+  # them (no LC_REEXPORT_DYLIB, checked with llvm-otool -l), so on its own
+  # -framework Cocoa leaves every AppKit symbol undefined -- including those the
+  # compat library needs. Name the two frameworks it re-exports on macOS.
+  (( want_cocoa )) && args+=(-framework AppKit -framework Foundation)
+  # An SDK copy without compat/ links as before; one with it must build it (a
+  # missing compat category would only fail at run time, as an unrecognized selector).
+  if (( want_fw )) && [[ "${MACBOX_NO_COMPAT:-0}" != 1 && -f "$SDK/compat/build.sh" ]]; then
+    export MACBOX_MAC_CC="$self_dir/$(basename "${BASH_SOURCE[0]}")"
+    if (( want_ak )); then
+      lib="$(bash "$SDK/compat/build.sh" --print-lib appkit)" || die "compat build failed"
+      args+=("-Wl,-force_load,$lib")
+    fi
+    lib="$(bash "$SDK/compat/build.sh" --print-lib foundation)" || die "compat build failed"
+    args+=("-Wl,-force_load,$lib")
+  fi
 fi
 
 if [[ "${MACBOX_CC_VERBOSE:-0}" == 1 ]]; then

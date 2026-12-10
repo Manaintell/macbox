@@ -1,0 +1,1 @@
+-fobjc-arc -framework AppKit

@@ -27,11 +27,21 @@ typedef signed char BOOL;
 #define YES ((BOOL)1)
 #define NO  ((BOOL)0)
 #endif
+/* As on Darwin, nil/Nil are null *pointers* (not (id)0), so `error:nil` can be
+ * passed to an NSError ** parameter without a warning. */
 #ifndef nil
-#define nil ((id)0)
+#ifdef __cplusplus
+#define nil __null
+#else
+#define nil ((void *)0)
+#endif
 #endif
 #ifndef Nil
-#define Nil ((Class)0)
+#ifdef __cplusplus
+#define Nil __null
+#else
+#define Nil ((void *)0)
+#endif
 #endif
 
 #define OBJC_EXPORT extern __attribute__((visibility("default")))

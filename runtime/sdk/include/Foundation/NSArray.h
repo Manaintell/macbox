@@ -2,7 +2,7 @@
 #ifndef _MACBOX_FOUNDATION_NSARRAY_H
 #define _MACBOX_FOUNDATION_NSARRAY_H
 #include <Foundation/NSObject.h>
-@class NSString, NSIndexSet;
+@class NSString, NSIndexSet, NSPredicate, NSSortDescriptor, NSURL;
 
 @interface NSArray<__covariant ObjectType> : NSObject <NSCopying, NSMutableCopying, NSSecureCoding, NSFastEnumeration>
 @property (readonly) NSUInteger count;
@@ -25,13 +25,25 @@
 - (NSArray<ObjectType> *)arrayByAddingObjectsFromArray:(NSArray<ObjectType> *)otherArray;
 - (NSString *)componentsJoinedByString:(NSString *)separator;
 - (NSArray<ObjectType> *)subarrayWithRange:(NSRange)range;
+- (void)getObjects:(ObjectType __unsafe_unretained [])objects range:(NSRange)range;
+- (NSArray<ObjectType> *)objectsAtIndexes:(NSIndexSet *)indexes;
+- (NSUInteger)indexOfObject:(ObjectType)anObject inRange:(NSRange)range;
+- (NSUInteger)indexOfObjectIdenticalTo:(ObjectType)anObject;
+- (ObjectType)firstObjectCommonWithArray:(NSArray<ObjectType> *)otherArray;
+- (NSArray<ObjectType> *)sortedArrayUsingDescriptors:(NSArray<NSSortDescriptor *> *)sortDescriptors;
+- (NSArray<ObjectType> *)sortedArrayWithOptions:(NSSortOptions)opts usingComparator:(NSComparator NS_NOESCAPE)cmptr;
+- (NSArray<ObjectType> *)filteredArrayUsingPredicate:(NSPredicate *)predicate;
 - (NSArray<ObjectType> *)sortedArrayUsingSelector:(SEL)comparator;
 - (NSArray<ObjectType> *)sortedArrayUsingComparator:(NSComparator NS_NOESCAPE)cmptr;
 - (NSEnumerator<ObjectType> *)objectEnumerator;
 - (NSEnumerator<ObjectType> *)reverseObjectEnumerator;
 - (void)makeObjectsPerformSelector:(SEL)aSelector;
 - (void)enumerateObjectsUsingBlock:(void (NS_NOESCAPE ^)(ObjectType obj, NSUInteger idx, BOOL *stop))block;
+- (void)enumerateObjectsWithOptions:(NSEnumerationOptions)opts usingBlock:(void (NS_NOESCAPE ^)(ObjectType obj, NSUInteger idx, BOOL *stop))block;
 - (NSUInteger)indexOfObjectPassingTest:(BOOL (NS_NOESCAPE ^)(ObjectType obj, NSUInteger idx, BOOL *stop))predicate;
+- (NSIndexSet *)indexesOfObjectsPassingTest:(BOOL (NS_NOESCAPE ^)(ObjectType obj, NSUInteger idx, BOOL *stop))predicate;
+- (BOOL)writeToFile:(NSString *)path atomically:(BOOL)useAuxiliaryFile;
++ (NSArray<ObjectType> *)arrayWithContentsOfFile:(NSString *)path;
 - (BOOL)isEqualToArray:(NSArray<ObjectType> *)otherArray;
 @end
 
@@ -50,5 +62,15 @@
 - (void)setObject:(ObjectType)obj atIndexedSubscript:(NSUInteger)idx;
 - (void)sortUsingSelector:(SEL)comparator;
 - (void)sortUsingComparator:(NSComparator NS_NOESCAPE)cmptr;
+- (void)sortWithOptions:(NSSortOptions)opts usingComparator:(NSComparator NS_NOESCAPE)cmptr;
+- (void)sortUsingDescriptors:(NSArray<NSSortDescriptor *> *)sortDescriptors;
+- (void)filterUsingPredicate:(NSPredicate *)predicate;
+- (void)removeObjectsInArray:(NSArray<ObjectType> *)otherArray;
+- (void)removeObjectsInRange:(NSRange)range;
+- (void)removeObjectsAtIndexes:(NSIndexSet *)indexes;
+- (void)removeObjectIdenticalTo:(ObjectType)anObject;
+- (void)insertObjects:(NSArray<ObjectType> *)objects atIndexes:(NSIndexSet *)indexes;
+- (void)replaceObjectsInRange:(NSRange)range withObjectsFromArray:(NSArray<ObjectType> *)otherArray;
+- (void)setArray:(NSArray<ObjectType> *)otherArray;
 @end
 #endif
