@@ -1,0 +1,340 @@
+{
+  "scenario": "electron-todo",
+  "description": "Electron todo app built with `macbox build` (electron-builder --linux dir) and driven via `macbox --backend electron mcp`: add 3 items, assert \"Items: 3\" and the texts in ui_tree; plus an unsigned macOS .app built on Linux with a Mach-O main executable.",
+  "attempt": 1,
+  "status": "pass",
+  "passed": true,
+  "assertions": [
+    {
+      "name": "node/npm and Electron libraries installed",
+      "passed": true,
+      "expected": 0,
+      "actual": {
+        "code": 0,
+        "out": "v22.24.0\n10.9.9"
+      }
+    },
+    {
+      "name": "npm install (electron, electron-builder) succeeds",
+      "passed": true,
+      "expected": 0,
+      "actual": {
+        "code": 0,
+        "out": "npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3\nnpm notice To update run: npm install -g npm@12.2.3\nnpm notice\n"
+      }
+    },
+    {
+      "name": "macbox build (linux) exits 0",
+      "passed": true,
+      "expected": 0,
+      "actual": {
+        "code": 0,
+        "err": ""
+      }
+    },
+    {
+      "name": "build artifact is a linux*-unpacked directory",
+      "passed": true,
+      "expected": ".../dist/linux-unpacked",
+      "actual": "/home/user/evaltodo/dist/linux-unpacked"
+    },
+    {
+      "name": "the unpacked build contains an ELF executable",
+      "passed": true,
+      "expected": "ELF executable",
+      "actual": "rpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=0c2d8e22ef5f2efb220631be0f0689b3e660b2e9, not stripped\n/home/user/evaltodo/dist/linux-unpacked/eval-todo:               ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=67c76173a2c42fd6e376bb9bbe31fe85809c7670, not stripped\n"
+    },
+    {
+      "name": "MCP session produced a transcript",
+      "passed": true,
+      "expected": "transcript",
+      "actual": null
+    },
+    {
+      "name": "mcp boot succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Booted. Status:\n{\n  \"backend\": \"electron\",\n  \"platform\": \"linux\",\n  \"ready\": true,\n  \"detail\": \"display :99 (Xvfb, ours)\"\n}"
+      }
+    },
+    {
+      "name": "mcp install succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Installed /home/user/evaltodo/dist/linux-unpacked (linux). Next: `launch` with the app's bundle id."
+      }
+    },
+    {
+      "name": "mcp launch succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Launched dev.macbox.evaltodo. Take a `screenshot` to see it."
+      }
+    },
+    {
+      "name": "ui_tree shows the \"New todo\" input",
+      "passed": true,
+      "expected": "label \"New todo\"",
+      "actual": "UI tree: 12 of 13 nodes shown (points).\n{\"center\":[450.0,306.5],\"children\":[{\"center\":[450.0,47.0],\"children\":[{\"center\":[66.3,47.0],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,32.0,68.6,30.0],\"label\":\"Todo\",\"role\":\"StaticText\"}],\"frame\":[32.0,32.0,836.0,30.0],\"label\":\"Todo\",\"role\":\"heading\"},{\"center\":[222.0,98.5],\"children\":[{\"frame\":[42.0,88.0,360.0,21.0],\"role\":\"generic\"}],\"frame\":[32.0,78.0,380.0,41.0],\"label\":\"New todo\",\"role\":\"textbox\"},{\"center\":[455.4,98.5],\"children\":[{\"center\":[455.4,98.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox"
+    },
+    {
+      "name": "ui_tree shows the \"Add\" button",
+      "passed": true,
+      "expected": "button \"Add\"",
+      "actual": "UI tree: 12 of 13 nodes shown (points).\n{\"center\":[450.0,306.5],\"children\":[{\"center\":[450.0,47.0],\"children\":[{\"center\":[66.3,47.0],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,32.0,68.6,30.0],\"label\":\"Todo\",\"role\":\"StaticText\"}],\"frame\":[32.0,32.0,836.0,30.0],\"label\":\"Todo\",\"role\":\"heading\"},{\"center\":[222.0,98.5],\"children\":[{\"frame\":[42.0,88.0,360.0,21.0],\"role\":\"generic\"}],\"frame\":[32.0,78.0,380.0,41.0],\"label\":\"New todo\",\"role\":\"textbox\"},{\"center\":[455.4,98.5],\"children\":[{\"center\":[455.4,98.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox"
+    },
+    {
+      "name": "ui_tree shows \"Items: 0\" before input",
+      "passed": true,
+      "expected": "Items: 0",
+      "actual": null
+    },
+    {
+      "name": "mcp shot_launched succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Screenshot 900x613 px (image/png, 10368 bytes). tap/swipe use device points, not these pixels; use `ui_tree` for exact coordinates."
+      }
+    },
+    {
+      "name": "mcp focus_1 succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Tapped textbox \"New todo\" at (222, 98.5)."
+      }
+    },
+    {
+      "name": "mcp type_1 succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Typed 8 characters."
+      }
+    },
+    {
+      "name": "mcp add_1 succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Tapped button \"Add\" at (455.4296875, 98.5)."
+      }
+    },
+    {
+      "name": "mcp focus_2 succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Tapped textbox \"New todo\" at (222, 98.5)."
+      }
+    },
+    {
+      "name": "mcp type_2 succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Typed 12 characters."
+      }
+    },
+    {
+      "name": "mcp add_2 succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Tapped button \"Add\" at (455.4296875, 98.5)."
+      }
+    },
+    {
+      "name": "mcp focus_3 succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Tapped textbox \"New todo\" at (222, 98.5)."
+      }
+    },
+    {
+      "name": "mcp type_3 succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Typed 11 characters."
+      }
+    },
+    {
+      "name": "mcp add_3 succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Tapped button \"Add\" at (455.4296875, 98.5)."
+      }
+    },
+    {
+      "name": "ui_tree shows \"Items: 3\"",
+      "passed": true,
+      "expected": "Items: 3",
+      "actual": "Items: 3"
+    },
+    {
+      "name": "ui_tree lists \"Buy milk\"",
+      "passed": true,
+      "expected": "Buy milk",
+      "actual": true
+    },
+    {
+      "name": "ui_tree lists \"Walk the dog\"",
+      "passed": true,
+      "expected": "Walk the dog",
+      "actual": true
+    },
+    {
+      "name": "ui_tree lists \"Ship macbox\"",
+      "passed": true,
+      "expected": "Ship macbox",
+      "actual": true
+    },
+    {
+      "name": "mcp shot_after succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Screenshot 900x613 px (image/png, 16855 bytes). tap/swipe use device points, not these pixels; use `ui_tree` for exact coordinates."
+      }
+    },
+    {
+      "name": "screenshot changed after adding items (> 1000 px)",
+      "passed": true,
+      "expected": "> 1000",
+      "actual": 5233
+    },
+    {
+      "name": "app console log has the 3 ADD lines",
+      "passed": true,
+      "expected": [
+        "ADD Buy milk",
+        "ADD Walk the dog",
+        "ADD Ship macbox"
+      ],
+      "actual": "ng a mailbox from it.\n[stderr] main: [6780:1210/151043.177572:ERROR:one_copy_raster_buffer_provider.cc(348)] Creation of StagingBuffer's SharedImage failed.\n[stderr] main: [6780:1210/151043.177758:ERROR:shared_image_interface_proxy.cc(134)] Buffer handle is null. Not creating a mailbox from it.\n[stderr] main: [6780:1210/151043.177783:ERROR:one_copy_raster_buffer_provider.cc(348)] Creation of StagingBuffer's SharedImage failed.\n2026-12-10T15:10:43.771Z [log] renderer: ADD Buy milk\n2026-12-10T15:10:44.914Z [log] renderer: ADD Walk the dog\n2026-12-10T15:10:46.047Z [log] renderer: ADD Ship macbox\n"
+    },
+    {
+      "name": "mcp terminate succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Terminated dev.macbox.evaltodo."
+      }
+    },
+    {
+      "name": "mcp shutdown succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": {
+        "error": null,
+        "text": "Device shut down."
+      }
+    },
+    {
+      "name": "macbox build --platform macos exits 0",
+      "passed": true,
+      "expected": 0,
+      "actual": {
+        "code": 0,
+        "err": ""
+      }
+    },
+    {
+      "name": "macOS artifact is an .app",
+      "passed": true,
+      "expected": "*.app",
+      "actual": "/home/user/evaltodo/dist/mac-arm64/EvalTodo.app"
+    },
+    {
+      "name": "the .app main executable is Mach-O (x86_64 or arm64)",
+      "passed": true,
+      "expected": "Mach-O 64-bit x86_64|arm64 executable",
+      "actual": "exe=EvalTodo\n/home/user/evaltodo/dist/mac-arm64/EvalTodo.app/Contents/MacOS/EvalTodo: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>\n/home/user/evaltodo/dist/mac-arm64/EvalTodo.app/../../EvalTodo-1.0.0-arm64-mac.zip"
+    },
+    {
+      "name": "the .app is unsigned (no _CodeSignature)",
+      "passed": true,
+      "expected": "no _CodeSignature",
+      "actual": null
+    }
+  ],
+  "timings_ms": {
+    "total": 162738,
+    "install_node_and_libs": 77482,
+    "npm_install": 22450,
+    "macbox_build_linux": 6135,
+    "mcp_session_electron": 4625,
+    "mcp_flow": 7796,
+    "macbox_build_macos": 46791
+  },
+  "rss_mb": 465,
+  "top_rss": [
+    {
+      "comm": "mldr",
+      "rss_mb": 71
+    },
+    {
+      "comm": "darlingserver",
+      "rss_mb": 27
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 24
+    },
+    {
+      "comm": "envd",
+      "rss_mb": 24
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 13
+    },
+    {
+      "comm": "systemd",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 10
+    }
+  ],
+  "notes": [
+    "node v22.24.0 / npm 10.9.9",
+    "macOS artifact: /home/user/evaltodo/dist/mac-arm64/EvalTodo.app; exe=EvalTodo | /home/user/evaltodo/dist/mac-arm64/EvalTodo.app/Contents/MacOS/EvalTodo: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE> | /home/user/evaltodo/dist/mac-arm64/EvalTodo.app/../../EvalTodo-1.0.0-arm64-mac.zip"
+  ],
+  "skip_reason": null,
+  "error": null,
+  "artifacts": [
+    "evals/results/2026-12-10T15-06-57Z/electron-todo/attempt-1/mcp-electron-transcript.json",
+    "evals/results/2026-12-10T15-06-57Z/electron-todo/attempt-1/mcp-electron-server-stderr.log",
+    "evals/results/2026-12-10T15-06-57Z/electron-todo/attempt-1/01-launched.png",
+    "evals/results/2026-12-10T15-06-57Z/electron-todo/attempt-1/02-three-items.png",
+    "evals/results/2026-12-10T15-06-57Z/electron-todo/attempt-1/ui_tree-after.txt"
+  ]
+}

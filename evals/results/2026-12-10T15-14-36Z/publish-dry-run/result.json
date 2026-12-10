@@ -1,0 +1,169 @@
+{
+  "scenario": "publish-dry-run",
+  "description": "`macbox publish --dry-run` on a synthetic .app (real arm64 iOS Mach-O, self-signed p12, synthetic profile): an .ipa with Payload/<App>.app/Assets.car is written and signed by rcodesign and the signed-ipa preflight runs; with the self-signed p12 it must exit 0 or stop only on signer-not-apple.",
+  "attempt": 1,
+  "status": "pass",
+  "passed": true,
+  "assertions": [
+    {
+      "name": "arm64 iOS Mach-O linked on Linux",
+      "passed": true,
+      "expected": "Mach-O 64-bit arm64 executable",
+      "actual": "EvalApp: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>"
+    },
+    {
+      "name": "fixtures prepared (bundle, icon, p12, profile)",
+      "passed": true,
+      "expected": 0,
+      "actual": ".pem\n-rw-r--r-- 1 user user      227 Dec 10 15:15 libSystem.tbd\n-rw-r--r-- 1 user user      114 Dec 10 15:15 main.c\n-rw-r--r-- 1 user user      528 Dec 10 15:16 main.o\n-rw-r--r-- 1 user user     1128 Dec 10 15:15 profile.plist\n-rwxr-xr-x 1 user user 29775664 Dec 10 15:16 rcodesign\n-rw-r--r-- 1 user user 10704555 Dec 10 15:16 rcs.tgz\n-rw-r--r-- 1 user user      267 Dec 10 15:15 xcode-identity.json\n"
+    },
+    {
+      "name": "publish --dry-run ends as expected (exit 0, or stopped at ipa preflight by signer-not-apple only)",
+      "passed": true,
+      "expected": "exit 0 | ipa preflight stop with only signer-not-apple",
+      "actual": "stopped at ipa preflight: signer-not-apple only"
+    },
+    {
+      "name": "the .app preflight ran (report line, or its findings logged)",
+      "passed": true,
+      "expected": ".app preflight findings",
+      "actual": "2026-12-10T15:16:06.665397Z  INFO Info.plist has no CFBundleIconName; apps built with the iOS 11+ SDK must supply icons in an asset catalog (ITMS-90713) code=icon-name-missing severity=Error"
+    },
+    {
+      "name": "packaging was reached (\"packaged App Store ipa\")",
+      "passed": true,
+      "expected": "packaged App Store ipa",
+      "actual": null
+    },
+    {
+      "name": "no upload attempted (report says skipped, or stopped before upload)",
+      "passed": true,
+      "expected": "upload skipped / before upload",
+      "actual": null
+    },
+    {
+      "name": "no network / App Store Connect key was needed",
+      "passed": true,
+      "expected": "no ASC key error",
+      "actual": null
+    },
+    {
+      "name": "EvalApp.ipa was written",
+      "passed": true,
+      "expected": "zip",
+      "actual": "zip"
+    },
+    {
+      "name": "ipa has Payload/EvalApp.app/Assets.car",
+      "passed": true,
+      "expected": "Payload/EvalApp.app/Assets.car",
+      "actual": null
+    },
+    {
+      "name": "ipa has embedded.mobileprovision",
+      "passed": true,
+      "expected": "embedded.mobileprovision",
+      "actual": null
+    },
+    {
+      "name": "ipa has _CodeSignature/CodeResources (rcodesign signed the bundle)",
+      "passed": true,
+      "expected": "_CodeSignature/CodeResources",
+      "actual": null
+    },
+    {
+      "name": "Info.plist got CFBundleIconName",
+      "passed": true,
+      "expected": "AppIcon (any)",
+      "actual": "AppIcon"
+    },
+    {
+      "name": "Info.plist stamped with DT* keys from the Xcode identity",
+      "passed": true,
+      "expected": "DTXcode=2610 DTSDKName=iphoneos26.1",
+      "actual": {
+        "dtx": "2610",
+        "sdk": "iphoneos26.1"
+      }
+    },
+    {
+      "name": "ITSAppUsesNonExemptEncryption=false set",
+      "passed": true,
+      "expected": "False",
+      "actual": "False"
+    },
+    {
+      "name": "the executable carries a CMS signature",
+      "passed": true,
+      "expected": "cms present",
+      "actual": "- slot: Entitlements (5)\n        - slot: DER Entitlements (7)\n        - slot: CMS Signature (65536)\n          identifier: dev.macbox.evalapp\n          team_name: EVALTEAM01\n          - 'Entitlements (5): 541a403251dba84e1580df009fd559bd9fde746314549ebf3682c59c34d93854'\n          - 'DER Entitlements (7): 8fd9d92e46384fab03344ab5b7903af2df8d314afea7b4313ee0f772eb696bb6'\n        entitlements_plist:"
+    },
+    {
+      "name": "the signed .ipa preflight ran (0 errors, or only signer-not-apple)",
+      "passed": true,
+      "expected": "ipa preflight: 0 errors | signer-not-apple",
+      "actual": "stopped at ipa preflight: signer-not-apple only"
+    }
+  ],
+  "timings_ms": {
+    "total": 12119,
+    "rcodesign_install": 6476,
+    "publish_dry_run": 1456
+  },
+  "rss_mb": 410,
+  "top_rss": [
+    {
+      "comm": "mldr",
+      "rss_mb": 71
+    },
+    {
+      "comm": "darlingserver",
+      "rss_mb": 26
+    },
+    {
+      "comm": "envd",
+      "rss_mb": 25
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 24
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 13
+    },
+    {
+      "comm": "systemd",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 10
+    }
+  ],
+  "notes": [
+    "rcodesign: apple-codesign 0.29.0",
+    "macbox publish --dry-run exit 1",
+    "publish outcome: stopped at ipa preflight: signer-not-apple only"
+  ],
+  "skip_reason": null,
+  "error": null,
+  "artifacts": [
+    "evals/results/2026-12-10T15-14-36Z/publish-dry-run/attempt-1/publish.log",
+    "evals/results/2026-12-10T15-14-36Z/publish-dry-run/attempt-1/ipa-listing.txt"
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "pass",
+      "failing": [],
+      "error": null
+    }
+  ],
+  "duration_ms": 12119,
+  "key": "stopped at ipa preflight: signer-not-apple only; Assets.car yes"
+}

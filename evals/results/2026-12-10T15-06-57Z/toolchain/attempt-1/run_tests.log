@@ -1,0 +1,99 @@
+darling prewarm: 96 ms
+=== toolchain checks
+ok   toolchain: build_version
+ok   toolchain: marker_dead_strip
+ok   toolchain: two_step_objc
+ok   toolchain: load_commands
+ok   toolchain: bundle_plist
+=== hello
+  /tmp/eval-darwin-bins/hello: Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>
+  marker: __TEXT,__macbox_test present
+--- stdout (exit 3, 220ms)
+  hello from Mach-O on Darling (argc=1)
+  snprintf: fmt-42-3.14 (len 11)
+  realloc ok: 4095
+  threads: counter=400000 retsum=60
+  sizeof(pthread_mutex_t)=64 sizeof(long)=8 sizeof(void*)=8
+  pid>0: 1
+=== files
+  /tmp/eval-darwin-bins/files: Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>
+  marker: __TEXT,__macbox_test present
+--- stdout (exit 0, 119ms)
+  O_CREAT=0x200 O_EXCL=0x800 O_TRUNC=0x400 O_APPEND=0x8 sizeof(struct stat)=144
+  ok   mkdir
+  ok   open(O_CREAT|O_EXCL)
+  ok   write 13 bytes
+  ok   close
+  ok   second O_EXCL open fails with EEXIST (errno=17)
+  ok   stat
+  ok   st_size == 13 (got 13)
+  ok   S_ISREG
+  ok   mode 0644 (got 0644)
+  ok   st_nlink == 1 (got 1)
+  ok   mtime is recent
+  ok   read back content
+  ok   fstat matches stat
+  ok   lseek+read
+  ok   O_APPEND write
+  ok   size after append == 20 (got 20)
+  ok   O_TRUNC empties file
+  ok   missing file -> ENOENT (errno=2: No such file or directory)
+  ok   S_ISDIR on directory
+  ok   access R_OK|W_OK
+  ok   opendir
+  ok   readdir finds a.txt as DT_REG (found=2)
+  ok   unlink
+  ok   stat after unlink -> ENOENT
+  ok   rmdir
+  ok   rmdir again -> ENOENT
+  FILES OK (0 failures)
+=== objc_foundation
+  /tmp/eval-darwin-bins/objc_foundation: Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>
+  marker: __TEXT,__macbox_test present
+--- stdout (exit 0, 333ms)
+  string: Hello, Darling len=14 upper=HELLO, DARLING
+  hasPrefix=1 hasSuffix=1 range.loc=7
+  split count=3 joined=a+b+c
+  mutable: mut-7-x int=123
+  array: count=3 first=1 last=3 sum=6
+  mutable array: 1,4,9,16
+  block enumerate sum=30 double=2.50 bool=1
+  dict: count=3 two=2 keys=one,three,two
+  mutable dict: count=1 k2=w missing=nil
+  person: Ada is 36 class=Person
+  arc: deallocs=1 weak=nil
+  notification: MacboxNote value=99
+  timer tick 1
+  timer tick 2
+  timer tick 3
+  runloop: ticks=3
+  processInfo: args=1 pid_ok=1
+  2026-12-10 15:08:23.799 objc_foundation[50:3e9] NSLog works: 42 ok
+  done
+=== appkit_window
+  /tmp/eval-darwin-bins/appkit_window: Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>
+  marker: __TEXT,__macbox_test present
+  x11:      0x200004 "macbox AppKit test": ("appkit_window" "appkit_window")  420x282+100+386  +100+386
+  screenshot: /tmp/eval-darwin-bins/appkit_window.png (distinct colours: 317)
+--- stdout (exit 0, 7657ms)
+  did finish launching
+  window shown
+  visible=1 subviews=2 title=macbox AppKit test
+  screen ok=1
+  button clicked: label=Button clicked
+  2026-12-10 15:08:25.850 appkit_window[56:3e9] MapNotify
+  2026-12-10 15:08:25.852 appkit_window[56:3e9] VisibilityNotify
+  quitting
+  will terminate
+
+=== summary (build dir: /tmp/eval-darwin-bins)
+PASS toolchain:build_version
+PASS toolchain:marker_dead_strip
+PASS toolchain:two_step_objc
+PASS toolchain:load_commands
+PASS toolchain:bundle_plist
+PASS hello (220ms)
+PASS files (119ms)
+PASS objc_foundation (333ms)
+PASS appkit_window (7657ms)
+pass=9 fail=0 skip=0

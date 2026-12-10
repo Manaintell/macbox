@@ -1,0 +1,13 @@
+2026-12-10T15:11:55.791668Z  INFO UILaunchScreen is an empty dictionary (accepted by iOS 14+; App Store validation of an empty dict is unverified) code=launch-screen-empty severity=Info
+2026-12-10T15:11:55.791719Z  INFO Info.plist has no CFBundleIconName; apps built with the iOS 11+ SDK must supply icons in an asset catalog (ITMS-90713) code=icon-name-missing severity=Error
+2026-12-10T15:11:55.791728Z  INFO the app has no Assets.car (compiled asset catalog with the app icon) code=assets-car-missing severity=Error
+2026-12-10T15:11:55.791733Z  INFO ITSAppUsesNonExemptEncryption is not set: App Store Connect will ask the export-compliance questions for every build, and TestFlight distribution waits until they are answered code=export-compliance severity=Warning
+2026-12-10T15:11:55.791741Z  INFO Info.plist is missing keys Xcode adds (DTCompiler, DTPlatformBuild, DTPlatformName, DTPlatformVersion, DTSDKBuild, DTSDKName, DTXcode, DTXcodeBuild); App Store Connect may reject the build with "Unsupported SDK or Xcode version" (ITMS-90534) code=xcode-stamps-missing severity=Warning
+2026-12-10T15:11:55.791751Z  INFO BuildMachineOSBuild is absent (there is no truthful value on Linux; acceptance without it is unverified) code=build-machine-os severity=Info
+2026-12-10T15:11:56.902879Z  INFO packaged App Store ipa ipa=/home/user/pub/EvalApp.ipa
+2026-12-10T15:11:56.923526Z  INFO ipa: UILaunchScreen is an empty dictionary (accepted by iOS 14+; App Store validation of an empty dict is unverified) code=launch-screen-empty severity=Info
+2026-12-10T15:11:56.923567Z  INFO ipa: BuildMachineOSBuild is absent (there is no truthful value on Linux; acceptance without it is unverified) code=build-machine-os severity=Info
+2026-12-10T15:11:56.923574Z  INFO ipa: EvalApp: the signing certificate does not chain to Apple: the designated requirement does not require an Apple anchor (e.g. `certificate root = H"..."` from a self-signed certificate) and the CMS signature embeds no Apple root or WWDR CA certificate (App Store Connect rejects the signature) code=signer-not-apple severity=Error
+error: configuration error: publish stopped at ipa preflight (before upload): preflight errors:
+  - error[signer-not-apple]: EvalApp: the signing certificate does not chain to Apple: the designated requirement does not require an Apple anchor (e.g. `certificate root = H"..."` from a self-signed certificate) and the CMS signature embeds no Apple root or WWDR CA certificate (App Store Connect rejects the signature) (fix: sign with an Apple Distribution certificate issued by Apple to your team (.p12 exported from Keychain or created in Certificates, Identifiers & Profiles))
+hint: check macbox.toml (`macbox config show`, `macbox config init`)

@@ -1,0 +1,180 @@
+{
+  "scenario": "uikit-tap",
+  "description": "Darling UIKit built from source (runtime/ios/scripts) + uikit_tap.m on Linux; launched and tapped twice through `macbox --backend darling`; asserts TAP 1/TAP 2 in the app log and the label change in screenshots.",
+  "attempt": 1,
+  "status": "pass",
+  "passed": true,
+  "assertions": [
+    {
+      "name": "UIKit compiles with 0 failures",
+      "passed": true,
+      "expected": "fail=0",
+      "actual": "uikit compile: 23 files, 6013 ms, fail=0"
+    },
+    {
+      "name": "UIKit.framework is a Mach-O x86_64 dylib",
+      "passed": true,
+      "expected": "Mach-O dylib",
+      "actual": "/home/user/uikout/fw/UIKit.framework/Versions/A/UIKit: Mach-O 64-bit x86_64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>"
+    },
+    {
+      "name": "uikit_tap is a Mach-O x86_64 executable",
+      "passed": true,
+      "expected": "Mach-O executable",
+      "actual": "/home/user/uikout/uikit_tap:                           Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>"
+    },
+    {
+      "name": "install_uikit.sh puts UIKit in the prefix",
+      "passed": true,
+      "expected": "rc=0 + listing",
+      "actual": "rc=0\ndrwxr-xr-x  2 user  user    4096 Dec 10 15:14 .\ndrwxr-xr-x  3 user  user    4096 Dec 10 15:14 ..\n-rwxr-xr-x  1 user  user  123480 Dec 10 15:14 UIKit"
+    },
+    {
+      "name": "mac-bundle wraps uikit_tap into an .app",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "name": "macbox boot/install/launch exit 0",
+      "passed": true,
+      "expected": [
+        0,
+        0,
+        0
+      ],
+      "actual": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "app logged \"uikit_tap: launched\"",
+      "passed": true,
+      "expected": "uikit_tap: launched",
+      "actual": "MACBOX_PID_12494_0=34\nValidation layer requested but not available. Ignoring...\nFailed to create /Users for shader cache (Permission denied)---disabling.\nlibEGL warning: DRI3 error: Could not get DRI3 device\nlibEGL warning: Ensure your X server supports DRI3 to get accelerated rendering\nFontconfig e"
+    },
+    {
+      "name": "blue \"Tap me\" button found in the screenshot",
+      "passed": true,
+      "expected": "~200x80 box",
+      "actual": "200 80 +95 +400"
+    },
+    {
+      "name": "macbox tap 1 exits 0",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "name": "macbox tap 2 exits 0",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "name": "log has \"TAP 1 received\"",
+      "passed": true,
+      "expected": "TAP 1",
+      "actual": "TAP 1 received (sender UIButton) | TAP 2 received (sender UIButton)"
+    },
+    {
+      "name": "log has \"TAP 2 received\"",
+      "passed": true,
+      "expected": "TAP 2",
+      "actual": "TAP 1 received (sender UIButton) | TAP 2 received (sender UIButton)"
+    },
+    {
+      "name": "a tap outside the button is not counted (no TAP 3)",
+      "passed": true,
+      "expected": "no TAP 3",
+      "actual": 2
+    },
+    {
+      "name": "label changed after tap 1 (> 300 px differ)",
+      "passed": true,
+      "expected": "> 300",
+      "actual": 2032
+    },
+    {
+      "name": "label changed after tap 2 (> 50 px differ)",
+      "passed": true,
+      "expected": "> 50",
+      "actual": 129
+    },
+    {
+      "name": "macbox shutdown exits 0",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    }
+  ],
+  "timings_ms": {
+    "total": 148806,
+    "setup_sdk": 116134,
+    "clone_darling_head": 5678,
+    "build_uikit": 6838,
+    "install_uikit": 1831,
+    "boot": 450,
+    "launch": 446
+  },
+  "rss_mb": 542,
+  "top_rss": [
+    {
+      "comm": "mldr",
+      "rss_mb": 201
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 73
+    },
+    {
+      "comm": "Xvfb",
+      "rss_mb": 64
+    },
+    {
+      "comm": "darlingserver",
+      "rss_mb": 26
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 24
+    },
+    {
+      "comm": "envd",
+      "rss_mb": 24
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 14
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 13
+    }
+  ],
+  "notes": [
+    "first window on :90: {\"wid\":\"543\",\"x\":0,\"y\":0,\"w\":1280,\"h\":800,\"waited_ms\":0}",
+    "button bbox 200x80+95+400; tapping (195, 440)"
+  ],
+  "skip_reason": null,
+  "error": null,
+  "artifacts": [
+    "evals/results/2026-12-10T15-06-57Z/uikit-tap/attempt-1/build_uikit.log",
+    "evals/results/2026-12-10T15-06-57Z/uikit-tap/attempt-1/01-launched.png",
+    "evals/results/2026-12-10T15-06-57Z/uikit-tap/attempt-1/02-after-tap-1.png",
+    "evals/results/2026-12-10T15-06-57Z/uikit-tap/attempt-1/03-after-tap-2.png",
+    "evals/results/2026-12-10T15-06-57Z/uikit-tap/attempt-1/app.log"
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "pass",
+      "failing": [],
+      "error": null
+    }
+  ],
+  "duration_ms": 148806,
+  "key": "TAP1 yes, TAP2 yes"
+}

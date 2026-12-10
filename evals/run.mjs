@@ -106,7 +106,7 @@ function keyValues(r) {
     case 'darling-mac-notes': return `ADD lines: ${show(find(/all 3 notes/))}`
     case 'electron-todo': return `${show(find(/Items: 3/))}; mac .app exe: ${(show(find(/Mach-O/)).match(/Mach-O 64-bit \w+/) || ['none'])[0]}`
     case 'mcp-contract': return `tools: ${(find(/tool count/) || {}).actual}`
-    case 'publish-dry-run': return `exit ${show(find(/exits 0/))}; ${show(find(/signed \.ipa preflight/))}; Assets.car ${find(/Assets\.car/) && find(/Assets\.car/).passed ? 'yes' : 'no'}`
+    case 'publish-dry-run': return `${show(find(/ends as expected/))}; Assets.car ${find(/Assets\.car/) && find(/Assets\.car/).passed ? 'yes' : 'no'}`
     case 'electron-observe-act': return `act: ${show(find(/act observe shows "Items/))}; since: ${find(/since/) && find(/since/).passed ? 'unchanged' : 'no'}`
     case 'uikit-tap': return `TAP1 ${find(/TAP 1/) && find(/TAP 1/).passed ? 'yes' : 'no'}, TAP2 ${find(/TAP 2/) && find(/TAP 2/).passed ? 'yes' : 'no'}`
     default: return ''

@@ -1,0 +1,222 @@
+{
+  "scenario": "electron-observe-act",
+  "description": "Electron todo app via `macbox --backend electron mcp` using the batched tools: observe(only_interactive) lists the input and Add button with frames; one act (tap_element, type, tap at the observed Add centre, wait_for_element \"Items: 1\") with observe shows \"Items: 1\" and the item; observe since:\"last\" reports unchanged parts.",
+  "attempt": 1,
+  "status": "pass",
+  "passed": true,
+  "assertions": [
+    {
+      "name": "MCP session produced a transcript",
+      "passed": true,
+      "expected": "transcript",
+      "actual": null
+    },
+    {
+      "name": "mcp boot succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": "Booted. Status:\n{\n  \"backend\": \"electron\",\n  \"platform\": \"linux\",\n  \"ready\": true,\n  \"detail\": \"display :99 (Xvfb, ours)\"\n}"
+    },
+    {
+      "name": "mcp install succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": "Installed /home/user/evaltodo/dist/linux-unpacked (linux). Next: `launch` with the app's bundle id."
+    },
+    {
+      "name": "mcp launch succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": "Launched dev.macbox.evaltodo. Take a `screenshot` to see it."
+    },
+    {
+      "name": "tools/list has observe, act and wait_for",
+      "passed": true,
+      "expected": [
+        "observe",
+        "act",
+        "wait_for"
+      ],
+      "actual": [
+        "act",
+        "boot",
+        "build",
+        "doctor",
+        "install",
+        "launch",
+        "logs",
+        "observe",
+        "press_button",
+        "screenshot",
+        "shutdown",
+        "status",
+        "swipe",
+        "tap",
+        "tap_element",
+        "terminate",
+        "type_text",
+        "ui_tree",
+        "wait_for"
+      ]
+    },
+    {
+      "name": "observe succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": "state: t5e5c83efebf60c3b.s93d404f1e4db8645 (pass as `since` to skip unchanged parts next time)\nScreenshot 900x613 px image/png, 18141 bytes. 1 image px = 1 device point (screen 900x613 pt, scale 1.00x): image coordinates can be passed to `tap` as-is.\nUI (2 of 13 nodes, interactive only, device point"
+    },
+    {
+      "name": "observe header says \"interactive only\"",
+      "passed": true,
+      "expected": "UI (... interactive only ...)",
+      "actual": "UI (2 of 13 nodes, interactive only, device points; line = Role \"label\" id=identifier val=value @center_x,center_y widthxheight [off=disabled] [hidden] [+N=nodes below max_depth]): [omitted: 10 non-interactive hidden by only_interactive; 1 unlabeled wrappers collapsed]"
+    },
+    {
+      "name": "observe lists the \"New todo\" text field with a frame",
+      "passed": true,
+      "expected": "\"New todo\" @x,y wxh",
+      "actual": "state: t5e5c83efebf60c3b.s93d404f1e4db8645 (pass as `since` to skip unchanged parts next time)\nScreenshot 900x613 px image/png, 18141 bytes. 1 image px = 1 device point (screen 900x613 pt, scale 1.00x): image coordinates can be passed to `tap` as-is.\nUI (2 of 13 nodes, interactive only, device points; line = Role \"label\" id=identifier val=value @center_x,center_y widthxheight [off=disabled] [hidden] [+N=nodes below max_depth]): [omitted: 10 non-interactive hidden by only_interactive; 1 unlabeled wrappers collapsed]\ntextbox \"New todo\" @222,98.5 380x41\nbutton \"Add\" @455.5,98.5 70.9x41"
+    },
+    {
+      "name": "observe lists the \"Add\" button with a frame",
+      "passed": true,
+      "expected": "\"Add\" @x,y wxh",
+      "actual": "state: t5e5c83efebf60c3b.s93d404f1e4db8645 (pass as `since` to skip unchanged parts next time)\nScreenshot 900x613 px image/png, 18141 bytes. 1 image px = 1 device point (screen 900x613 pt, scale 1.00x): image coordinates can be passed to `tap` as-is.\nUI (2 of 13 nodes, interactive only, device points; line = Role \"label\" id=identifier val=value @center_x,center_y widthxheight [off=disabled] [hidden] [+N=nodes below max_depth]): [omitted: 10 non-interactive hidden by only_interactive; 1 unlabeled wrappers collapsed]\ntextbox \"New todo\" @222,98.5 380x41\nbutton \"Add\" @455.5,98.5 70.9x41"
+    },
+    {
+      "name": "only_interactive leaves out the static \"Items: 0\" text",
+      "passed": true,
+      "expected": "no \"Items: 0\"",
+      "actual": false
+    },
+    {
+      "name": "observe includes a screenshot image",
+      "passed": true,
+      "expected": "image content block",
+      "actual": "/tmp/eval-mcp-observe-act/shots/01-observe.png"
+    },
+    {
+      "name": "act succeeds (isError false)",
+      "passed": true,
+      "expected": "success",
+      "actual": "act: 4 of 4 steps ok (33 ms).\n1. ok tap_element \"New todo\": Tapped textbox \"New todo\" at (222, 98.5). (8 ms)\n2. ok type (8 chars): Typed 8 characters. (1 ms)\n3. ok tap (455.5, 98.5): Tapped (455.5, 98.5). (20 ms)\n4. ok wait_for_element \"Items: 1\": Found StaticText \"Items: 1\" at (73.484375, 145.5) after 3 ms (1 checks). (3 ms)\nstate: ta9667bb291b4ad34.s094eb92021131739 (pass as `since` to skip unchanged parts next time)\nScreenshot 900x613 px image/png, 19482 bytes. 1 image px = 1 device point (sc"
+    },
+    {
+      "name": "act step 1 (tap_element) reported ok",
+      "passed": true,
+      "expected": "1. ok ...",
+      "actual": "1. ok tap_element \"New todo\": Tapped textbox \"New todo\" at (222, 98.5). (8 ms)"
+    },
+    {
+      "name": "act step 2 (type) reported ok",
+      "passed": true,
+      "expected": "2. ok ...",
+      "actual": "2. ok type (8 chars): Typed 8 characters. (1 ms)"
+    },
+    {
+      "name": "act step 3 (tap) reported ok",
+      "passed": true,
+      "expected": "3. ok ...",
+      "actual": "3. ok tap (455.5, 98.5): Tapped (455.5, 98.5). (20 ms)"
+    },
+    {
+      "name": "act step 4 (wait_for_element) reported ok",
+      "passed": true,
+      "expected": "4. ok ...",
+      "actual": "4. ok wait_for_element \"Items: 1\": Found StaticText \"Items: 1\" at (73.484375, 145.5) after 3 ms (1 checks). (3 ms)"
+    },
+    {
+      "name": "act observe shows \"Items: 1\"",
+      "passed": true,
+      "expected": "Items: 1",
+      "actual": "Items: 1"
+    },
+    {
+      "name": "act observe shows \"Buy milk\" inside a listitem",
+      "passed": true,
+      "expected": "listitem > StaticText \"Buy milk\"",
+      "actual": "    listitem @470,190.5 796x33 |       StaticText \"Buy milk\" @111.5,190.5 79x21"
+    },
+    {
+      "name": "the \"New todo\" field was cleared after Add",
+      "passed": true,
+      "expected": "no val= on the field",
+      "actual": "textbox \"New todo\" at (222, 98.5). (8 ms)"
+    },
+    {
+      "name": "act includes a screenshot image",
+      "passed": true,
+      "expected": "image content block",
+      "actual": "/tmp/eval-mcp-observe-act/shots/02-after-act.png"
+    },
+    {
+      "name": "observe since:\"last\" succeeds and reports unchanged parts",
+      "passed": true,
+      "expected": "contains \"unchanged\"",
+      "actual": "Unchanged since `since`: nothing on screen changed. state: ta9667bb291b4ad34.s094eb92021131739"
+    },
+    {
+      "name": "mcp shutdown succeeds",
+      "passed": true,
+      "expected": "success",
+      "actual": "Device shut down."
+    }
+  ],
+  "timings_ms": {
+    "total": 4570,
+    "mcp_session_observe-act": 1989,
+    "mcp_flow": 3975,
+    "observe_ms": 277,
+    "act_ms": 314
+  },
+  "rss_mb": 447,
+  "top_rss": [
+    {
+      "comm": "mldr",
+      "rss_mb": 71
+    },
+    {
+      "comm": "darlingserver",
+      "rss_mb": 27
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 24
+    },
+    {
+      "comm": "envd",
+      "rss_mb": 24
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 13
+    },
+    {
+      "comm": "systemd",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 10
+    }
+  ],
+  "notes": [
+    "reusing the electron-todo build at /home/user/evaltodo/dist/linux-unpacked",
+    "act tapped Add at {\"x\":455.5,\"y\":98.5} (centre read from observe)"
+  ],
+  "skip_reason": null,
+  "error": null,
+  "artifacts": [
+    "evals/results/2026-12-10T15-06-57Z/electron-observe-act/attempt-1/mcp-observe-act-transcript.json",
+    "evals/results/2026-12-10T15-06-57Z/electron-observe-act/attempt-1/mcp-observe-act-server-stderr.log",
+    "evals/results/2026-12-10T15-06-57Z/electron-observe-act/attempt-1/01-observe.png",
+    "evals/results/2026-12-10T15-06-57Z/electron-observe-act/attempt-1/02-after-act.png",
+    "evals/results/2026-12-10T15-06-57Z/electron-observe-act/attempt-1/observe.txt",
+    "evals/results/2026-12-10T15-06-57Z/electron-observe-act/attempt-1/act.txt",
+    "evals/results/2026-12-10T15-06-57Z/electron-observe-act/attempt-1/observe-since.txt"
+  ]
+}

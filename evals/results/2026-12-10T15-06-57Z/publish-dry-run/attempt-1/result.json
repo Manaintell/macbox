@@ -1,0 +1,158 @@
+{
+  "scenario": "publish-dry-run",
+  "description": "`macbox publish --dry-run` on a synthetic .app (real arm64 iOS Mach-O, self-signed p12, synthetic profile): exit 0, an .ipa with Payload/<App>.app/Assets.car is written and signed by rcodesign, and the signed-ipa preflight reports 0 errors.",
+  "attempt": 1,
+  "status": "fail",
+  "passed": false,
+  "assertions": [
+    {
+      "name": "arm64 iOS Mach-O linked on Linux",
+      "passed": true,
+      "expected": "Mach-O 64-bit arm64 executable",
+      "actual": "EvalApp: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>"
+    },
+    {
+      "name": "fixtures prepared (bundle, icon, p12, profile)",
+      "passed": true,
+      "expected": 0,
+      "actual": "w-r--r--  1 user user      227 Dec 10 15:11 libSystem.tbd\n-rw-r--r--  1 user user      114 Dec 10 15:11 main.c\n-rw-r--r--  1 user user      528 Dec 10 15:11 main.o\n-rw-r--r--  1 user user     1128 Dec 10 15:11 profile.plist\n-rwxr-xr-x  1 user user 29775664 Dec 10 15:11 rcodesign\n-rw-r--r--  1 user user 10704555 Dec 10 15:11 rcs.tgz\n-rw-r--r--  1 user user      267 Dec 10 15:11 xcode-identity.json\n"
+    },
+    {
+      "name": "macbox publish --dry-run exits 0",
+      "passed": false,
+      "expected": 0,
+      "actual": 1
+    },
+    {
+      "name": "the .app preflight ran and reported",
+      "passed": false,
+      "expected": "preflight of the .app (before packaging): ...",
+      "actual": null
+    },
+    {
+      "name": "packaging was reached (\"packaged App Store ipa\")",
+      "passed": true,
+      "expected": "packaged App Store ipa",
+      "actual": null
+    },
+    {
+      "name": "report says upload skipped (dry run)",
+      "passed": false,
+      "expected": "upload: skipped (dry run)",
+      "actual": null
+    },
+    {
+      "name": "no network / App Store Connect key was needed",
+      "passed": true,
+      "expected": "no ASC key error",
+      "actual": null
+    },
+    {
+      "name": "EvalApp.ipa was written",
+      "passed": true,
+      "expected": "zip",
+      "actual": "zip"
+    },
+    {
+      "name": "ipa has Payload/EvalApp.app/Assets.car",
+      "passed": true,
+      "expected": "Payload/EvalApp.app/Assets.car",
+      "actual": null
+    },
+    {
+      "name": "ipa has embedded.mobileprovision",
+      "passed": true,
+      "expected": "embedded.mobileprovision",
+      "actual": null
+    },
+    {
+      "name": "ipa has _CodeSignature/CodeResources (rcodesign signed the bundle)",
+      "passed": true,
+      "expected": "_CodeSignature/CodeResources",
+      "actual": null
+    },
+    {
+      "name": "Info.plist got CFBundleIconName",
+      "passed": true,
+      "expected": "AppIcon (any)",
+      "actual": "AppIcon"
+    },
+    {
+      "name": "Info.plist stamped with DT* keys from the Xcode identity",
+      "passed": true,
+      "expected": "DTXcode=2610 DTSDKName=iphoneos26.1",
+      "actual": {
+        "dtx": "2610",
+        "sdk": "iphoneos26.1"
+      }
+    },
+    {
+      "name": "ITSAppUsesNonExemptEncryption=false set",
+      "passed": true,
+      "expected": "False",
+      "actual": "False"
+    },
+    {
+      "name": "the executable carries a CMS signature",
+      "passed": true,
+      "expected": "cms present",
+      "actual": "- slot: Entitlements (5)\n        - slot: DER Entitlements (7)\n        - slot: CMS Signature (65536)\n          identifier: dev.macbox.evalapp\n          team_name: EVALTEAM01\n          - 'Entitlements (5): 541a403251dba84e1580df009fd559bd9fde746314549ebf3682c59c34d93854'\n          - 'DER Entitlements (7): 8fd9d92e46384fab03344ab5b7903af2df8d314afea7b4313ee0f772eb696bb6'\n        entitlements_plist:"
+    },
+    {
+      "name": "the signed .ipa preflight ran with 0 errors",
+      "passed": false,
+      "expected": "preflight of the signed .ipa: 0 error(s)",
+      "actual": null
+    }
+  ],
+  "timings_ms": {
+    "total": 10692,
+    "rcodesign_install": 6335,
+    "publish_dry_run": 1447
+  },
+  "rss_mb": 471,
+  "top_rss": [
+    {
+      "comm": "mldr",
+      "rss_mb": 71
+    },
+    {
+      "comm": "darlingserver",
+      "rss_mb": 27
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 24
+    },
+    {
+      "comm": "envd",
+      "rss_mb": 23
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 13
+    },
+    {
+      "comm": "systemd",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 10
+    }
+  ],
+  "notes": [
+    "rcodesign: apple-codesign 0.29.0",
+    "macbox publish --dry-run exit 1"
+  ],
+  "skip_reason": null,
+  "error": null,
+  "artifacts": [
+    "evals/results/2026-12-10T15-06-57Z/publish-dry-run/attempt-1/publish.log",
+    "evals/results/2026-12-10T15-06-57Z/publish-dry-run/attempt-1/ipa-listing.txt"
+  ]
+}

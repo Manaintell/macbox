@@ -1,0 +1,1258 @@
+{
+  "commit": "9c788ba4736912dfffb17b5da93563867cc51407",
+  "template": "macbox-darling-6g",
+  "started": "2026-12-10T15:06:58.035Z",
+  "wall_ms": 450318,
+  "setup": {
+    "ok": true,
+    "timings_ms": {
+      "upload_source": 5300,
+      "rustup": 14873,
+      "cargo_build_macbox_cli": 57882
+    },
+    "notes": [
+      "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+      "macbox --version: macbox 0.1.0"
+    ]
+  },
+  "counts": {
+    "pass": 5,
+    "fail": 1,
+    "known_issue": 1,
+    "skipped": 0
+  },
+  "pass_rate": 0.8333333333333334,
+  "assertions": {
+    "total": 134,
+    "passed": 128,
+    "known_issue": 2
+  },
+  "scenarios": [
+    {
+      "scenario": "mcp-contract",
+      "status": "pass",
+      "passed": true,
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "pass",
+          "failing": [],
+          "error": null
+        }
+      ],
+      "key": "tools: 19",
+      "timings_ms": {
+        "total": 2389,
+        "mcp_session_contract": 544,
+        "tools_list_ms": 2
+      },
+      "rss_mb": 413,
+      "assertions": [
+        {
+          "name": "MCP session ran and produced a transcript",
+          "passed": true,
+          "expected": "transcript",
+          "actual": "transcript"
+        },
+        {
+          "name": "initialize returns serverInfo.name \"macbox\"",
+          "passed": true,
+          "expected": "macbox",
+          "actual": "macbox"
+        },
+        {
+          "name": "initialize advertises the tools capability",
+          "passed": true,
+          "expected": "capabilities.tools",
+          "actual": {
+            "tools": {}
+          }
+        },
+        {
+          "name": "tools/list contains every #[tool] in server.rs at the pinned commit",
+          "passed": true,
+          "expected": [
+            "build",
+            "doctor",
+            "boot",
+            "status",
+            "shutdown",
+            "install",
+            "launch",
+            "terminate",
+            "screenshot",
+            "ui_tree",
+            "logs",
+            "tap",
+            "tap_element",
+            "swipe",
+            "type_text",
+            "press_button",
+            "observe",
+            "act",
+            "wait_for"
+          ],
+          "actual": {
+            "names": [
+              "act",
+              "boot",
+              "build",
+              "doctor",
+              "install",
+              "launch",
+              "logs",
+              "observe",
+              "press_button",
+              "screenshot",
+              "shutdown",
+              "status",
+              "swipe",
+              "tap",
+              "tap_element",
+              "terminate",
+              "type_text",
+              "ui_tree",
+              "wait_for"
+            ],
+            "missing": []
+          }
+        },
+        {
+          "name": "tools/list has no tools beyond server.rs",
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        {
+          "name": "tool count equals #[tool] count (19)",
+          "passed": true,
+          "expected": 19,
+          "actual": 19
+        },
+        {
+          "name": "every tool has a description (>= 20 chars)",
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        {
+          "name": "every tool has an object inputSchema",
+          "passed": true,
+          "expected": [],
+          "actual": []
+        },
+        {
+          "name": "tap schema requires x and y",
+          "passed": true,
+          "expected": [
+            "x",
+            "y"
+          ],
+          "actual": [
+            "x",
+            "y"
+          ]
+        },
+        {
+          "name": "unsupported: tools/call result has isError=true (not a JSON-RPC failure or crash)",
+          "passed": true,
+          "expected": true,
+          "actual": {
+            "is_error": true,
+            "transport_error": null
+          }
+        },
+        {
+          "name": "unsupported: message carries a \"Hint:\" line",
+          "passed": true,
+          "expected": "Hint: ...",
+          "actual": "ui_tree failed: unsupported by backend 'darling': ui_tree: no accessibility bridge from Darling's AppKit to the host is known (no AT-SPI export, and macOS AX APIs are not wired up); use screenshot + tap by pixel\nHint: this needs WebDriverAgent, which this backend does not have (on vphone set `wda_po"
+        },
+        {
+          "name": "unsupported: message mentions unsupported|cannot|not support",
+          "passed": true,
+          "expected": "unsupported|cannot|not support",
+          "actual": "ui_tree failed: unsupported by backend 'darling': ui_tree: no accessibility bridge from Darling's AppKit to the host is known (no AT-SPI export, and macOS AX APIs are not wired up); use screenshot + tap by pixel\nHint: this needs WebDriverAgent, which this backend does not have (on vphone set `wda_po"
+        },
+        {
+          "name": "bad_coord: tools/call result has isError=true (not a JSON-RPC failure or crash)",
+          "passed": true,
+          "expected": true,
+          "actual": {
+            "is_error": true,
+            "transport_error": null
+          }
+        },
+        {
+          "name": "bad_coord: message carries a \"Hint:\" line",
+          "passed": true,
+          "expected": "Hint: ...",
+          "actual": "tap failed: configuration error: x must be a finite, non-negative number of device points (got -5)\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+        },
+        {
+          "name": "bad_coord: message mentions x",
+          "passed": true,
+          "expected": "x",
+          "actual": "tap failed: configuration error: x must be a finite, non-negative number of device points (got -5)\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+        },
+        {
+          "name": "missing_path: tools/call result has isError=true (not a JSON-RPC failure or crash)",
+          "passed": true,
+          "expected": true,
+          "actual": {
+            "is_error": true,
+            "transport_error": null
+          }
+        },
+        {
+          "name": "missing_path: message carries a \"Hint:\" line",
+          "passed": true,
+          "expected": "Hint: ...",
+          "actual": "install failed: not found: /nonexistent/Nope.app does not exist\nHint: check that the path / bundle id / element exists (paths are on the machine running macbox)."
+        },
+        {
+          "name": "missing_path: message mentions does not exist",
+          "passed": true,
+          "expected": "does not exist",
+          "actual": "install failed: not found: /nonexistent/Nope.app does not exist\nHint: check that the path / bundle id / element exists (paths are on the machine running macbox)."
+        },
+        {
+          "name": "empty_bundle: tools/call result has isError=true (not a JSON-RPC failure or crash)",
+          "passed": true,
+          "expected": true,
+          "actual": {
+            "is_error": true,
+            "transport_error": null
+          }
+        },
+        {
+          "name": "empty_bundle: message carries a \"Hint:\" line",
+          "passed": true,
+          "expected": "Hint: ...",
+          "actual": "launch failed: configuration error: `bundle_id` must not be empty\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+        },
+        {
+          "name": "empty_bundle: message mentions bundle_id",
+          "passed": true,
+          "expected": "bundle_id",
+          "actual": "launch failed: configuration error: `bundle_id` must not be empty\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+        },
+        {
+          "name": "unknown tool: JSON-RPC error response (server did not crash)",
+          "passed": true,
+          "expected": "error object",
+          "actual": {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "error": {
+              "code": -32602,
+              "message": "tool not found"
+            }
+          }
+        },
+        {
+          "name": "status still answers after the error cases",
+          "passed": true,
+          "expected": "non-error text",
+          "actual": {
+            "error": null,
+            "is_error": false,
+            "text": "{\n  \"backend\": \"darling\",\n  \"platform\": \"macos\",\n  \"ready\": false,\n  \"detail\": \"not booted; prefix /home/user/.darling; session /tmp/eval-mcp-contract-state\"\n}"
+          }
+        },
+        {
+          "name": "server exits 0 when stdin closes",
+          "passed": true,
+          "expected": 0,
+          "actual": 0
+        }
+      ],
+      "notes": [],
+      "skip_reason": null,
+      "error": null
+    },
+    {
+      "scenario": "toolchain",
+      "status": "pass",
+      "passed": true,
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "pass",
+          "failing": [],
+          "error": null
+        }
+      ],
+      "key": "pass=9 fail=0 skip=0",
+      "timings_ms": {
+        "total": 11993,
+        "run_tests": 10678
+      },
+      "rss_mb": 419,
+      "assertions": [
+        {
+          "name": "run_tests.sh exit status 0",
+          "passed": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "name": "9 of 9 checks pass",
+          "passed": true,
+          "expected": "pass=9 fail=0",
+          "actual": "pass=9 fail=0 skip=0"
+        },
+        {
+          "name": "no skipped checks",
+          "passed": true,
+          "expected": 0,
+          "actual": 0
+        }
+      ],
+      "notes": [
+        "summary: PASS toolchain:build_version; PASS toolchain:marker_dead_strip; PASS toolchain:two_step_objc; PASS toolchain:load_commands; PASS toolchain:bundle_plist; PASS hello (220ms); PASS files (119ms); PASS objc_foundation (333ms); PASS appkit_window (7657ms)"
+      ],
+      "skip_reason": null,
+      "error": null
+    },
+    {
+      "scenario": "darling-mac-notes",
+      "status": "known_issue",
+      "passed": false,
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "known_issue",
+          "failing": [
+            "all 3 notes added, in order",
+            "screen changed between note 1 and note 3 (> 200 px)"
+          ],
+          "error": null
+        }
+      ],
+      "key": "ADD lines: [\"Buy milk\"]",
+      "timings_ms": {
+        "total": 20082,
+        "compile": 438,
+        "boot": 500,
+        "install": 302,
+        "launch": 439,
+        "window_wait": 651,
+        "add_note_1": 2962,
+        "add_note_2": 2933,
+        "add_note_3": 2965
+      },
+      "rss_mb": 500,
+      "assertions": [
+        {
+          "name": "mac-cc compiles NotesApp.m on Linux",
+          "passed": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "name": "output is a Mach-O x86_64 executable",
+          "passed": true,
+          "expected": "Mach-O 64-bit x86_64 executable",
+          "actual": "NotesApp: Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>"
+        },
+        {
+          "name": "mac-bundle makes NotesApp.app",
+          "passed": true,
+          "expected": "Contents/Info.plist + Contents/MacOS/NotesApp",
+          "actual": "NotesApp.app\nNotesApp.app/Contents/Info.plist\nNotesApp.app/Contents/MacOS/NotesApp"
+        },
+        {
+          "name": "macbox boot exits 0",
+          "passed": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "name": "macbox install exits 0",
+          "passed": true,
+          "expected": 0,
+          "actual": {
+            "code": 0,
+            "out": "{\n  \"action\": \"install\",\n  \"backend\": \"darling\",\n  \"ok\": true,\n  \"path\": \"/home/user/notes/NotesApp.app\"\n}\n"
+          }
+        },
+        {
+          "name": "macbox launch exits 0",
+          "passed": true,
+          "expected": 0,
+          "actual": {
+            "code": 0,
+            "out": "{\n  \"action\": \"launch\",\n  \"backend\": \"darling\",\n  \"bundle_id\": \"dev.macbox.notes\",\n  \"ok\": true\n}\n"
+          }
+        },
+        {
+          "name": "status lists the app as running",
+          "passed": true,
+          "expected": "running includes dev.macbox.notes",
+          "actual": {
+            "backend": "darling",
+            "detail": "display :90 (Xvfb pid 5501, detached); darling warm; prefix /home/user/.darling; session /tmp/eval-darling-notes-state; running: [dev.macbox.notes]",
+            "platform": "macos",
+            "ready": true
+          }
+        },
+        {
+          "name": "the \"macbox Notes\" window appears on the macbox display",
+          "passed": true,
+          "expected": "window",
+          "actual": {
+            "wid": "2097156",
+            "x": 80,
+            "y": 278,
+            "w": 560,
+            "h": 442,
+            "waited_ms": 0
+          }
+        },
+        {
+          "name": "macbox screenshot writes a PNG",
+          "passed": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "name": "launched screenshot is not blank (> 10 colours)",
+          "passed": true,
+          "expected": "> 10",
+          "actual": 430
+        },
+        {
+          "name": "app printed \"window shown\"",
+          "passed": true,
+          "expected": "window shown",
+          "actual": "MACBOX_PID_5519_0=85\nValidation layer requested but not available. Ignoring...\nFailed to create /Users for shader cache (Permission denied)---disabling.\nlibEGL warning: DRI3 error: Could not get DRI3 "
+        },
+        {
+          "name": "macbox logs returns the app output",
+          "passed": true,
+          "expected": "lines from NotesApp",
+          "actual": "{\n  \"lines\": [\n    {\n      \"message\": \"MACBOX_PID_5519_0=85\",\n      \"process\": \"NotesApp\"\n    },\n    {\n      \"message\": \"Validation layer requested but not available. Ignoring...\",\n      \"process\": \"NotesApp\"\n    },\n    {\n      \"message\": \"Failed to create /Users for shader cache (Permission denied)"
+        },
+        {
+          "name": "first note added (ADD \"Buy milk\")",
+          "passed": true,
+          "expected": "Buy milk",
+          "actual": "Buy milk"
+        },
+        {
+          "name": "all 3 notes added, in order",
+          "passed": false,
+          "expected": [
+            "Buy milk",
+            "Walk the dog",
+            "Ship macbox"
+          ],
+          "actual": [
+            "Buy milk"
+          ],
+          "known_issue": "examples/darling-notes/README.md: only the first note is added; the text field does not regain keyboard focus after the button click (Darling AppKit focus bug, being fixed)"
+        },
+        {
+          "name": "screen changed after adding notes (> 500 px)",
+          "passed": true,
+          "expected": "> 500",
+          "actual": 706
+        },
+        {
+          "name": "screen changed between note 1 and note 3 (> 200 px)",
+          "passed": false,
+          "expected": "> 200",
+          "actual": 8,
+          "known_issue": "examples/darling-notes/README.md: only the first note is added; the text field does not regain keyboard focus after the button click (Darling AppKit focus bug, being fixed)"
+        },
+        {
+          "name": "macbox terminate exits 0",
+          "passed": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "name": "macbox shutdown exits 0",
+          "passed": true,
+          "expected": 0,
+          "actual": 0
+        }
+      ],
+      "notes": [],
+      "skip_reason": null,
+      "error": null
+    },
+    {
+      "scenario": "electron-todo",
+      "status": "pass",
+      "passed": true,
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "pass",
+          "failing": [],
+          "error": null
+        }
+      ],
+      "key": "Items: 3; mac .app exe: Mach-O 64-bit arm64",
+      "timings_ms": {
+        "total": 162738,
+        "install_node_and_libs": 77482,
+        "npm_install": 22450,
+        "macbox_build_linux": 6135,
+        "mcp_session_electron": 4625,
+        "mcp_flow": 7796,
+        "macbox_build_macos": 46791
+      },
+      "rss_mb": 465,
+      "assertions": [
+        {
+          "name": "node/npm and Electron libraries installed",
+          "passed": true,
+          "expected": 0,
+          "actual": {
+            "code": 0,
+            "out": "v22.24.0\n10.9.9"
+          }
+        },
+        {
+          "name": "npm install (electron, electron-builder) succeeds",
+          "passed": true,
+          "expected": 0,
+          "actual": {
+            "code": 0,
+            "out": "npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3\nnpm notice To update run: npm install -g npm@12.2.3\nnpm notice\n"
+          }
+        },
+        {
+          "name": "macbox build (linux) exits 0",
+          "passed": true,
+          "expected": 0,
+          "actual": {
+            "code": 0,
+            "err": ""
+          }
+        },
+        {
+          "name": "build artifact is a linux*-unpacked directory",
+          "passed": true,
+          "expected": ".../dist/linux-unpacked",
+          "actual": "/home/user/evaltodo/dist/linux-unpacked"
+        },
+        {
+          "name": "the unpacked build contains an ELF executable",
+          "passed": true,
+          "expected": "ELF executable",
+          "actual": "rpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=0c2d8e22ef5f2efb220631be0f0689b3e660b2e9, not stripped\n/home/user/evaltodo/dist/linux-unpacked/eval-todo:               ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=67c76173a2c42fd6e376bb9bbe31fe85809c7670, not stripped\n"
+        },
+        {
+          "name": "MCP session produced a transcript",
+          "passed": true,
+          "expected": "transcript",
+          "actual": null
+        },
+        {
+          "name": "mcp boot succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Booted. Status:\n{\n  \"backend\": \"electron\",\n  \"platform\": \"linux\",\n  \"ready\": true,\n  \"detail\": \"display :99 (Xvfb, ours)\"\n}"
+          }
+        },
+        {
+          "name": "mcp install succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Installed /home/user/evaltodo/dist/linux-unpacked (linux). Next: `launch` with the app's bundle id."
+          }
+        },
+        {
+          "name": "mcp launch succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Launched dev.macbox.evaltodo. Take a `screenshot` to see it."
+          }
+        },
+        {
+          "name": "ui_tree shows the \"New todo\" input",
+          "passed": true,
+          "expected": "label \"New todo\"",
+          "actual": "UI tree: 12 of 13 nodes shown (points).\n{\"center\":[450.0,306.5],\"children\":[{\"center\":[450.0,47.0],\"children\":[{\"center\":[66.3,47.0],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,32.0,68.6,30.0],\"label\":\"Todo\",\"role\":\"StaticText\"}],\"frame\":[32.0,32.0,836.0,30.0],\"label\":\"Todo\",\"role\":\"heading\"},{\"center\":[222.0,98.5],\"children\":[{\"frame\":[42.0,88.0,360.0,21.0],\"role\":\"generic\"}],\"frame\":[32.0,78.0,380.0,41.0],\"label\":\"New todo\",\"role\":\"textbox\"},{\"center\":[455.4,98.5],\"children\":[{\"center\":[455.4,98.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox"
+        },
+        {
+          "name": "ui_tree shows the \"Add\" button",
+          "passed": true,
+          "expected": "button \"Add\"",
+          "actual": "UI tree: 12 of 13 nodes shown (points).\n{\"center\":[450.0,306.5],\"children\":[{\"center\":[450.0,47.0],\"children\":[{\"center\":[66.3,47.0],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,32.0,68.6,30.0],\"label\":\"Todo\",\"role\":\"StaticText\"}],\"frame\":[32.0,32.0,836.0,30.0],\"label\":\"Todo\",\"role\":\"heading\"},{\"center\":[222.0,98.5],\"children\":[{\"frame\":[42.0,88.0,360.0,21.0],\"role\":\"generic\"}],\"frame\":[32.0,78.0,380.0,41.0],\"label\":\"New todo\",\"role\":\"textbox\"},{\"center\":[455.4,98.5],\"children\":[{\"center\":[455.4,98.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox"
+        },
+        {
+          "name": "ui_tree shows \"Items: 0\" before input",
+          "passed": true,
+          "expected": "Items: 0",
+          "actual": null
+        },
+        {
+          "name": "mcp shot_launched succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Screenshot 900x613 px (image/png, 10368 bytes). tap/swipe use device points, not these pixels; use `ui_tree` for exact coordinates."
+          }
+        },
+        {
+          "name": "mcp focus_1 succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Tapped textbox \"New todo\" at (222, 98.5)."
+          }
+        },
+        {
+          "name": "mcp type_1 succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Typed 8 characters."
+          }
+        },
+        {
+          "name": "mcp add_1 succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Tapped button \"Add\" at (455.4296875, 98.5)."
+          }
+        },
+        {
+          "name": "mcp focus_2 succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Tapped textbox \"New todo\" at (222, 98.5)."
+          }
+        },
+        {
+          "name": "mcp type_2 succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Typed 12 characters."
+          }
+        },
+        {
+          "name": "mcp add_2 succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Tapped button \"Add\" at (455.4296875, 98.5)."
+          }
+        },
+        {
+          "name": "mcp focus_3 succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Tapped textbox \"New todo\" at (222, 98.5)."
+          }
+        },
+        {
+          "name": "mcp type_3 succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Typed 11 characters."
+          }
+        },
+        {
+          "name": "mcp add_3 succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Tapped button \"Add\" at (455.4296875, 98.5)."
+          }
+        },
+        {
+          "name": "ui_tree shows \"Items: 3\"",
+          "passed": true,
+          "expected": "Items: 3",
+          "actual": "Items: 3"
+        },
+        {
+          "name": "ui_tree lists \"Buy milk\"",
+          "passed": true,
+          "expected": "Buy milk",
+          "actual": true
+        },
+        {
+          "name": "ui_tree lists \"Walk the dog\"",
+          "passed": true,
+          "expected": "Walk the dog",
+          "actual": true
+        },
+        {
+          "name": "ui_tree lists \"Ship macbox\"",
+          "passed": true,
+          "expected": "Ship macbox",
+          "actual": true
+        },
+        {
+          "name": "mcp shot_after succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Screenshot 900x613 px (image/png, 16855 bytes). tap/swipe use device points, not these pixels; use `ui_tree` for exact coordinates."
+          }
+        },
+        {
+          "name": "screenshot changed after adding items (> 1000 px)",
+          "passed": true,
+          "expected": "> 1000",
+          "actual": 5233
+        },
+        {
+          "name": "app console log has the 3 ADD lines",
+          "passed": true,
+          "expected": [
+            "ADD Buy milk",
+            "ADD Walk the dog",
+            "ADD Ship macbox"
+          ],
+          "actual": "ng a mailbox from it.\n[stderr] main: [6780:1210/151043.177572:ERROR:one_copy_raster_buffer_provider.cc(348)] Creation of StagingBuffer's SharedImage failed.\n[stderr] main: [6780:1210/151043.177758:ERROR:shared_image_interface_proxy.cc(134)] Buffer handle is null. Not creating a mailbox from it.\n[stderr] main: [6780:1210/151043.177783:ERROR:one_copy_raster_buffer_provider.cc(348)] Creation of StagingBuffer's SharedImage failed.\n2026-12-10T15:10:43.771Z [log] renderer: ADD Buy milk\n2026-12-10T15:10:44.914Z [log] renderer: ADD Walk the dog\n2026-12-10T15:10:46.047Z [log] renderer: ADD Ship macbox\n"
+        },
+        {
+          "name": "mcp terminate succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Terminated dev.macbox.evaltodo."
+          }
+        },
+        {
+          "name": "mcp shutdown succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": {
+            "error": null,
+            "text": "Device shut down."
+          }
+        },
+        {
+          "name": "macbox build --platform macos exits 0",
+          "passed": true,
+          "expected": 0,
+          "actual": {
+            "code": 0,
+            "err": ""
+          }
+        },
+        {
+          "name": "macOS artifact is an .app",
+          "passed": true,
+          "expected": "*.app",
+          "actual": "/home/user/evaltodo/dist/mac-arm64/EvalTodo.app"
+        },
+        {
+          "name": "the .app main executable is Mach-O (x86_64 or arm64)",
+          "passed": true,
+          "expected": "Mach-O 64-bit x86_64|arm64 executable",
+          "actual": "exe=EvalTodo\n/home/user/evaltodo/dist/mac-arm64/EvalTodo.app/Contents/MacOS/EvalTodo: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>\n/home/user/evaltodo/dist/mac-arm64/EvalTodo.app/../../EvalTodo-1.0.0-arm64-mac.zip"
+        },
+        {
+          "name": "the .app is unsigned (no _CodeSignature)",
+          "passed": true,
+          "expected": "no _CodeSignature",
+          "actual": null
+        }
+      ],
+      "notes": [
+        "node v22.24.0 / npm 10.9.9",
+        "macOS artifact: /home/user/evaltodo/dist/mac-arm64/EvalTodo.app; exe=EvalTodo | /home/user/evaltodo/dist/mac-arm64/EvalTodo.app/Contents/MacOS/EvalTodo: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE> | /home/user/evaltodo/dist/mac-arm64/EvalTodo.app/../../EvalTodo-1.0.0-arm64-mac.zip"
+      ],
+      "skip_reason": null,
+      "error": null
+    },
+    {
+      "scenario": "electron-observe-act",
+      "status": "pass",
+      "passed": true,
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "pass",
+          "failing": [],
+          "error": null
+        }
+      ],
+      "key": "act: Items: 1; since: unchanged",
+      "timings_ms": {
+        "total": 4570,
+        "mcp_session_observe-act": 1989,
+        "mcp_flow": 3975,
+        "observe_ms": 277,
+        "act_ms": 314
+      },
+      "rss_mb": 447,
+      "assertions": [
+        {
+          "name": "MCP session produced a transcript",
+          "passed": true,
+          "expected": "transcript",
+          "actual": null
+        },
+        {
+          "name": "mcp boot succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": "Booted. Status:\n{\n  \"backend\": \"electron\",\n  \"platform\": \"linux\",\n  \"ready\": true,\n  \"detail\": \"display :99 (Xvfb, ours)\"\n}"
+        },
+        {
+          "name": "mcp install succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": "Installed /home/user/evaltodo/dist/linux-unpacked (linux). Next: `launch` with the app's bundle id."
+        },
+        {
+          "name": "mcp launch succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": "Launched dev.macbox.evaltodo. Take a `screenshot` to see it."
+        },
+        {
+          "name": "tools/list has observe, act and wait_for",
+          "passed": true,
+          "expected": [
+            "observe",
+            "act",
+            "wait_for"
+          ],
+          "actual": [
+            "act",
+            "boot",
+            "build",
+            "doctor",
+            "install",
+            "launch",
+            "logs",
+            "observe",
+            "press_button",
+            "screenshot",
+            "shutdown",
+            "status",
+            "swipe",
+            "tap",
+            "tap_element",
+            "terminate",
+            "type_text",
+            "ui_tree",
+            "wait_for"
+          ]
+        },
+        {
+          "name": "observe succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": "state: t5e5c83efebf60c3b.s93d404f1e4db8645 (pass as `since` to skip unchanged parts next time)\nScreenshot 900x613 px image/png, 18141 bytes. 1 image px = 1 device point (screen 900x613 pt, scale 1.00x): image coordinates can be passed to `tap` as-is.\nUI (2 of 13 nodes, interactive only, device point"
+        },
+        {
+          "name": "observe header says \"interactive only\"",
+          "passed": true,
+          "expected": "UI (... interactive only ...)",
+          "actual": "UI (2 of 13 nodes, interactive only, device points; line = Role \"label\" id=identifier val=value @center_x,center_y widthxheight [off=disabled] [hidden] [+N=nodes below max_depth]): [omitted: 10 non-interactive hidden by only_interactive; 1 unlabeled wrappers collapsed]"
+        },
+        {
+          "name": "observe lists the \"New todo\" text field with a frame",
+          "passed": true,
+          "expected": "\"New todo\" @x,y wxh",
+          "actual": "state: t5e5c83efebf60c3b.s93d404f1e4db8645 (pass as `since` to skip unchanged parts next time)\nScreenshot 900x613 px image/png, 18141 bytes. 1 image px = 1 device point (screen 900x613 pt, scale 1.00x): image coordinates can be passed to `tap` as-is.\nUI (2 of 13 nodes, interactive only, device points; line = Role \"label\" id=identifier val=value @center_x,center_y widthxheight [off=disabled] [hidden] [+N=nodes below max_depth]): [omitted: 10 non-interactive hidden by only_interactive; 1 unlabeled wrappers collapsed]\ntextbox \"New todo\" @222,98.5 380x41\nbutton \"Add\" @455.5,98.5 70.9x41"
+        },
+        {
+          "name": "observe lists the \"Add\" button with a frame",
+          "passed": true,
+          "expected": "\"Add\" @x,y wxh",
+          "actual": "state: t5e5c83efebf60c3b.s93d404f1e4db8645 (pass as `since` to skip unchanged parts next time)\nScreenshot 900x613 px image/png, 18141 bytes. 1 image px = 1 device point (screen 900x613 pt, scale 1.00x): image coordinates can be passed to `tap` as-is.\nUI (2 of 13 nodes, interactive only, device points; line = Role \"label\" id=identifier val=value @center_x,center_y widthxheight [off=disabled] [hidden] [+N=nodes below max_depth]): [omitted: 10 non-interactive hidden by only_interactive; 1 unlabeled wrappers collapsed]\ntextbox \"New todo\" @222,98.5 380x41\nbutton \"Add\" @455.5,98.5 70.9x41"
+        },
+        {
+          "name": "only_interactive leaves out the static \"Items: 0\" text",
+          "passed": true,
+          "expected": "no \"Items: 0\"",
+          "actual": false
+        },
+        {
+          "name": "observe includes a screenshot image",
+          "passed": true,
+          "expected": "image content block",
+          "actual": "/tmp/eval-mcp-observe-act/shots/01-observe.png"
+        },
+        {
+          "name": "act succeeds (isError false)",
+          "passed": true,
+          "expected": "success",
+          "actual": "act: 4 of 4 steps ok (33 ms).\n1. ok tap_element \"New todo\": Tapped textbox \"New todo\" at (222, 98.5). (8 ms)\n2. ok type (8 chars): Typed 8 characters. (1 ms)\n3. ok tap (455.5, 98.5): Tapped (455.5, 98.5). (20 ms)\n4. ok wait_for_element \"Items: 1\": Found StaticText \"Items: 1\" at (73.484375, 145.5) after 3 ms (1 checks). (3 ms)\nstate: ta9667bb291b4ad34.s094eb92021131739 (pass as `since` to skip unchanged parts next time)\nScreenshot 900x613 px image/png, 19482 bytes. 1 image px = 1 device point (sc"
+        },
+        {
+          "name": "act step 1 (tap_element) reported ok",
+          "passed": true,
+          "expected": "1. ok ...",
+          "actual": "1. ok tap_element \"New todo\": Tapped textbox \"New todo\" at (222, 98.5). (8 ms)"
+        },
+        {
+          "name": "act step 2 (type) reported ok",
+          "passed": true,
+          "expected": "2. ok ...",
+          "actual": "2. ok type (8 chars): Typed 8 characters. (1 ms)"
+        },
+        {
+          "name": "act step 3 (tap) reported ok",
+          "passed": true,
+          "expected": "3. ok ...",
+          "actual": "3. ok tap (455.5, 98.5): Tapped (455.5, 98.5). (20 ms)"
+        },
+        {
+          "name": "act step 4 (wait_for_element) reported ok",
+          "passed": true,
+          "expected": "4. ok ...",
+          "actual": "4. ok wait_for_element \"Items: 1\": Found StaticText \"Items: 1\" at (73.484375, 145.5) after 3 ms (1 checks). (3 ms)"
+        },
+        {
+          "name": "act observe shows \"Items: 1\"",
+          "passed": true,
+          "expected": "Items: 1",
+          "actual": "Items: 1"
+        },
+        {
+          "name": "act observe shows \"Buy milk\" inside a listitem",
+          "passed": true,
+          "expected": "listitem > StaticText \"Buy milk\"",
+          "actual": "    listitem @470,190.5 796x33 |       StaticText \"Buy milk\" @111.5,190.5 79x21"
+        },
+        {
+          "name": "the \"New todo\" field was cleared after Add",
+          "passed": true,
+          "expected": "no val= on the field",
+          "actual": "textbox \"New todo\" at (222, 98.5). (8 ms)"
+        },
+        {
+          "name": "act includes a screenshot image",
+          "passed": true,
+          "expected": "image content block",
+          "actual": "/tmp/eval-mcp-observe-act/shots/02-after-act.png"
+        },
+        {
+          "name": "observe since:\"last\" succeeds and reports unchanged parts",
+          "passed": true,
+          "expected": "contains \"unchanged\"",
+          "actual": "Unchanged since `since`: nothing on screen changed. state: ta9667bb291b4ad34.s094eb92021131739"
+        },
+        {
+          "name": "mcp shutdown succeeds",
+          "passed": true,
+          "expected": "success",
+          "actual": "Device shut down."
+        }
+      ],
+      "notes": [
+        "reusing the electron-todo build at /home/user/evaltodo/dist/linux-unpacked",
+        "act tapped Add at {\"x\":455.5,\"y\":98.5} (centre read from observe)"
+      ],
+      "skip_reason": null,
+      "error": null
+    },
+    {
+      "scenario": "publish-dry-run",
+      "status": "fail",
+      "passed": false,
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "fail",
+          "failing": [
+            "macbox publish --dry-run exits 0",
+            "the .app preflight ran and reported",
+            "report says upload skipped (dry run)",
+            "the signed .ipa preflight ran with 0 errors"
+          ],
+          "error": null
+        },
+        {
+          "attempt": 2,
+          "status": "fail",
+          "failing": [
+            "macbox publish --dry-run exits 0",
+            "the .app preflight ran and reported",
+            "report says upload skipped (dry run)",
+            "the signed .ipa preflight ran with 0 errors"
+          ],
+          "error": null
+        }
+      ],
+      "key": "exit 1; null; Assets.car yes",
+      "timings_ms": {
+        "total": 5250,
+        "rcodesign_install": 775,
+        "publish_dry_run": 1464
+      },
+      "rss_mb": 465,
+      "assertions": [
+        {
+          "name": "arm64 iOS Mach-O linked on Linux",
+          "passed": true,
+          "expected": "Mach-O 64-bit arm64 executable",
+          "actual": "EvalApp: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>"
+        },
+        {
+          "name": "fixtures prepared (bundle, icon, p12, profile)",
+          "passed": true,
+          "expected": 0,
+          "actual": "w-r--r--  1 user user      227 Dec 10 15:11 libSystem.tbd\n-rw-r--r--  1 user user      114 Dec 10 15:11 main.c\n-rw-r--r--  1 user user      528 Dec 10 15:11 main.o\n-rw-r--r--  1 user user     1128 Dec 10 15:11 profile.plist\n-rwxr-xr-x  1 user user 29775664 Dec 10 15:11 rcodesign\n-rw-r--r--  1 user user 10704555 Dec 10 15:11 rcs.tgz\n-rw-r--r--  1 user user      267 Dec 10 15:11 xcode-identity.json\n"
+        },
+        {
+          "name": "macbox publish --dry-run exits 0",
+          "passed": false,
+          "expected": 0,
+          "actual": 1
+        },
+        {
+          "name": "the .app preflight ran and reported",
+          "passed": false,
+          "expected": "preflight of the .app (before packaging): ...",
+          "actual": null
+        },
+        {
+          "name": "packaging was reached (\"packaged App Store ipa\")",
+          "passed": true,
+          "expected": "packaged App Store ipa",
+          "actual": null
+        },
+        {
+          "name": "report says upload skipped (dry run)",
+          "passed": false,
+          "expected": "upload: skipped (dry run)",
+          "actual": null
+        },
+        {
+          "name": "no network / App Store Connect key was needed",
+          "passed": true,
+          "expected": "no ASC key error",
+          "actual": null
+        },
+        {
+          "name": "EvalApp.ipa was written",
+          "passed": true,
+          "expected": "zip",
+          "actual": "zip"
+        },
+        {
+          "name": "ipa has Payload/EvalApp.app/Assets.car",
+          "passed": true,
+          "expected": "Payload/EvalApp.app/Assets.car",
+          "actual": null
+        },
+        {
+          "name": "ipa has embedded.mobileprovision",
+          "passed": true,
+          "expected": "embedded.mobileprovision",
+          "actual": null
+        },
+        {
+          "name": "ipa has _CodeSignature/CodeResources (rcodesign signed the bundle)",
+          "passed": true,
+          "expected": "_CodeSignature/CodeResources",
+          "actual": null
+        },
+        {
+          "name": "Info.plist got CFBundleIconName",
+          "passed": true,
+          "expected": "AppIcon (any)",
+          "actual": "AppIcon"
+        },
+        {
+          "name": "Info.plist stamped with DT* keys from the Xcode identity",
+          "passed": true,
+          "expected": "DTXcode=2610 DTSDKName=iphoneos26.1",
+          "actual": {
+            "dtx": "2610",
+            "sdk": "iphoneos26.1"
+          }
+        },
+        {
+          "name": "ITSAppUsesNonExemptEncryption=false set",
+          "passed": true,
+          "expected": "False",
+          "actual": "False"
+        },
+        {
+          "name": "the executable carries a CMS signature",
+          "passed": true,
+          "expected": "cms present",
+          "actual": "- slot: Entitlements (5)\n        - slot: DER Entitlements (7)\n        - slot: CMS Signature (65536)\n          identifier: dev.macbox.evalapp\n          team_name: EVALTEAM01\n          - 'Entitlements (5): 541a403251dba84e1580df009fd559bd9fde746314549ebf3682c59c34d93854'\n          - 'DER Entitlements (7): 8fd9d92e46384fab03344ab5b7903af2df8d314afea7b4313ee0f772eb696bb6'\n        entitlements_plist:"
+        },
+        {
+          "name": "the signed .ipa preflight ran with 0 errors",
+          "passed": false,
+          "expected": "preflight of the signed .ipa: 0 error(s)",
+          "actual": null
+        }
+      ],
+      "notes": [
+        "rcodesign: apple-codesign 0.29.0",
+        "macbox publish --dry-run exit 1"
+      ],
+      "skip_reason": null,
+      "error": null
+    },
+    {
+      "scenario": "uikit-tap",
+      "status": "pass",
+      "passed": true,
+      "attempts": [
+        {
+          "attempt": 1,
+          "status": "pass",
+          "failing": [],
+          "error": null
+        }
+      ],
+      "key": "TAP1 yes, TAP2 yes",
+      "timings_ms": {
+        "total": 148806,
+        "setup_sdk": 116134,
+        "clone_darling_head": 5678,
+        "build_uikit": 6838,
+        "install_uikit": 1831,
+        "boot": 450,
+        "launch": 446
+      },
+      "rss_mb": 542,
+      "assertions": [
+        {
+          "name": "UIKit compiles with 0 failures",
+          "passed": true,
+          "expected": "fail=0",
+          "actual": "uikit compile: 23 files, 6013 ms, fail=0"
+        },
+        {
+          "name": "UIKit.framework is a Mach-O x86_64 dylib",
+          "passed": true,
+          "expected": "Mach-O dylib",
+          "actual": "/home/user/uikout/fw/UIKit.framework/Versions/A/UIKit: Mach-O 64-bit x86_64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>"
+        },
+        {
+          "name": "uikit_tap is a Mach-O x86_64 executable",
+          "passed": true,
+          "expected": "Mach-O executable",
+          "actual": "/home/user/uikout/uikit_tap:                           Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>"
+        },
+        {
+          "name": "install_uikit.sh puts UIKit in the prefix",
+          "passed": true,
+          "expected": "rc=0 + listing",
+          "actual": "rc=0\ndrwxr-xr-x  2 user  user    4096 Dec 10 15:14 .\ndrwxr-xr-x  3 user  user    4096 Dec 10 15:14 ..\n-rwxr-xr-x  1 user  user  123480 Dec 10 15:14 UIKit"
+        },
+        {
+          "name": "mac-bundle wraps uikit_tap into an .app",
+          "passed": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "name": "macbox boot/install/launch exit 0",
+          "passed": true,
+          "expected": [
+            0,
+            0,
+            0
+          ],
+          "actual": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "app logged \"uikit_tap: launched\"",
+          "passed": true,
+          "expected": "uikit_tap: launched",
+          "actual": "MACBOX_PID_12494_0=34\nValidation layer requested but not available. Ignoring...\nFailed to create /Users for shader cache (Permission denied)---disabling.\nlibEGL warning: DRI3 error: Could not get DRI3 device\nlibEGL warning: Ensure your X server supports DRI3 to get accelerated rendering\nFontconfig e"
+        },
+        {
+          "name": "blue \"Tap me\" button found in the screenshot",
+          "passed": true,
+          "expected": "~200x80 box",
+          "actual": "200 80 +95 +400"
+        },
+        {
+          "name": "macbox tap 1 exits 0",
+          "passed": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "name": "macbox tap 2 exits 0",
+          "passed": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "name": "log has \"TAP 1 received\"",
+          "passed": true,
+          "expected": "TAP 1",
+          "actual": "TAP 1 received (sender UIButton) | TAP 2 received (sender UIButton)"
+        },
+        {
+          "name": "log has \"TAP 2 received\"",
+          "passed": true,
+          "expected": "TAP 2",
+          "actual": "TAP 1 received (sender UIButton) | TAP 2 received (sender UIButton)"
+        },
+        {
+          "name": "a tap outside the button is not counted (no TAP 3)",
+          "passed": true,
+          "expected": "no TAP 3",
+          "actual": 2
+        },
+        {
+          "name": "label changed after tap 1 (> 300 px differ)",
+          "passed": true,
+          "expected": "> 300",
+          "actual": 2032
+        },
+        {
+          "name": "label changed after tap 2 (> 50 px differ)",
+          "passed": true,
+          "expected": "> 50",
+          "actual": 129
+        },
+        {
+          "name": "macbox shutdown exits 0",
+          "passed": true,
+          "expected": 0,
+          "actual": 0
+        }
+      ],
+      "notes": [
+        "first window on :90: {\"wid\":\"543\",\"x\":0,\"y\":0,\"w\":1280,\"h\":800,\"waited_ms\":0}",
+        "button bbox 200x80+95+400; tapping (195, 440)"
+      ],
+      "skip_reason": null,
+      "error": null
+    }
+  ]
+}

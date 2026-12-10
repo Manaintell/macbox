@@ -1,0 +1,5 @@
+state: t5e5c83efebf60c3b.s93d404f1e4db8645 (pass as `since` to skip unchanged parts next time)
+Screenshot 900x613 px image/png, 18141 bytes. 1 image px = 1 device point (screen 900x613 pt, scale 1.00x): image coordinates can be passed to `tap` as-is.
+UI (2 of 13 nodes, interactive only, device points; line = Role "label" id=identifier val=value @center_x,center_y widthxheight [off=disabled] [hidden] [+N=nodes below max_depth]): [omitted: 10 non-interactive hidden by only_interactive; 1 unlabeled wrappers collapsed]
+textbox "New todo" @222,98.5 380x41
+button "Add" @455.5,98.5 70.9x41

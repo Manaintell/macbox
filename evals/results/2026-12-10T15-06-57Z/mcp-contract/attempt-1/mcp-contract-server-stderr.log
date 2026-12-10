@@ -1,0 +1,5 @@
+2026-12-10T15:08:19.870527Z  WARN tool failed tool="ui_tree" error=unsupported by backend 'darling': ui_tree: no accessibility bridge from Darling's AppKit to the host is known (no AT-SPI export, and macOS AX APIs are not wired up); use screenshot + tap by pixel
+2026-12-10T15:08:19.871232Z  WARN tool failed tool="tap" error=configuration error: x must be a finite, non-negative number of device points (got -5)
+2026-12-10T15:08:19.871933Z  WARN tool failed tool="install" error=not found: /nonexistent/Nope.app does not exist
+2026-12-10T15:08:19.872476Z  WARN tool failed tool="launch" error=configuration error: `bundle_id` must not be empty
+2026-12-10T15:08:19.872947Z  WARN response error id=7 error=ErrorData { code: ErrorCode(-32602), message: "tool not found", data: None }

@@ -1,0 +1,24 @@
+act: 4 of 4 steps ok (33 ms).
+1. ok tap_element "New todo": Tapped textbox "New todo" at (222, 98.5). (8 ms)
+2. ok type (8 chars): Typed 8 characters. (1 ms)
+3. ok tap (455.5, 98.5): Tapped (455.5, 98.5). (20 ms)
+4. ok wait_for_element "Items: 1": Found StaticText "Items: 1" at (73.484375, 145.5) after 3 ms (1 checks). (3 ms)
+state: ta9667bb291b4ad34.s094eb92021131739 (pass as `since` to skip unchanged parts next time)
+Screenshot 900x613 px image/png, 19482 bytes. 1 image px = 1 device point (screen 900x613 pt, scale 1.00x): image coordinates can be passed to `tap` as-is.
+UI (16 of 17 nodes, device points; line = Role "label" id=identifier val=value @center_x,center_y widthxheight [off=disabled] [hidden] [+N=nodes below max_depth]): [omitted: 1 unlabeled wrappers collapsed]
+RootWebArea "EvalTodo" @450,306.5 900x613
+  heading "Todo" @450,47 836x30
+    StaticText "Todo" @66.3,47 68.6x30
+      InlineTextBox @0,0 0x0
+  textbox "New todo" @222,98.5 380x41
+    generic @222,98.5 360x21
+  button "Add" @455.5,98.5 70.9x41
+    StaticText "Add" @455.5,98.5 34.9x21
+      InlineTextBox @0,0 0x0
+  StaticText "Items: 1" @73.5,145.5 83x21
+    InlineTextBox @0,0 0x0
+  list "Todo items" @450,190.5 836x33
+    listitem @470,190.5 796x33
+      ListMarker "•" @57,190.5 8x21
+      StaticText "Buy milk" @111.5,190.5 79x21
+        InlineTextBox @0,0 0x0

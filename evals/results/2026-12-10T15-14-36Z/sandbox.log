@@ -1,0 +1,139 @@
+
+$ rm -rf /home/user/macbox && mkdir -p /home/user/macbox && tar -xzf /home/user/src.tar.gz -C /home/user/macbox && ls /home/user/macbox
+Cargo.lock
+Cargo.toml
+README.md
+crates
+deny.toml
+docker
+docs
+evals
+examples
+hosts
+research
+runtime
+scripts
+templates
+[exit 0, 0.6 s]
+
+$ command -v cargo >/dev/null || (curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable > /tmp/rustup.log 2>&1); . /home/user/.cargo/env 2>/dev/null; cargo --version
+cargo 1.100.1 (3acc79c0c 2026-11-05)
+[exit 0, 14.4 s]
+
+$ cd /home/user/macbox && . /home/user/.cargo/env 2>/dev/null; cargo build -p macbox-cli > /tmp/cargo-build.log 2>&1; rc=$?; tail -3 /tmp/cargo-build.log; exit $rc
+Compiling macbox-server v0.1.0 (/home/user/macbox/crates/macbox-server)
+   Compiling macbox-cli v0.1.0 (/home/user/macbox/crates/macbox-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 57.64s
+[exit 0, 58.1 s]
+
+$ sudo ln -sf /home/user/macbox/target/debug/macbox /usr/local/bin/macbox
+
+[exit 0, 0.4 s]
+
+$ /usr/local/bin/macbox --version
+macbox 0.1.0
+[exit 0, 0.3 s]
+
+======== publish-dry-run attempt 1 ========
+
+$ rm -rf /home/user/pub && mkdir -p /home/user/pub && cp /home/user/evals/fixtures/publish/* /home/user/pub/
+
+[exit 0, 0.3 s]
+
+$ cd /home/user/pub && (curl -fsSL https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz -o rcs.tgz && tar -xzf rcs.tgz && cp apple-codesign-*/rcodesign ./rcodesign) > /tmp/eval-rcs.log 2>&1 || (. /home/user/.cargo/env 2>/dev/null; cargo install apple-codesign --locked --root /home/user/pub/rcs >> /tmp/eval-rcs.log 2>&1 && cp /home/user/pub/rcs/bin/rcodesign ./rcodesign); ./rcodesign --version
+apple-codesign 0.29.0
+[exit 0, 6.5 s]
+NOTE rcodesign: apple-codesign 0.29.0
+
+$ cd /home/user/pub && clang -target arm64-apple-ios17.0 -c main.c -o main.o && ld64.lld -arch arm64 -platform_version ios 17.0 26.1 -o EvalApp main.o -L. -lSystem && file EvalApp
+EvalApp: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>
+[exit 0, 0.6 s]
+ASSERT PASS arm64 iOS Mach-O linked on Linux: expected "Mach-O 64-bit arm64 executable", actual "EvalApp: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>"
+
+$ cd /home/user/pub && mkdir -p EvalApp.app && cp EvalApp EvalApp.app/ && cp Info.plist EvalApp.app/Info.plist && convert -size 1024x1024 xc:'#2f6fed' -fill white -draw 'circle 512,512 512,200' -alpha off PNG24:icon.png && openssl req -x509 -newkey rsa:2048 -nodes -days 365 -keyout key.pem -out cert.pem -subj '/CN=Apple Distribution: macbox evals (EVALTEAM01)/OU=EVALTEAM01/O=macbox evals/C=US' 2>/dev/null && openssl pkcs12 -export -inkey key.pem -in cert.pem -out dist.p12 -passout pass:evalpw -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1 && (printf '\x30\x82\x1f\x00\x06\x09\x2a\x86\x48'; cat profile.plist; printf '\xa0\x82\x0b\xff\x30\x82') > EvalApp.mobileprovision && ls -la
+total 39624
+drwxr-xr-x 4 user user     4096 Dec 10 15:16 .
+drwxr-x--- 9 user user     4096 Dec 10 15:15 ..
+-rwxr-xr-x 1 user user    32920 Dec 10 15:16 EvalApp
+drwxr-xr-x 2 user user     4096 Dec 10 15:16 EvalApp.app
+-rw-r--r-- 1 user user     1143 Dec 10 15:16 EvalApp.mobileprovision
+-rw-r--r-- 1 user user     1452 Dec 10 15:15 Info.plist
+drwxr-xr-x 2 user user     4096 Jan  1  2022 apple-codesign-0.29.0-x86_64-unknown-linux-musl
+-rw-r--r-- 1 user user     1367 Dec 10 15:16 cert.pem
+-rw------- 1 user user     2565 Dec 10 15:16 dist.p12
+-rw-r--r-- 1 user user    16989 Dec 10 15:16 icon.png
+-rw------- 1 user user     1704 Dec 10 15:16 key.pem
+-rw-r--r-- 1 user user      227 Dec 10 15:15 libSystem.tbd
+-rw-r--r-- 1 user user      114 Dec 10 15:15 main.c
+-rw-r--r-- 1 user user      528 Dec 10 15:16 main.o
+-rw-r--r-- 1 user user     1128 Dec 10 15:15 profile.plist
+-rwxr-xr-x 1 user user 29775664 Dec 10 15:16 rcodesign
+-rw-r--r-- 1 user user 10704555 Dec 10 15:16 rcs.tgz
+-rw-r--r-- 1 user user      267 Dec 10 15:15 xcode-identity.json
+[exit 0, 1.1 s]
+ASSERT PASS fixtures prepared (bundle, icon, p12, profile): expected 0, actual ".pem\n-rw-r--r-- 1 user user      227 Dec 10 15:15 libSystem.tbd\n-rw-r--r-- 1 user user      114 Dec 10 15:15 main.c\n-rw-r--r-- 1 user user      528 Dec 10 15:16 main.o\n-rw-r--r-- 1 user user     1128 Dec 10 15:15 profile.plist\n-rwxr-xr-x 1 user user 29775664 Dec 10 15:16 rcodesign\n-rw-r--r-- 1 user user 10704555 Dec 10 15:16 rcs.tgz\n-rw-r--r-- 1 user user      267 Dec 10 15:15 xcode-identity.json\n"
+
+$ EVAL_P12_PW=evalpw /usr/local/bin/macbox -v publish /home/user/pub/EvalApp.app --profile /home/user/pub/EvalApp.mobileprovision --p12 /home/user/pub/dist.p12 --p12-password-env EVAL_P12_PW --icon /home/user/pub/icon.png --xcode /home/user/pub/xcode-identity.json --uses-non-exempt-encryption false --rcodesign /home/user/pub/rcodesign --output /home/user/pub/EvalApp.ipa --dry-run > /home/user/pub/publish.log 2>&1
+
+[exit 1, 1.5 s]
+NOTE macbox publish --dry-run exit 1
+ASSERT PASS publish --dry-run ends as expected (exit 0, or stopped at ipa preflight by signer-not-apple only): expected "exit 0 | ipa preflight stop with only signer-not-apple", actual "stopped at ipa preflight: signer-not-apple only"
+ASSERT PASS the .app preflight ran (report line, or its findings logged): expected ".app preflight findings", actual "2026-12-10T15:16:06.665397Z  INFO Info.plist has no CFBundleIconName; apps built with the iOS 11+ SDK must supply icons in an asset catalog (ITMS-90713) code=icon-name-missing severity=Error"
+ASSERT PASS packaging was reached ("packaged App Store ipa"): expected "packaged App Store ipa", actual null
+ASSERT PASS no upload attempted (report says skipped, or stopped before upload): expected "upload skipped / before upload", actual null
+ASSERT PASS no network / App Store Connect key was needed: expected "no ASC key error", actual null
+
+$ cd /home/user/pub && unzip -l EvalApp.ipa
+Archive:  EvalApp.ipa
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  1980-01-01 00:00   Payload/
+        0  1980-01-01 00:00   Payload/EvalApp.app/
+     2768  1980-01-01 00:00   Payload/EvalApp.app/AppIcon60x60@2x.png
+     3627  1980-01-01 00:00   Payload/EvalApp.app/AppIcon76x76@2x~ipad.png
+    41496  1980-01-01 00:00   Payload/EvalApp.app/Assets.car
+    39072  1980-01-01 00:00   Payload/EvalApp.app/EvalApp
+     2565  1980-01-01 00:00   Payload/EvalApp.app/Info.plist
+        0  1980-01-01 00:00   Payload/EvalApp.app/_CodeSignature/
+     2704  1980-01-01 00:00   Payload/EvalApp.app/_CodeSignature/CodeResources
+     1143  1980-01-01 00:00   Payload/EvalApp.app/embedded.mobileprovision
+---------                     -------
+    93375                     10 files
+[exit 0, 0.3 s]
+ASSERT PASS EvalApp.ipa was written: expected "zip", actual "zip"
+ASSERT PASS ipa has Payload/EvalApp.app/Assets.car: expected "Payload/EvalApp.app/Assets.car", actual null
+ASSERT PASS ipa has embedded.mobileprovision: expected "embedded.mobileprovision", actual null
+ASSERT PASS ipa has _CodeSignature/CodeResources (rcodesign signed the bundle): expected "_CodeSignature/CodeResources", actual null
+
+$ cd /home/user/pub && rm -rf ipa-x && mkdir ipa-x && cd ipa-x && unzip -q ../EvalApp.ipa && python3 -c "import plistlib;d=plistlib.load(open('Payload/EvalApp.app/Info.plist','rb'));print(d.get('CFBundleIconName'),d.get('DTXcode'),d.get('DTSDKName'),d.get('ITSAppUsesNonExemptEncryption'))"
+AppIcon 2610 iphoneos26.1 False
+[exit 0, 0.7 s]
+ASSERT PASS Info.plist got CFBundleIconName: expected "AppIcon (any)", actual "AppIcon"
+ASSERT PASS Info.plist stamped with DT* keys from the Xcode identity: expected "DTXcode=2610 DTSDKName=iphoneos26.1", actual {"dtx":"2610","sdk":"iphoneos26.1"}
+ASSERT PASS ITSAppUsesNonExemptEncryption=false set: expected "False", actual "False"
+
+$ cd /home/user/pub/ipa-x && /home/user/pub/rcodesign print-signature-info Payload/EvalApp.app/EvalApp 2>&1 | grep -iE 'team|identifier|cms|entitlement' | head -8
+- slot: Entitlements (5)
+        - slot: DER Entitlements (7)
+        - slot: CMS Signature (65536)
+          identifier: dev.macbox.evalapp
+          team_name: EVALTEAM01
+          - 'Entitlements (5): 541a403251dba84e1580df009fd559bd9fde746314549ebf3682c59c34d93854'
+          - 'DER Entitlements (7): 8fd9d92e46384fab03344ab5b7903af2df8d314afea7b4313ee0f772eb696bb6'
+        entitlements_plist:
+[exit 0, 0.3 s]
+ASSERT PASS the executable carries a CMS signature: expected "cms present", actual "- slot: Entitlements (5)\n        - slot: DER Entitlements (7)\n        - slot: CMS Signature (65536)\n          identifier: dev.macbox.evalapp\n          team_name: EVALTEAM01\n          - 'Entitlements (5): 541a403251dba84e1580df009fd559bd9fde746314549ebf3682c59c34d93854'\n          - 'DER Entitlements (7): 8fd9d92e46384fab03344ab5b7903af2df8d314afea7b4313ee0f772eb696bb6'\n        entitlements_plist:"
+ASSERT PASS the signed .ipa preflight ran (0 errors, or only signer-not-apple): expected "ipa preflight: 0 errors | signer-not-apple", actual "stopped at ipa preflight: signer-not-apple only"
+NOTE publish outcome: stopped at ipa preflight: signer-not-apple only
+
+$ free -m | awk '/^Mem:/{print $3}'; ps -eo rss=,comm= --sort=-rss | head -8
+410
+72392 mldr
+27052 darlingserver
+26016 envd
+24632 mldr
+12824 mldr
+12608 systemd
+11920 mldr
+10708 mldr
+[exit 0, 0.4 s]

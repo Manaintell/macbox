@@ -1,0 +1,1089 @@
+{
+ "argv": [
+  "/usr/local/bin/macbox",
+  "--backend",
+  "darling",
+  "mcp"
+ ],
+ "steps": [
+  {
+   "label": "list",
+   "method": "tools/list",
+   "params": {},
+   "tries": 1,
+   "ms": 2,
+   "error": null,
+   "saved_image": null,
+   "text": "",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "result": {
+     "tools": [
+      {
+       "name": "act",
+       "description": "Run several UI actions in ONE call, in order, stopping at the first failure: steps is a list like [{\"tap_element\":{\"text\":\"Email\"}}, {\"type\":{\"text\":\"a@b.c\"}}, {\"tap_element\":{\"text\":\"Log In\"}}, {\"wait_for_element\":{\"text\":\"Welcome\",\"timeout_ms\":5000}}]. Step kinds: tap {x,y}, tap_element {text}, swipe {from_x,from_y,to_x,to_y,duration?}, type {text}, button {name}, wait {ms}, wait_for_element {text,timeout_ms?,gone?}, launch {bundle_id}, terminate {bundle_id}. Returns one ok / FAILED / skipped line per step. Add observe: {\"only_interactive\": true} to get the resulting screen in the same reply (also after a failure), instead of calling `observe` again.",
+       "inputSchema": {
+        "$defs": {
+         "ActStep": {
+          "description": "One step of an `act` batch. Exactly one key per step, e.g. `{\"tap_element\": {\"text\": \"Log In\"}}`.",
+          "oneOf": [
+           {
+            "additionalProperties": false,
+            "description": "Tap at device points: {\"tap\": {\"x\": 195, \"y\": 420}}.",
+            "properties": {
+             "tap": {
+              "$ref": "#/$defs/TapArgs"
+             }
+            },
+            "required": [
+             "tap"
+            ],
+            "type": "object"
+           },
+           {
+            "additionalProperties": false,
+            "description": "Tap the element with this label / identifier / value: {\"tap_element\": {\"text\": \"Log In\"}}.",
+            "properties": {
+             "tap_element": {
+              "$ref": "#/$defs/TapElementArgs"
+             }
+            },
+            "required": [
+             "tap_element"
+            ],
+            "type": "object"
+           },
+           {
+            "additionalProperties": false,
+            "description": "Swipe in device points: {\"swipe\": {\"from_x\": 200, \"from_y\": 700, \"to_x\": 200, \"to_y\": 200}}.",
+            "properties": {
+             "swipe": {
+              "$ref": "#/$defs/SwipeArgs"
+             }
+            },
+            "required": [
+             "swipe"
+            ],
+            "type": "object"
+           },
+           {
+            "additionalProperties": false,
+            "description": "Type into the focused field: {\"type\": {\"text\": \"hello\"}}.",
+            "properties": {
+             "type": {
+              "$ref": "#/$defs/TypeTextArgs"
+             }
+            },
+            "required": [
+             "type"
+            ],
+            "type": "object"
+           },
+           {
+            "additionalProperties": false,
+            "description": "Press a hardware button: {\"button\": {\"name\": \"home\"}}.",
+            "properties": {
+             "button": {
+              "$ref": "#/$defs/PressButtonArgs"
+             }
+            },
+            "required": [
+             "button"
+            ],
+            "type": "object"
+           },
+           {
+            "additionalProperties": false,
+            "description": "Sleep: {\"wait\": {\"ms\": 500}}.",
+            "properties": {
+             "wait": {
+              "$ref": "#/$defs/WaitArgs"
+             }
+            },
+            "required": [
+             "wait"
+            ],
+            "type": "object"
+           },
+           {
+            "additionalProperties": false,
+            "description": "Poll until an element appears (or with gone=true disappears):\n{\"wait_for_element\": {\"text\": \"Welcome\", \"timeout_ms\": 5000}}.",
+            "properties": {
+             "wait_for_element": {
+              "$ref": "#/$defs/WaitForArgs"
+             }
+            },
+            "required": [
+             "wait_for_element"
+            ],
+            "type": "object"
+           },
+           {
+            "additionalProperties": false,
+            "description": "Launch an app: {\"launch\": {\"bundle_id\": \"com.example.MyApp\"}}.",
+            "properties": {
+             "launch": {
+              "$ref": "#/$defs/BundleArgs"
+             }
+            },
+            "required": [
+             "launch"
+            ],
+            "type": "object"
+           },
+           {
+            "additionalProperties": false,
+            "description": "Terminate an app: {\"terminate\": {\"bundle_id\": \"com.example.MyApp\"}}.",
+            "properties": {
+             "terminate": {
+              "$ref": "#/$defs/BundleArgs"
+             }
+            },
+            "required": [
+             "terminate"
+            ],
+            "type": "object"
+           }
+          ]
+         },
+         "BundleArgs": {
+          "description": "Arguments of the `launch` / `terminate` tools.",
+          "properties": {
+           "bundle_id": {
+            "description": "App bundle identifier, e.g. \"com.example.MyApp\" (returned by `build`/`install`).",
+            "type": "string"
+           }
+          },
+          "required": [
+           "bundle_id"
+          ],
+          "type": "object"
+         },
+         "ObserveArgs": {
+          "description": "Arguments of the `observe` tool (also the optional `observe` field of `act`).",
+          "properties": {
+           "image_format": {
+            "default": null,
+            "description": "\"auto\" (default: PNG or JPEG, whichever is smaller), \"jpeg\" or \"png\" (lossless).",
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "include_screenshot": {
+            "default": null,
+            "description": "Include a screenshot (default true).",
+            "type": [
+             "boolean",
+             "null"
+            ]
+           },
+           "include_tree": {
+            "default": null,
+            "description": "Include the compact UI tree (default true).",
+            "type": [
+             "boolean",
+             "null"
+            ]
+           },
+           "max_depth": {
+            "default": null,
+            "description": "Maximum tree depth (default 25); deeper subtrees are summarized as `+N`.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+             "integer",
+             "null"
+            ]
+           },
+           "max_nodes": {
+            "default": null,
+            "description": "Maximum tree lines to return (default 300); the rest are counted, not shown.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+             "integer",
+             "null"
+            ]
+           },
+           "max_width": {
+            "default": null,
+            "description": "Screenshot width in pixels. Default: the screen width in device points, so one image\npixel = one device point and positions read off the image can be passed to `tap`\ndirectly. 0 = the device's full resolution.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+             "integer",
+             "null"
+            ]
+           },
+           "only_interactive": {
+            "default": null,
+            "description": "List only interactive elements (buttons, text fields, cells, switches, links, tabs, ...)\nas a flat list. Usually all you need to decide the next action. Default false.",
+            "type": [
+             "boolean",
+             "null"
+            ]
+           },
+           "quality": {
+            "default": null,
+            "description": "Screenshot JPEG quality 1-100 (default 80). Ignored when image_format is \"png\".",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": [
+             "integer",
+             "null"
+            ]
+           },
+           "since": {
+            "default": null,
+            "description": "A `state` token from an earlier `observe` / `act` result, or \"last\" for the most\nrecent one this server returned. Parts that have not changed since then are omitted\n(the reply says \"unchanged\"), so polling a static screen costs almost nothing.",
+            "type": [
+             "string",
+             "null"
+            ]
+           }
+          },
+          "type": "object"
+         },
+         "PressButtonArgs": {
+          "description": "Arguments of the `press_button` tool.",
+          "properties": {
+           "name": {
+            "description": "Hardware button: \"home\", \"power\", \"volume-up\" or \"volume-down\".",
+            "type": "string"
+           }
+          },
+          "required": [
+           "name"
+          ],
+          "type": "object"
+         },
+         "SwipeArgs": {
+          "description": "Arguments of the `swipe` tool.",
+          "properties": {
+           "duration": {
+            "default": null,
+            "description": "Gesture duration in seconds (default 0.3; longer = slower drag, shorter = fling).",
+            "format": "double",
+            "type": [
+             "number",
+             "null"
+            ]
+           },
+           "from_x": {
+            "description": "Start X in device points.",
+            "format": "double",
+            "type": "number"
+           },
+           "from_y": {
+            "description": "Start Y in device points.",
+            "format": "double",
+            "type": "number"
+           },
+           "to_x": {
+            "description": "End X in device points.",
+            "format": "double",
+            "type": "number"
+           },
+           "to_y": {
+            "description": "End Y in device points.",
+            "format": "double",
+            "type": "number"
+           }
+          },
+          "required": [
+           "from_x",
+           "from_y",
+           "to_x",
+           "to_y"
+          ],
+          "type": "object"
+         },
+         "TapArgs": {
+          "description": "Arguments of the `tap` tool.",
+          "properties": {
+           "x": {
+            "description": "X in device points (not screenshot pixels). Use a `center` from `ui_tree`.",
+            "format": "double",
+            "type": "number"
+           },
+           "y": {
+            "description": "Y in device points (not screenshot pixels). Use a `center` from `ui_tree`.",
+            "format": "double",
+            "type": "number"
+           }
+          },
+          "required": [
+           "x",
+           "y"
+          ],
+          "type": "object"
+         },
+         "TapElementArgs": {
+          "description": "Arguments of the `tap_element` tool.",
+          "properties": {
+           "text": {
+            "description": "Accessibility label, identifier or value of the element to tap (exact match first,\nthen case-insensitive substring), e.g. \"Log In\".",
+            "type": "string"
+           }
+          },
+          "required": [
+           "text"
+          ],
+          "type": "object"
+         },
+         "TypeTextArgs": {
+          "description": "Arguments of the `type_text` tool.",
+          "properties": {
+           "text": {
+            "description": "Text to type into the currently focused field. Tap the field first.",
+            "type": "string"
+           }
+          },
+          "required": [
+           "text"
+          ],
+          "type": "object"
+         },
+         "WaitArgs": {
+          "description": "Arguments of the `wait` step of `act`.",
+          "properties": {
+           "ms": {
+            "description": "Milliseconds to sleep (max 60000). Prefer `wait_for_element`, which returns as soon\nas the screen is ready.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+           }
+          },
+          "required": [
+           "ms"
+          ],
+          "type": "object"
+         },
+         "WaitForArgs": {
+          "description": "Arguments of the `wait_for` tool and the `wait_for_element` step of `act`.",
+          "properties": {
+           "gone": {
+            "default": null,
+            "description": "Wait until the element is gone instead of until it appears. Default false.",
+            "type": [
+             "boolean",
+             "null"
+            ]
+           },
+           "text": {
+            "description": "Label, identifier or value to wait for (same matching as `tap_element`).",
+            "type": "string"
+           },
+           "timeout_ms": {
+            "default": null,
+            "description": "Give up after this many milliseconds (default 10000, max 120000).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+             "integer",
+             "null"
+            ]
+           }
+          },
+          "required": [
+           "text"
+          ],
+          "type": "object"
+         }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "observe": {
+          "anyOf": [
+           {
+            "$ref": "#/$defs/ObserveArgs"
+           },
+           {
+            "type": "null"
+           }
+          ],
+          "description": "When set, observe the screen after the steps (also after a failure) and include the\nresult, e.g. {\"only_interactive\": true}. Same options as the `observe` tool."
+         },
+         "steps": {
+          "description": "Steps to run in order (max 50). Execution stops at the first failing step.",
+          "items": {
+           "$ref": "#/$defs/ActStep"
+          },
+          "type": "array"
+         }
+        },
+        "required": [
+         "steps"
+        ],
+        "type": "object"
+       }
+      },
+      {
+       "name": "boot",
+       "description": "Boot the device (or restore its ready snapshot). Idempotent: safe to call if already running. A cold boot can take many minutes. Call before install/launch/screenshot if `status` says not ready.",
+       "inputSchema": {
+        "properties": {},
+        "type": "object"
+       }
+      },
+      {
+       "name": "build",
+       "description": "Build an app from source on this Linux machine. Detects the project type from project_dir (package.json with electron -> Electron app via electron-builder: an unpacked Linux build by default, or with platform=\"macos\" an unsigned macOS .app; xtool.yml -> iOS app via xtool, Package.swift -> macOS SwiftPM app, Cargo.toml -> macOS Rust app via osxcross) and signs Apple artifacts with rcodesign when a certificate is configured. Returns the artifact path, platform and bundle_id: pass `path` to `install` and `bundle_id` to `launch`. Can take many minutes. On failure the compiler output is returned; if a tool is missing call `doctor`.",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "ipa": {
+          "default": null,
+          "description": "iOS (xtool) projects only: produce an .ipa instead of an .app. Default false.",
+          "type": [
+           "boolean",
+           "null"
+          ]
+         },
+         "kind": {
+          "default": null,
+          "description": "Force the project kind instead of auto-detecting: \"xtool-ios\", \"swiftpm-macos\",\n\"cargo-macos\" or \"electron\".",
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "platform": {
+          "default": null,
+          "description": "Expected platform: \"ios\", \"macos\" or \"linux\". If the project cannot build for it, the\ncall fails instead of building the wrong thing. Electron projects build \"linux\" by\ndefault (runnable with the electron backend) and an unsigned macOS .app with \"macos\".",
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "project_dir": {
+          "description": "Directory containing an Electron package.json (Electron app), xtool.yml (iOS app),\nPackage.swift (macOS SwiftPM app) or Cargo.toml (macOS Rust app). Absolute, or relative\nto the server's working directory.",
+          "type": "string"
+         },
+         "release": {
+          "default": null,
+          "description": "Optimized release build instead of debug. Default false.",
+          "type": [
+           "boolean",
+           "null"
+          ]
+         },
+         "sign": {
+          "default": null,
+          "description": "Code-sign the result with rcodesign. Default: true only when a signing certificate\n(sign.p12_file) is configured in macbox.toml.",
+          "type": [
+           "boolean",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "project_dir"
+        ],
+        "type": "object"
+       }
+      },
+      {
+       "name": "doctor",
+       "description": "Check the host toolchain (xtool, Swift SDK, osxcross, rcodesign, ...) and the device backend. Each check has ok/detail/hint. Call this first when a build or device tool reports a missing tool or odd failure.",
+       "inputSchema": {
+        "properties": {},
+        "type": "object"
+       }
+      },
+      {
+       "name": "install",
+       "description": "Install an app on the device from a local .app bundle, .ipa or (electron backend) unpacked Linux build directory (typically the `path` returned by `build`). The device must be booted. Returns the bundle id when it can be read; pass it to `launch`.",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "path": {
+          "description": "Path to the .app bundle or .ipa (or, on the electron backend, the unpacked Linux build\ndirectory) to install, usually the `path` returned by `build`.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "path"
+        ],
+        "type": "object"
+       }
+      },
+      {
+       "name": "launch",
+       "description": "Launch (or bring to front) an installed app by bundle id, e.g. \"com.example.MyApp\". Then call `observe` to see it (or use a `launch` step in `act` followed by `wait_for_element`).",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "bundle_id": {
+          "description": "App bundle identifier, e.g. \"com.example.MyApp\" (returned by `build`/`install`).",
+          "type": "string"
+         }
+        },
+        "required": [
+         "bundle_id"
+        ],
+        "type": "object"
+       }
+      },
+      {
+       "name": "logs",
+       "description": "Fetch recent device log lines (newest last), optionally only from one process (e.g. your app's executable name). Use after launching or interacting to look for crashes and errors.",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "limit": {
+          "default": null,
+          "description": "Maximum lines to return, newest last (default 200, max 5000).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "process": {
+          "default": null,
+          "description": "Only lines from this process name (e.g. the app's executable name).",
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "seconds": {
+          "default": null,
+          "description": "Collection / look-back window in seconds (default 5, max 60).",
+          "format": "double",
+          "type": [
+           "number",
+           "null"
+          ]
+         }
+        },
+        "type": "object"
+       }
+      },
+      {
+       "name": "observe",
+       "description": "PREFERRED way to look at the screen: one call returns the screenshot (downscaled by default so 1 image px = 1 device point; PNG or JPEG, whichever is smaller) and the UI tree as compact text, one element per line: `Role \"label\" id=… val=… @x,y wxh` where @x,y is the tap point in device points. Use only_interactive=true to list just buttons / fields / cells (far fewer tokens). Every reply carries a `state` token: pass it back as `since` (or since=\"last\") and parts that have not changed are omitted. Then act with `act`.",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "image_format": {
+          "default": null,
+          "description": "\"auto\" (default: PNG or JPEG, whichever is smaller), \"jpeg\" or \"png\" (lossless).",
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "include_screenshot": {
+          "default": null,
+          "description": "Include a screenshot (default true).",
+          "type": [
+           "boolean",
+           "null"
+          ]
+         },
+         "include_tree": {
+          "default": null,
+          "description": "Include the compact UI tree (default true).",
+          "type": [
+           "boolean",
+           "null"
+          ]
+         },
+         "max_depth": {
+          "default": null,
+          "description": "Maximum tree depth (default 25); deeper subtrees are summarized as `+N`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "max_nodes": {
+          "default": null,
+          "description": "Maximum tree lines to return (default 300); the rest are counted, not shown.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "max_width": {
+          "default": null,
+          "description": "Screenshot width in pixels. Default: the screen width in device points, so one image\npixel = one device point and positions read off the image can be passed to `tap`\ndirectly. 0 = the device's full resolution.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "only_interactive": {
+          "default": null,
+          "description": "List only interactive elements (buttons, text fields, cells, switches, links, tabs, ...)\nas a flat list. Usually all you need to decide the next action. Default false.",
+          "type": [
+           "boolean",
+           "null"
+          ]
+         },
+         "quality": {
+          "default": null,
+          "description": "Screenshot JPEG quality 1-100 (default 80). Ignored when image_format is \"png\".",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "since": {
+          "default": null,
+          "description": "A `state` token from an earlier `observe` / `act` result, or \"last\" for the most\nrecent one this server returned. Parts that have not changed since then are omitted\n(the reply says \"unchanged\"), so polling a static screen costs almost nothing.",
+          "type": [
+           "string",
+           "null"
+          ]
+         }
+        },
+        "type": "object"
+       }
+      },
+      {
+       "name": "press_button",
+       "description": "Press a hardware button: \"home\" (go to the home screen / leave the app), \"power\" (lock/wake), \"volume-up\" or \"volume-down\".",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "name": {
+          "description": "Hardware button: \"home\", \"power\", \"volume-up\" or \"volume-down\".",
+          "type": "string"
+         }
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       }
+      },
+      {
+       "name": "screenshot",
+       "description": "Capture the device screen as an image. Image size is in PIXELS; tap/swipe take device POINTS (pixels divided by the screen scale, usually 3 on iPhone). Optional max_width (downscale) and quality (JPEG) shrink the payload; the reply then states how image pixels map to device points. Prefer `observe`, which returns a point-scaled screenshot plus the tap targets in one call.",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "max_width": {
+          "default": null,
+          "description": "Downscale so the image is at most this many pixels wide (aspect ratio kept, never\nupscaled). The reply states how image pixels map to device points so taps stay correct.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+           "integer",
+           "null"
+          ]
+         },
+         "quality": {
+          "default": null,
+          "description": "Re-encode as JPEG with this quality (1-100). Much smaller than PNG for UI screens.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+           "integer",
+           "null"
+          ]
+         }
+        },
+        "type": "object"
+       }
+      },
+      {
+       "name": "shutdown",
+       "description": "Shut the device down (or suspend it). Idempotent. Call when you are done testing.",
+       "inputSchema": {
+        "properties": {},
+        "type": "object"
+       }
+      },
+      {
+       "name": "status",
+       "description": "Report whether the device is up and ready (backend name, platform, ready flag, detail). Does not change anything. If ready is false, call `boot`.",
+       "inputSchema": {
+        "properties": {},
+        "type": "object"
+       }
+      },
+      {
+       "name": "swipe",
+       "description": "Swipe/drag from (from_x, from_y) to (to_x, to_y) in device POINTS over `duration` seconds (default 0.3). To scroll content down, swipe upward (from a larger y to a smaller y). On the electron backend a swipe scrolls the content under the start point (mouse wheel); it does not drag.",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "duration": {
+          "default": null,
+          "description": "Gesture duration in seconds (default 0.3; longer = slower drag, shorter = fling).",
+          "format": "double",
+          "type": [
+           "number",
+           "null"
+          ]
+         },
+         "from_x": {
+          "description": "Start X in device points.",
+          "format": "double",
+          "type": "number"
+         },
+         "from_y": {
+          "description": "Start Y in device points.",
+          "format": "double",
+          "type": "number"
+         },
+         "to_x": {
+          "description": "End X in device points.",
+          "format": "double",
+          "type": "number"
+         },
+         "to_y": {
+          "description": "End Y in device points.",
+          "format": "double",
+          "type": "number"
+         }
+        },
+        "required": [
+         "from_x",
+         "from_y",
+         "to_x",
+         "to_y"
+        ],
+        "type": "object"
+       }
+      },
+      {
+       "name": "tap",
+       "description": "Tap at (x, y) in device POINTS (not screenshot pixels). Get coordinates from an `@x,y` in `observe` (or a `center` in `ui_tree`); prefer `tap_element` when the target has a label. For several actions, or to see the result in the same reply, use `act` with observe.",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "x": {
+          "description": "X in device points (not screenshot pixels). Use a `center` from `ui_tree`.",
+          "format": "double",
+          "type": "number"
+         },
+         "y": {
+          "description": "Y in device points (not screenshot pixels). Use a `center` from `ui_tree`.",
+          "format": "double",
+          "type": "number"
+         }
+        },
+        "required": [
+         "x",
+         "y"
+        ],
+        "type": "object"
+       }
+      },
+      {
+       "name": "tap_element",
+       "description": "Find a UI element by its visible label, accessibility identifier or value (exact match first, then case-insensitive substring) and tap its center. The easiest way to press buttons: e.g. text=\"Log In\". If it is not found, the error lists the labels that are on screen. To chain it with typing / waiting and get the resulting screen in one reply, use a `tap_element` step in `act`.",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "text": {
+          "description": "Accessibility label, identifier or value of the element to tap (exact match first,\nthen case-insensitive substring), e.g. \"Log In\".",
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ],
+        "type": "object"
+       }
+      },
+      {
+       "name": "terminate",
+       "description": "Terminate a running app by bundle id (use before relaunching to restart it from scratch).",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "bundle_id": {
+          "description": "App bundle identifier, e.g. \"com.example.MyApp\" (returned by `build`/`install`).",
+          "type": "string"
+         }
+        },
+        "required": [
+         "bundle_id"
+        ],
+        "type": "object"
+       }
+      },
+      {
+       "name": "type_text",
+       "description": "Type text into the currently focused text field. Tap the field first (with `tap_element` or `tap`) so it has keyboard focus.",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "text": {
+          "description": "Text to type into the currently focused field. Tap the field first.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "text"
+        ],
+        "type": "object"
+       }
+      },
+      {
+       "name": "ui_tree",
+       "description": "Get the accessibility (UI element) tree of the foreground app as compact JSON. Each node has role, label/identifier/value, frame [x,y,w,h] and, for labeled nodes, center [x,y] in device points: pass center to `tap`, or the label to `tap_element`. Invisible nodes are dropped, unlabeled wrapper chains collapsed, and nodes deeper than max_depth replaced by a `truncated` count. `observe` returns the same tree as compact text (about half the tokens, far less with only_interactive) together with a screenshot; prefer it.",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "max_depth": {
+          "default": null,
+          "description": "Maximum depth to return (default 25). Deeper subtrees are replaced by a\n`truncated` count; raise it if what you need is cut off.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+           "integer",
+           "null"
+          ]
+         }
+        },
+        "type": "object"
+       }
+      },
+      {
+       "name": "wait_for",
+       "description": "Wait until an element with this label / identifier / value is on screen (or, with gone=true, has disappeared), polling the UI tree with backoff (100 ms growing to 1 s) for up to timeout_ms (default 10000). Returns as soon as the condition holds, with the element's tap point. Use this instead of sleeping after a tap, a launch or a network action.",
+       "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+         "gone": {
+          "default": null,
+          "description": "Wait until the element is gone instead of until it appears. Default false.",
+          "type": [
+           "boolean",
+           "null"
+          ]
+         },
+         "text": {
+          "description": "Label, identifier or value to wait for (same matching as `tap_element`).",
+          "type": "string"
+         },
+         "timeout_ms": {
+          "default": null,
+          "description": "Give up after this many milliseconds (default 10000, max 120000).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+           "integer",
+           "null"
+          ]
+         }
+        },
+        "required": [
+         "text"
+        ],
+        "type": "object"
+       }
+      }
+     ]
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "unsupported",
+   "method": "tools/call",
+   "params": {
+    "name": "ui_tree",
+    "arguments": {}
+   },
+   "tries": 1,
+   "ms": 0,
+   "error": null,
+   "saved_image": null,
+   "text": "ui_tree failed: unsupported by backend 'darling': ui_tree: no accessibility bridge from Darling's AppKit to the host is known (no AT-SPI export, and macOS AX APIs are not wired up); use screenshot + tap by pixel\nHint: this needs WebDriverAgent, which this backend does not have (on vphone set `wda_port` under [vphone] in macbox.toml and run WDA in the guest). Meanwhile use `screenshot` and `tap` / `swipe` with device-point coordinates: screenshot pixels divided by the screen scale (usually 3).",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "ui_tree failed: unsupported by backend 'darling': ui_tree: no accessibility bridge from Darling's AppKit to the host is known (no AT-SPI export, and macOS AX APIs are not wired up); use screenshot + tap by pixel\nHint: this needs WebDriverAgent, which this backend does not have (on vphone set `wda_port` under [vphone] in macbox.toml and run WDA in the guest). Meanwhile use `screenshot` and `tap` / `swipe` with device-point coordinates: screenshot pixels divided by the screen scale (usually 3)."
+      }
+     ],
+     "isError": true
+    }
+   },
+   "is_error": true
+  },
+  {
+   "label": "bad_coord",
+   "method": "tools/call",
+   "params": {
+    "name": "tap",
+    "arguments": {
+     "x": -5,
+     "y": 10
+    }
+   },
+   "tries": 1,
+   "ms": 0,
+   "error": null,
+   "saved_image": null,
+   "text": "tap failed: configuration error: x must be a finite, non-negative number of device points (got -5)\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup).",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 4,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "tap failed: configuration error: x must be a finite, non-negative number of device points (got -5)\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+      }
+     ],
+     "isError": true
+    }
+   },
+   "is_error": true
+  },
+  {
+   "label": "missing_path",
+   "method": "tools/call",
+   "params": {
+    "name": "install",
+    "arguments": {
+     "path": "/nonexistent/Nope.app"
+    }
+   },
+   "tries": 1,
+   "ms": 0,
+   "error": null,
+   "saved_image": null,
+   "text": "install failed: not found: /nonexistent/Nope.app does not exist\nHint: check that the path / bundle id / element exists (paths are on the machine running macbox).",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "install failed: not found: /nonexistent/Nope.app does not exist\nHint: check that the path / bundle id / element exists (paths are on the machine running macbox)."
+      }
+     ],
+     "isError": true
+    }
+   },
+   "is_error": true
+  },
+  {
+   "label": "empty_bundle",
+   "method": "tools/call",
+   "params": {
+    "name": "launch",
+    "arguments": {
+     "bundle_id": ""
+    }
+   },
+   "tries": 1,
+   "ms": 0,
+   "error": null,
+   "saved_image": null,
+   "text": "launch failed: configuration error: `bundle_id` must not be empty\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup).",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 6,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "launch failed: configuration error: `bundle_id` must not be empty\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+      }
+     ],
+     "isError": true
+    }
+   },
+   "is_error": true
+  },
+  {
+   "label": "unknown_tool",
+   "method": "tools/call",
+   "params": {
+    "name": "no_such_tool",
+    "arguments": {}
+   },
+   "tries": 1,
+   "ms": 0,
+   "error": null,
+   "saved_image": null,
+   "text": "",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "error": {
+     "code": -32602,
+     "message": "tool not found"
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "status_after",
+   "method": "tools/call",
+   "params": {
+    "name": "status",
+    "arguments": {}
+   },
+   "tries": 1,
+   "ms": 0,
+   "error": null,
+   "saved_image": null,
+   "text": "{\n  \"backend\": \"darling\",\n  \"platform\": \"macos\",\n  \"ready\": false,\n  \"detail\": \"not booted; prefix /home/user/.darling; session /tmp/eval-mcp-contract-state\"\n}",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 8,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "{\n  \"backend\": \"darling\",\n  \"platform\": \"macos\",\n  \"ready\": false,\n  \"detail\": \"not booted; prefix /home/user/.darling; session /tmp/eval-mcp-contract-state\"\n}"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  }
+ ],
+ "notifications": [],
+ "initialize": {
+  "response": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {
+     "tools": {}
+    },
+    "serverInfo": {
+     "name": "macbox",
+     "version": "0.1.0"
+    },
+    "instructions": "macbox builds Apple (iOS / macOS) and Electron apps from Linux and drives a device runtime so you can test them (the device is whatever backend this server was started with: an iOS VM, an iOS Simulator, or an Electron app window).\nTypical loop: `doctor` (once, if anything fails) -> `build` {project_dir} -> `boot` -> `install` {path from build} -> `launch` {bundle_id} -> `observe` {only_interactive: true} -> `act` {steps: [...], observe: {only_interactive: true}} -> `logs` -> repeat.\nCheapest loop: `observe` returns the screenshot (downscaled so 1 image px = 1 device point) and a compact UI tree in one call; `act` runs several taps / typing / waits in one call and can return the next observation; `wait_for` polls for an element instead of sleeping; pass `since` (the `state` token) to `observe` to skip parts that did not change. The single-action tools (`screenshot`, `ui_tree`, `tap_element`, `tap`, `swipe`, `type_text`, `press_button`) remain available.\nCoordinates for tap/swipe are device POINTS, not screenshot pixels (on iPhones pixels = points x 3; on the electron backend points are CSS pixels, `press_button` is unsupported and `launch` ignores the bundle id). Prefer `tap_element` with a visible label, or take `@x,y` centers from `observe` (or `center` from `ui_tree`). Verify results with the observation `act` returns rather than a separate `screenshot`. Errors from macbox come back as tool errors with a Hint line telling you what to do next; arguments that do not match a tool's input schema are rejected with a short \"failed to deserialize parameters\" tool error (fix the arguments and call again)."
+   }
+  },
+  "error": null,
+  "ms": 7
+ },
+ "exit_code": 0
+}

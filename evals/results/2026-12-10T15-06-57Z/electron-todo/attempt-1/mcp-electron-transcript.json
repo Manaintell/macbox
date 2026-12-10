@@ -1,0 +1,614 @@
+{
+ "argv": [
+  "/usr/local/bin/macbox",
+  "--backend",
+  "electron",
+  "mcp"
+ ],
+ "steps": [
+  {
+   "label": "boot",
+   "method": "tools/call",
+   "params": {
+    "name": "boot",
+    "arguments": {}
+   },
+   "tries": 1,
+   "ms": 52,
+   "error": null,
+   "saved_image": null,
+   "text": "Booted. Status:\n{\n  \"backend\": \"electron\",\n  \"platform\": \"linux\",\n  \"ready\": true,\n  \"detail\": \"display :99 (Xvfb, ours)\"\n}",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 2,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Booted. Status:\n{\n  \"backend\": \"electron\",\n  \"platform\": \"linux\",\n  \"ready\": true,\n  \"detail\": \"display :99 (Xvfb, ours)\"\n}"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "install",
+   "method": "tools/call",
+   "params": {
+    "name": "install",
+    "arguments": {
+     "path": "/home/user/evaltodo/dist/linux-unpacked"
+    }
+   },
+   "tries": 1,
+   "ms": 0,
+   "error": null,
+   "saved_image": null,
+   "text": "Installed /home/user/evaltodo/dist/linux-unpacked (linux). Next: `launch` with the app's bundle id.",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 3,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Installed /home/user/evaltodo/dist/linux-unpacked (linux). Next: `launch` with the app's bundle id."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "launch",
+   "method": "tools/call",
+   "params": {
+    "name": "launch",
+    "arguments": {
+     "bundle_id": "dev.macbox.evaltodo"
+    }
+   },
+   "tries": 1,
+   "ms": 611,
+   "error": null,
+   "saved_image": null,
+   "text": "Launched dev.macbox.evaltodo. Take a `screenshot` to see it.",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 4,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Launched dev.macbox.evaltodo. Take a `screenshot` to see it."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "tree_wait",
+   "method": "tools/call",
+   "params": {
+    "name": "ui_tree",
+    "arguments": {
+     "max_depth": 80
+    }
+   },
+   "tries": 1,
+   "ms": 13,
+   "error": null,
+   "saved_image": null,
+   "text": "UI tree: 12 of 13 nodes shown (points).\n{\"center\":[450.0,306.5],\"children\":[{\"center\":[450.0,47.0],\"children\":[{\"center\":[66.3,47.0],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,32.0,68.6,30.0],\"label\":\"Todo\",\"role\":\"StaticText\"}],\"frame\":[32.0,32.0,836.0,30.0],\"label\":\"Todo\",\"role\":\"heading\"},{\"center\":[222.0,98.5],\"children\":[{\"frame\":[42.0,88.0,360.0,21.0],\"role\":\"generic\"}],\"frame\":[32.0,78.0,380.0,41.0],\"label\":\"New todo\",\"role\":\"textbox\"},{\"center\":[455.4,98.5],\"children\":[{\"center\":[455.4,98.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[438.0,88.0,34.9,21.0],\"label\":\"Add\",\"role\":\"StaticText\"}],\"frame\":[420.0,78.0,70.9,41.0],\"label\":\"Add\",\"role\":\"button\"},{\"center\":[73.5,145.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,135.0,83.0,21.0],\"label\":\"Items: 0\",\"role\":\"StaticText\"},{\"frame\":[32.0,174.0,836.0,0.0],\"label\":\"Todo items\",\"role\":\"list\"}],\"frame\":[0.0,0.0,900.0,613.0],\"label\":\"EvalTodo\",\"role\":\"RootWebArea\"}",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 5,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "UI tree: 12 of 13 nodes shown (points).\n{\"center\":[450.0,306.5],\"children\":[{\"center\":[450.0,47.0],\"children\":[{\"center\":[66.3,47.0],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,32.0,68.6,30.0],\"label\":\"Todo\",\"role\":\"StaticText\"}],\"frame\":[32.0,32.0,836.0,30.0],\"label\":\"Todo\",\"role\":\"heading\"},{\"center\":[222.0,98.5],\"children\":[{\"frame\":[42.0,88.0,360.0,21.0],\"role\":\"generic\"}],\"frame\":[32.0,78.0,380.0,41.0],\"label\":\"New todo\",\"role\":\"textbox\"},{\"center\":[455.4,98.5],\"children\":[{\"center\":[455.4,98.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[438.0,88.0,34.9,21.0],\"label\":\"Add\",\"role\":\"StaticText\"}],\"frame\":[420.0,78.0,70.9,41.0],\"label\":\"Add\",\"role\":\"button\"},{\"center\":[73.5,145.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,135.0,83.0,21.0],\"label\":\"Items: 0\",\"role\":\"StaticText\"},{\"frame\":[32.0,174.0,836.0,0.0],\"label\":\"Todo items\",\"role\":\"list\"}],\"frame\":[0.0,0.0,900.0,613.0],\"label\":\"EvalTodo\",\"role\":\"RootWebArea\"}"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "shot_launched",
+   "method": "tools/call",
+   "params": {
+    "name": "screenshot",
+    "arguments": {}
+   },
+   "tries": 1,
+   "ms": 55,
+   "error": null,
+   "saved_image": "/tmp/eval-mcp-electron/shots/01-launched.png",
+   "text": "Screenshot 900x613 px (image/png, 10368 bytes). tap/swipe use device points, not these pixels; use `ui_tree` for exact coordinates.",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 6,
+    "result": {
+     "content": [
+      {
+       "type": "image",
+       "data": "<10368 bytes base64-decoded>",
+       "mimeType": "image/png"
+      },
+      {
+       "type": "text",
+       "text": "Screenshot 900x613 px (image/png, 10368 bytes). tap/swipe use device points, not these pixels; use `ui_tree` for exact coordinates."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "tree_before",
+   "method": "tools/call",
+   "params": {
+    "name": "ui_tree",
+    "arguments": {
+     "max_depth": 80
+    }
+   },
+   "tries": 1,
+   "ms": 6,
+   "error": null,
+   "saved_image": null,
+   "text": "UI tree: 12 of 13 nodes shown (points).\n{\"center\":[450.0,306.5],\"children\":[{\"center\":[450.0,47.0],\"children\":[{\"center\":[66.3,47.0],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,32.0,68.6,30.0],\"label\":\"Todo\",\"role\":\"StaticText\"}],\"frame\":[32.0,32.0,836.0,30.0],\"label\":\"Todo\",\"role\":\"heading\"},{\"center\":[222.0,98.5],\"children\":[{\"frame\":[42.0,88.0,360.0,21.0],\"role\":\"generic\"}],\"frame\":[32.0,78.0,380.0,41.0],\"label\":\"New todo\",\"role\":\"textbox\"},{\"center\":[455.4,98.5],\"children\":[{\"center\":[455.4,98.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[438.0,88.0,34.9,21.0],\"label\":\"Add\",\"role\":\"StaticText\"}],\"frame\":[420.0,78.0,70.9,41.0],\"label\":\"Add\",\"role\":\"button\"},{\"center\":[73.5,145.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,135.0,83.0,21.0],\"label\":\"Items: 0\",\"role\":\"StaticText\"},{\"frame\":[32.0,174.0,836.0,0.0],\"label\":\"Todo items\",\"role\":\"list\"}],\"frame\":[0.0,0.0,900.0,613.0],\"label\":\"EvalTodo\",\"role\":\"RootWebArea\"}",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 7,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "UI tree: 12 of 13 nodes shown (points).\n{\"center\":[450.0,306.5],\"children\":[{\"center\":[450.0,47.0],\"children\":[{\"center\":[66.3,47.0],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,32.0,68.6,30.0],\"label\":\"Todo\",\"role\":\"StaticText\"}],\"frame\":[32.0,32.0,836.0,30.0],\"label\":\"Todo\",\"role\":\"heading\"},{\"center\":[222.0,98.5],\"children\":[{\"frame\":[42.0,88.0,360.0,21.0],\"role\":\"generic\"}],\"frame\":[32.0,78.0,380.0,41.0],\"label\":\"New todo\",\"role\":\"textbox\"},{\"center\":[455.4,98.5],\"children\":[{\"center\":[455.4,98.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[438.0,88.0,34.9,21.0],\"label\":\"Add\",\"role\":\"StaticText\"}],\"frame\":[420.0,78.0,70.9,41.0],\"label\":\"Add\",\"role\":\"button\"},{\"center\":[73.5,145.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,135.0,83.0,21.0],\"label\":\"Items: 0\",\"role\":\"StaticText\"},{\"frame\":[32.0,174.0,836.0,0.0],\"label\":\"Todo items\",\"role\":\"list\"}],\"frame\":[0.0,0.0,900.0,613.0],\"label\":\"EvalTodo\",\"role\":\"RootWebArea\"}"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "focus_1",
+   "method": "tools/call",
+   "params": {
+    "name": "tap_element",
+    "arguments": {
+     "text": "New todo"
+    }
+   },
+   "tries": 1,
+   "ms": 12,
+   "error": null,
+   "saved_image": null,
+   "text": "Tapped textbox \"New todo\" at (222, 98.5).",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 8,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Tapped textbox \"New todo\" at (222, 98.5)."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "type_1",
+   "method": "tools/call",
+   "params": {
+    "name": "type_text",
+    "arguments": {
+     "text": "Buy milk"
+    }
+   },
+   "tries": 1,
+   "ms": 2,
+   "error": null,
+   "saved_image": null,
+   "text": "Typed 8 characters.",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 9,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Typed 8 characters."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "add_1",
+   "method": "tools/call",
+   "params": {
+    "name": "tap_element",
+    "arguments": {
+     "text": "Add"
+    }
+   },
+   "tries": 1,
+   "ms": 14,
+   "error": null,
+   "saved_image": null,
+   "text": "Tapped button \"Add\" at (455.4296875, 98.5).",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 10,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Tapped button \"Add\" at (455.4296875, 98.5)."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "focus_2",
+   "method": "tools/call",
+   "params": {
+    "name": "tap_element",
+    "arguments": {
+     "text": "New todo"
+    }
+   },
+   "tries": 1,
+   "ms": 26,
+   "error": null,
+   "saved_image": null,
+   "text": "Tapped textbox \"New todo\" at (222, 98.5).",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 11,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Tapped textbox \"New todo\" at (222, 98.5)."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "type_2",
+   "method": "tools/call",
+   "params": {
+    "name": "type_text",
+    "arguments": {
+     "text": "Walk the dog"
+    }
+   },
+   "tries": 1,
+   "ms": 3,
+   "error": null,
+   "saved_image": null,
+   "text": "Typed 12 characters.",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 12,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Typed 12 characters."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "add_2",
+   "method": "tools/call",
+   "params": {
+    "name": "tap_element",
+    "arguments": {
+     "text": "Add"
+    }
+   },
+   "tries": 1,
+   "ms": 10,
+   "error": null,
+   "saved_image": null,
+   "text": "Tapped button \"Add\" at (455.4296875, 98.5).",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 13,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Tapped button \"Add\" at (455.4296875, 98.5)."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "focus_3",
+   "method": "tools/call",
+   "params": {
+    "name": "tap_element",
+    "arguments": {
+     "text": "New todo"
+    }
+   },
+   "tries": 1,
+   "ms": 12,
+   "error": null,
+   "saved_image": null,
+   "text": "Tapped textbox \"New todo\" at (222, 98.5).",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 14,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Tapped textbox \"New todo\" at (222, 98.5)."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "type_3",
+   "method": "tools/call",
+   "params": {
+    "name": "type_text",
+    "arguments": {
+     "text": "Ship macbox"
+    }
+   },
+   "tries": 1,
+   "ms": 4,
+   "error": null,
+   "saved_image": null,
+   "text": "Typed 11 characters.",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 15,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Typed 11 characters."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "add_3",
+   "method": "tools/call",
+   "params": {
+    "name": "tap_element",
+    "arguments": {
+     "text": "Add"
+    }
+   },
+   "tries": 1,
+   "ms": 16,
+   "error": null,
+   "saved_image": null,
+   "text": "Tapped button \"Add\" at (455.4296875, 98.5).",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 16,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Tapped button \"Add\" at (455.4296875, 98.5)."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "tree_after",
+   "method": "tools/call",
+   "params": {
+    "name": "ui_tree",
+    "arguments": {
+     "max_depth": 80
+    }
+   },
+   "tries": 1,
+   "ms": 6,
+   "error": null,
+   "saved_image": null,
+   "text": "UI tree: 24 of 25 nodes shown (points).\n{\"center\":[450.0,306.5],\"children\":[{\"center\":[450.0,47.0],\"children\":[{\"center\":[66.3,47.0],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,32.0,68.6,30.0],\"label\":\"Todo\",\"role\":\"StaticText\"}],\"frame\":[32.0,32.0,836.0,30.0],\"label\":\"Todo\",\"role\":\"heading\"},{\"center\":[222.0,98.5],\"children\":[{\"frame\":[42.0,88.0,360.0,21.0],\"role\":\"generic\"}],\"frame\":[32.0,78.0,380.0,41.0],\"label\":\"New todo\",\"role\":\"textbox\"},{\"center\":[455.4,98.5],\"children\":[{\"center\":[455.4,98.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[438.0,88.0,34.9,21.0],\"label\":\"Add\",\"role\":\"StaticText\"}],\"frame\":[420.0,78.0,70.9,41.0],\"label\":\"Add\",\"role\":\"button\"},{\"center\":[73.5,145.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,135.0,83.0,21.0],\"label\":\"Items: 3\",\"role\":\"StaticText\"},{\"center\":[450.0,223.5],\"children\":[{\"children\":[{\"center\":[57.0,190.5],\"frame\":[53.0,180.0,8.0,21.0],\"label\":\"•\",\"role\":\"ListMarker\"},{\"center\":[111.5,190.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[72.0,180.0,79.0,21.0],\"label\":\"Buy milk\",\"role\":\"StaticText\"}],\"frame\":[72.0,174.0,796.0,33.0],\"role\":\"listitem\"},{\"children\":[{\"center\":[57.0,223.5],\"frame\":[53.0,213.0,8.0,21.0],\"label\":\"•\",\"role\":\"ListMarker\"},{\"center\":[131.0,223.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[72.0,213.0,118.0,21.0],\"label\":\"Walk the dog\",\"role\":\"StaticText\"}],\"frame\":[72.0,207.0,796.0,33.0],\"role\":\"listitem\"},{\"children\":[{\"center\":[57.0,256.5],\"frame\":[53.0,246.0,8.0,21.0],\"label\":\"•\",\"role\":\"ListMarker\"},{\"center\":[130.5,256.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[72.0,246.0,117.0,21.0],\"label\":\"Ship macbox\",\"role\":\"StaticText\"}],\"frame\":[72.0,240.0,796.0,33.0],\"role\":\"listitem\"}],\"frame\":[32.0,174.0,836.0,99.0],\"label\":\"Todo items\",\"role\":\"list\"}],\"frame\":[0.0,0.0,900.0,613.0],\"label\":\"EvalTodo\",\"role\":\"RootWebArea\"}",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 17,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "UI tree: 24 of 25 nodes shown (points).\n{\"center\":[450.0,306.5],\"children\":[{\"center\":[450.0,47.0],\"children\":[{\"center\":[66.3,47.0],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,32.0,68.6,30.0],\"label\":\"Todo\",\"role\":\"StaticText\"}],\"frame\":[32.0,32.0,836.0,30.0],\"label\":\"Todo\",\"role\":\"heading\"},{\"center\":[222.0,98.5],\"children\":[{\"frame\":[42.0,88.0,360.0,21.0],\"role\":\"generic\"}],\"frame\":[32.0,78.0,380.0,41.0],\"label\":\"New todo\",\"role\":\"textbox\"},{\"center\":[455.4,98.5],\"children\":[{\"center\":[455.4,98.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[438.0,88.0,34.9,21.0],\"label\":\"Add\",\"role\":\"StaticText\"}],\"frame\":[420.0,78.0,70.9,41.0],\"label\":\"Add\",\"role\":\"button\"},{\"center\":[73.5,145.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,135.0,83.0,21.0],\"label\":\"Items: 3\",\"role\":\"StaticText\"},{\"center\":[450.0,223.5],\"children\":[{\"children\":[{\"center\":[57.0,190.5],\"frame\":[53.0,180.0,8.0,21.0],\"label\":\"•\",\"role\":\"ListMarker\"},{\"center\":[111.5,190.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[72.0,180.0,79.0,21.0],\"label\":\"Buy milk\",\"role\":\"StaticText\"}],\"frame\":[72.0,174.0,796.0,33.0],\"role\":\"listitem\"},{\"children\":[{\"center\":[57.0,223.5],\"frame\":[53.0,213.0,8.0,21.0],\"label\":\"•\",\"role\":\"ListMarker\"},{\"center\":[131.0,223.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[72.0,213.0,118.0,21.0],\"label\":\"Walk the dog\",\"role\":\"StaticText\"}],\"frame\":[72.0,207.0,796.0,33.0],\"role\":\"listitem\"},{\"children\":[{\"center\":[57.0,256.5],\"frame\":[53.0,246.0,8.0,21.0],\"label\":\"•\",\"role\":\"ListMarker\"},{\"center\":[130.5,256.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[72.0,246.0,117.0,21.0],\"label\":\"Ship macbox\",\"role\":\"StaticText\"}],\"frame\":[72.0,240.0,796.0,33.0],\"role\":\"listitem\"}],\"frame\":[32.0,174.0,836.0,99.0],\"label\":\"Todo items\",\"role\":\"list\"}],\"frame\":[0.0,0.0,900.0,613.0],\"label\":\"EvalTodo\",\"role\":\"RootWebArea\"}"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "shot_after",
+   "method": "tools/call",
+   "params": {
+    "name": "screenshot",
+    "arguments": {}
+   },
+   "tries": 1,
+   "ms": 45,
+   "error": null,
+   "saved_image": "/tmp/eval-mcp-electron/shots/02-three-items.png",
+   "text": "Screenshot 900x613 px (image/png, 16855 bytes). tap/swipe use device points, not these pixels; use `ui_tree` for exact coordinates.",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 18,
+    "result": {
+     "content": [
+      {
+       "type": "image",
+       "data": "<16855 bytes base64-decoded>",
+       "mimeType": "image/png"
+      },
+      {
+       "type": "text",
+       "text": "Screenshot 900x613 px (image/png, 16855 bytes). tap/swipe use device points, not these pixels; use `ui_tree` for exact coordinates."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "logs",
+   "method": "tools/call",
+   "params": {
+    "name": "logs",
+    "arguments": {
+     "seconds": 10,
+     "limit": 200
+    }
+   },
+   "tries": 1,
+   "ms": 0,
+   "error": null,
+   "saved_image": null,
+   "text": "17 log lines:\n[stderr] main: [6723:1210/151042.800167:ERROR:bus.cc(407)] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[stderr] main: [6723:1210/151042.800262:ERROR:bus.cc(407)] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[stderr] main: [6723:1210/151042.800328:ERROR:bus.cc(407)] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[stderr] main: [6723:1210/151042.800349:ERROR:bus.cc(407)] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[stderr] main: [6723:1210/151042.800356:ERROR:bus.cc(407)] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[stderr] main: \n[stderr] main: DevTools listening on ws://127.0.0.1:40217/devtools/browser/2fc86ea1-3406-41c8-88e7-644c36f48513\n[stderr] main: [6747:1210/151042.933097:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\n[stderr] main: [6723:1210/151042.946936:ERROR:bus.cc(407)] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[stderr] main: [6786:1210/151043.071905:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\n[stderr] main: [6780:1210/151043.177515:ERROR:shared_image_interface_proxy.cc(134)] Buffer handle is null. Not creating a mailbox from it.\n[stderr] main: [6780:1210/151043.177572:ERROR:one_copy_raster_buffer_provider.cc(348)] Creation of StagingBuffer's SharedImage failed.\n[stderr] main: [6780:1210/151043.177758:ERROR:shared_image_interface_proxy.cc(134)] Buffer handle is null. Not creating a mailbox from it.\n[stderr] main: [6780:1210/151043.177783:ERROR:one_copy_raster_buffer_provider.cc(348)] Creation of StagingBuffer's SharedImage failed.\n2026-12-10T15:10:43.771Z [log] renderer: ADD Buy milk\n2026-12-10T15:10:44.914Z [log] renderer: ADD Walk the dog\n2026-12-10T15:10:46.047Z [log] renderer: ADD Ship macbox\n",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 19,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "17 log lines:\n[stderr] main: [6723:1210/151042.800167:ERROR:bus.cc(407)] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[stderr] main: [6723:1210/151042.800262:ERROR:bus.cc(407)] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[stderr] main: [6723:1210/151042.800328:ERROR:bus.cc(407)] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[stderr] main: [6723:1210/151042.800349:ERROR:bus.cc(407)] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[stderr] main: [6723:1210/151042.800356:ERROR:bus.cc(407)] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[stderr] main: \n[stderr] main: DevTools listening on ws://127.0.0.1:40217/devtools/browser/2fc86ea1-3406-41c8-88e7-644c36f48513\n[stderr] main: [6747:1210/151042.933097:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\n[stderr] main: [6723:1210/151042.946936:ERROR:bus.cc(407)] Failed to connect to the bus: Could not parse server address: Unknown address type (examples of valid types are \"tcp\" and on UNIX \"unix\")\n[stderr] main: [6786:1210/151043.071905:ERROR:viz_main_impl.cc(181)] Exiting GPU process due to errors during initialization\n[stderr] main: [6780:1210/151043.177515:ERROR:shared_image_interface_proxy.cc(134)] Buffer handle is null. Not creating a mailbox from it.\n[stderr] main: [6780:1210/151043.177572:ERROR:one_copy_raster_buffer_provider.cc(348)] Creation of StagingBuffer's SharedImage failed.\n[stderr] main: [6780:1210/151043.177758:ERROR:shared_image_interface_proxy.cc(134)] Buffer handle is null. Not creating a mailbox from it.\n[stderr] main: [6780:1210/151043.177783:ERROR:one_copy_raster_buffer_provider.cc(348)] Creation of StagingBuffer's SharedImage failed.\n2026-12-10T15:10:43.771Z [log] renderer: ADD Buy milk\n2026-12-10T15:10:44.914Z [log] renderer: ADD Walk the dog\n2026-12-10T15:10:46.047Z [log] renderer: ADD Ship macbox\n"
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "terminate",
+   "method": "tools/call",
+   "params": {
+    "name": "terminate",
+    "arguments": {
+     "bundle_id": "dev.macbox.evaltodo"
+    }
+   },
+   "tries": 1,
+   "ms": 67,
+   "error": null,
+   "saved_image": null,
+   "text": "Terminated dev.macbox.evaltodo.",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 20,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Terminated dev.macbox.evaltodo."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  },
+  {
+   "label": "shutdown",
+   "method": "tools/call",
+   "params": {
+    "name": "shutdown",
+    "arguments": {}
+   },
+   "tries": 1,
+   "ms": 22,
+   "error": null,
+   "saved_image": null,
+   "text": "Device shut down.",
+   "response": {
+    "jsonrpc": "2.0",
+    "id": 21,
+    "result": {
+     "content": [
+      {
+       "type": "text",
+       "text": "Device shut down."
+      }
+     ],
+     "isError": false
+    }
+   },
+   "is_error": false
+  }
+ ],
+ "notifications": [],
+ "initialize": {
+  "response": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": {
+    "protocolVersion": "2025-06-18",
+    "capabilities": {
+     "tools": {}
+    },
+    "serverInfo": {
+     "name": "macbox",
+     "version": "0.1.0"
+    },
+    "instructions": "macbox builds Apple (iOS / macOS) and Electron apps from Linux and drives a device runtime so you can test them (the device is whatever backend this server was started with: an iOS VM, an iOS Simulator, or an Electron app window).\nTypical loop: `doctor` (once, if anything fails) -> `build` {project_dir} -> `boot` -> `install` {path from build} -> `launch` {bundle_id} -> `observe` {only_interactive: true} -> `act` {steps: [...], observe: {only_interactive: true}} -> `logs` -> repeat.\nCheapest loop: `observe` returns the screenshot (downscaled so 1 image px = 1 device point) and a compact UI tree in one call; `act` runs several taps / typing / waits in one call and can return the next observation; `wait_for` polls for an element instead of sleeping; pass `since` (the `state` token) to `observe` to skip parts that did not change. The single-action tools (`screenshot`, `ui_tree`, `tap_element`, `tap`, `swipe`, `type_text`, `press_button`) remain available.\nCoordinates for tap/swipe are device POINTS, not screenshot pixels (on iPhones pixels = points x 3; on the electron backend points are CSS pixels, `press_button` is unsupported and `launch` ignores the bundle id). Prefer `tap_element` with a visible label, or take `@x,y` centers from `observe` (or `center` from `ui_tree`). Verify results with the observation `act` returns rather than a separate `screenshot`. Errors from macbox come back as tool errors with a Hint line telling you what to do next; arguments that do not match a tool's input schema are rejected with a short \"failed to deserialize parameters\" tool error (fix the arguments and call again)."
+   }
+  },
+  "error": null,
+  "ms": 9
+ },
+ "exit_code": 0
+}
