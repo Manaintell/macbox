@@ -1,0 +1,11 @@
+defaultManager
+fileExistsAtPath:
+init
+operatingSystemVersionString
+processInfo
+removeItemAtURL:error:
+setDateFormat:
+setLocale:
+setTimeZone:
+stringFromDate:
+temporaryDirectory

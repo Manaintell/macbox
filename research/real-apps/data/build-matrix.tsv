@@ -1,0 +1,22 @@
+app	kind	build	seconds	bytes	command
+01-c-cli	C CLI (files, pthreads)	ok	0.1	13848	xcrun clang -target x86_64-apple-macos13 -isysroot $SDK -O1 -Wall -o 01-c-cli main.c
+01-c-cli-arm64	variant of 01-c-cli: arm64	ok	0.1	51248	clang -target arm64-apple-macos13 main.c
+01-c-cli-universal	variant of 01-c-cli: universal	ok	0.1	84016	clang -arch x86_64 -arch arm64 -mmacosx-version-min=13 main.c
+02-cpp-cli	C++17 CLI (std::thread, filesystem, regex)	ok	1.0	136776	xcrun clang++ -target x86_64-apple-macos13 -isysroot $SDK -O1 -std=c++17 -Wall -o 02-cpp-cli main.cpp
+03-objc-foundation-cli	ObjC Foundation CLI (JSON, GCD, blocks)	ok	0.3	31088	xcrun clang -target x86_64-apple-macos13 -isysroot $SDK -O1 -fobjc-arc -framework Foundation -o 03-objc-foundation-cli main.m
+03-objc-foundation-cli-nolit	variant of 03-objc-foundation-cli: constant literals off	ok	0.2	30824	same as 03-objc-foundation-cli plus -fno-constant-nsarray-literals -fno-constant-nsdictionary-literals -fno-constant-nsnumber-literals
+04-objc-appkit-gui	ObjC AppKit GUI (table, menu)	ok	0.4	38904	xcrun clang -target x86_64-apple-macos13 -isysroot $SDK -O1 -fobjc-arc -framework Cocoa -o 04-objc-appkit-gui main.m
+05-swift-hello	Swift CLI, stdlib only	ok	0.7	55360	xcrun swiftc -target x86_64-apple-macos13 -sdk MacOSX.sdk -O  -o 05-swift-hello main.swift
+06-swiftpm-cli	SwiftPM CLI (Codable, async/await)	ok	19.1	135240	swift build -c release --triple x86_64-apple-macosx13 --disable-sandbox --disable-keychain
+07-swift-appkit-gui	Swift AppKit GUI (NSViewController, Auto Layout)	ok	0.7	51888	xcrun swiftc -target x86_64-apple-macos13 -sdk MacOSX.sdk -O  -o 07-swift-appkit-gui main.swift
+08-swiftui-counter	SwiftUI (WindowGroup, @State, List, TextField)	ok	0.8	56400	xcrun swiftc -target x86_64-apple-macos13 -sdk MacOSX26.5.sdk -O -parse-as-library -o 08-swiftui-counter CounterApp.swift
+09-swiftui-observable-nav	SwiftUI (@Observable, ObservableObject, NavigationStack)	ok	0.7	107448	xcrun swiftc -target x86_64-apple-macos13 -sdk MacOSX.sdk -O -parse-as-library -o 09-swiftui-observable-nav ObservableNavApp.swift
+10-swift-combine-timer	Swift CLI (Combine, Timer, RunLoop)	ok	0.5	55664	xcrun swiftc -target x86_64-apple-macos13 -sdk MacOSX.sdk -O  -o 10-swift-combine-timer main.swift
+11-objc-coregraphics-gui	ObjC AppKit + CoreGraphics custom drawing	ok	0.4	27384	xcrun clang -target x86_64-apple-macos13 -isysroot $SDK -O1 -fobjc-arc -framework Cocoa -o 11-objc-coregraphics-gui main.m
+12-objc-plist-persist	ObjC CLI (NSUserDefaults, plist, NSKeyedArchiver)	ok	0.2	25032	xcrun clang -target x86_64-apple-macos13 -isysroot $SDK -O1 -fobjc-arc -framework Foundation -o 12-objc-plist-persist main.m
+12-objc-plist-persist-nolit	variant of 12-objc-plist-persist: constant literals off	ok	0.2	24832	same as 12-objc-plist-persist plus -fno-constant-nsarray-literals -fno-constant-nsdictionary-literals -fno-constant-nsnumber-literals
+13-swift-coredata-cli	Swift CLI (Core Data, SQLite store)	ok	0.6	48456	xcrun swiftc -target x86_64-apple-macos13 -sdk MacOSX.sdk -O  -o 13-swift-coredata-cli main.swift
+14-objc-urlsession-cli	ObjC CLI (NSURLSession to local HTTP)	ok	0.2	24024	xcrun clang -target x86_64-apple-macos13 -isysroot $SDK -O1 -fobjc-arc -framework Foundation -o 14-objc-urlsession-cli main.m
+14-objc-urlsession-cli-nolit	variant of 14-objc-urlsession-cli: constant literals off	ok	0.2	23976	same as 14-objc-urlsession-cli plus -fno-constant-nsarray-literals -fno-constant-nsdictionary-literals -fno-constant-nsnumber-literals
+15-swift-urlsession-cli	Swift CLI (URLSession async/await)	ok	0.4	83128	xcrun swiftc -target x86_64-apple-macos13 -sdk MacOSX.sdk -O -parse-as-library -o 15-swift-urlsession-cli Main.swift
+16-objc-document-gui	ObjC AppKit document-based, multi-window	ok	0.4	40120	xcrun clang -target x86_64-apple-macos13 -isysroot $SDK -O1 -fobjc-arc -framework Cocoa -o 16-objc-document-gui main.m

@@ -1,0 +1,9 @@
+apps	symbols	library	apps-list
+6	135	Foundation	['06-swiftpm-cli', '07-swift-appkit-gui', '09-swiftui-observable-nav', '10-swift-combine-timer', '13-swift-coredata-cli', '15-swift-urlsession-cli']
+2	167	SwiftUI (library missing)	['08-swiftui-counter', '09-swiftui-observable-nav']
+2	73	Combine (library missing)	['09-swiftui-observable-nav', '10-swift-combine-timer']
+1	68	<weak-def-coalesce> (library missing)	['02-cpp-cli']
+1	8	libc++.1.dylib	['02-cpp-cli']
+1	4	CoreData	['13-swift-coredata-cli']
+1	1	libswiftAppKit.dylib	['07-swift-appkit-gui']
+

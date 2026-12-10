@@ -1,0 +1,12 @@
+--- !tapi-tbd
+# Link-time stand-in, written by macbox, for Darling's Foundation after install-objc-literals.sh
+# renames it. Lists only the superclass of the NSConstant*Number classes.
+tbd-version:     4
+targets:         [ x86_64-macos ]
+install-name:    '/System/Library/Frameworks/Foundation.framework/Versions/C/Foundatio0'
+current-version: 1349
+compatibility-version: 300
+exports:
+  - targets:     [ x86_64-macos ]
+    objc-classes: [ NSNumber ]
+...

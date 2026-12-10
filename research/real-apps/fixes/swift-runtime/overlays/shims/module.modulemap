@@ -1,0 +1,4 @@
+module RealAppsDispatchShims [system] {
+  header "dispatch_shims.h"
+  export *
+}
