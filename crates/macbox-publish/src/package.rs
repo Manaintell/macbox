@@ -23,7 +23,9 @@
 //! 8. Sign with `rcodesign` once on the `.app`. rcodesign signs nested bundles first by itself
 //!    (apple-codesign/src/bundle_signing.rs:184-221). Each `.appex` gets a scoped `-e`,
 //!    because rcodesign does not pass entitlements down to nested bundles (see
-//!    [`macbox_build::argv::SignArgs::scoped_entitlements`]).
+//!    [`macbox_build::argv::SignArgs::scoped_entitlements`]). `--team-name` is the profile's
+//!    team, and `--timestamp-url none` keeps signing offline (see
+//!    [`PackageOptions::timestamp_url`]).
 //! 9. Zip `Payload/` (plus `SwiftSupport/iphoneos/` when needed) into the `.ipa` with
 //!    [`zipfile`].
 //!
@@ -46,19 +48,31 @@ use macbox_core::{Error, Result};
 
 /// Info.plist key that marks a bundle as a macbox *test* build, which must never be published.
 ///
-/// Builders that produce binaries Apple would never accept must set this key to `true` (any
-/// value counts as a marker; the key's presence is what is checked). That covers the Darling
-/// runner (`crates/macbox-darling`), `runtime/scripts/mac-cc` (clean-room headers, no Apple
-/// SDK) and any simulator or test harness bundle. [`package_with`] and
+/// Builders that produce binaries Apple would never accept must set this key to `true`. The
+/// spec (runtime/sdk/README.md) is `MacboxTestBuild = true`; detection fails closed, so the
+/// key's presence with any value counts. Every `Info.plist` in the bundle is checked, at any
+/// depth (nested `.appex`, frameworks, and the macOS `Contents/Info.plist` that
+/// `runtime/scripts/mac-bundle` writes). That covers the Darling runner
+/// (`crates/macbox-darling`), `runtime/scripts/mac-cc` (clean-room headers, no Apple SDK) and
+/// any simulator or test harness bundle. [`package_with`] and
 /// [`crate::preflight::preflight`] refuse such bundles.
 pub const TEST_BUILD_INFO_KEY: &str = "MacboxTestBuild";
 
-/// Mach-O section name that marks a *binary* as a macbox test build, in any segment
-/// (conventionally `__DATA,__macbox_test`). It is for binaries that ship without an Info.plist.
-/// With clang: `__attribute__((used, section("__DATA,__macbox_test"))) static const char
-/// macbox_test_build[] = "1";`. mac-cc output is also caught without it: it targets macOS
-/// (`LC_BUILD_VERSION` platform 1, runtime/scripts/mac-cc:25), not `PLATFORM_IOS` (2).
+/// Mach-O section name that marks a *binary* as a macbox test build.
+///
+/// The marker spec (runtime/sdk/README.md "Test-build marker") puts it at segment `__TEXT`,
+/// section `__macbox_test`, holding exactly [`TEST_BUILD_MARKER_BYTES`]; every
+/// `runtime/scripts/mac-cc` link adds it with
+/// `-Wl,-sectcreate,__TEXT,__macbox_test,runtime/sdk/share/macbox_test_build.txt`.
+/// Detection fails closed: a section with this name in *any* segment, with any contents,
+/// counts, and so does the marker byte string anywhere in a Mach-O file
+/// ([`BinaryReport::test_marker_bytes`]). mac-cc output is also caught by its platform: it
+/// targets macOS (`LC_BUILD_VERSION` platform 1), not `PLATFORM_IOS` (2).
 pub const TEST_BUILD_SECTION: &str = "__macbox_test";
+
+/// The exact contents of the [`TEST_BUILD_SECTION`] section (21 bytes,
+/// runtime/sdk/share/macbox_test_build.txt).
+pub const TEST_BUILD_MARKER_BYTES: &[u8] = b"MacboxTestBuild=true\n";
 
 /// Timeout for one `rcodesign sign` of a whole bundle.
 pub const SIGN_TIMEOUT: Duration = Duration::from_secs(15 * 60);
@@ -99,7 +113,12 @@ const CSMAGIC_EMBEDDED_SIGNATURE: u32 = 0xfade_0cc0;
 const CSMAGIC_CODEDIRECTORY: u32 = 0xfade_0c02;
 const CSMAGIC_EMBEDDED_ENTITLEMENTS: u32 = 0xfade_7171;
 const CSMAGIC_BLOBWRAPPER: u32 = 0xfade_0b01;
+const CSMAGIC_REQUIREMENT: u32 = 0xfade_0c00;
+const CSMAGIC_REQUIREMENTS: u32 = 0xfade_0c01;
 const CSSLOT_CODEDIRECTORY: u32 = 0;
+const CSSLOT_REQUIREMENTS: u32 = 2;
+/// Requirement type of the designated requirement (code_requirement.rs:59-98).
+const REQUIREMENT_TYPE_DESIGNATED: u32 = 3;
 const CSSLOT_ENTITLEMENTS: u32 = 5;
 const CSSLOT_SIGNATURESLOT: u32 = 0x10000;
 const CS_SUPPORTSTEAMID: u32 = 0x20200;
@@ -154,6 +173,8 @@ pub struct ProvisioningProfile {
     pub creation_date: Option<SystemTime>,
     pub provisioned_devices: Option<Vec<String>>,
     pub provisions_all_devices: bool,
+    /// `DeveloperCertificates`: DER of each certificate allowed to sign with this profile.
+    pub developer_certificates: Vec<Vec<u8>>,
     /// The raw `.mobileprovision` bytes (CMS envelope), copied verbatim into the bundle.
     pub raw: Vec<u8>,
 }
@@ -225,6 +246,15 @@ impl ProvisioningProfile {
                 .get("ProvisionsAllDevices")
                 .and_then(|v| v.as_boolean())
                 .unwrap_or(false),
+            developer_certificates: d
+                .get("DeveloperCertificates")
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_data().map(<[u8]>::to_vec))
+                        .collect()
+                })
+                .unwrap_or_default(),
             raw: data.to_vec(),
         })
     }
@@ -565,6 +595,110 @@ pub struct CodeSignatureInfo {
     pub cms_names_apple_software_signing: bool,
     /// The XML entitlements blob, if any.
     pub entitlements_xml: Option<String>,
+    /// Does the designated requirement demand an Apple anchor (`anchor apple` or
+    /// `anchor apple generic`) on every path that can satisfy it? `None` when there is no
+    /// designated requirement or it could not be parsed. Xcode and rcodesign write
+    /// `anchor apple generic and ...` for Apple-issued certificates (apple-codesign
+    /// policy.rs:255-300); a self-signed certificate gets `certificate root = H"..."`
+    /// (policy.rs:340-372).
+    pub designated_requirement_anchor_apple: Option<bool>,
+    /// The CMS blob carries one of Apple's CA certificates ([`APPLE_CA_SHA256`]), matched by
+    /// SHA-256 of the whole DER certificate. rcodesign (like codesign) embeds the Apple chain
+    /// for an Apple-issued signing certificate (signing_settings.rs:351-367,
+    /// cli/certificate_source.rs:108-117).
+    pub cms_has_apple_ca: bool,
+    /// The raw CMS blob (empty when ad-hoc).
+    pub cms: Vec<u8>,
+}
+
+/// SHA-256 fingerprints of Apple's root and WWDR intermediate CA certificates. Computed with
+/// `shasum -a 256` over the DER files apple-codesign 0.29 embeds (src/apple-certs/*.cer); the
+/// three roots also match the macOS System Roots keychain
+/// (`security find-certificate -a -c "Apple Root CA" -Z
+/// /System/Library/Keychains/SystemRootCertificates.keychain`).
+pub const APPLE_CA_SHA256: &[(&str, &str)] = &[
+    (
+        "Apple Root CA",
+        "b0b1730ecbc7ff4505142c49f1295e6eda6bcaed7e2c68c5be91b5a11001f024",
+    ),
+    (
+        "Apple Root Certificate Authority",
+        "0d83b611b648a1a75eb8558400795375cad92e264ed8e9d7a757c1f5ee2bb22d",
+    ),
+    (
+        "Apple Root CA - G2",
+        "c2b9b042dd57830e7d117dac55ac8ae19407d38e41d88f3215bc3a890444a050",
+    ),
+    (
+        "Apple Root CA - G3",
+        "63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179",
+    ),
+    (
+        "Apple WWDR CA",
+        "ce057691d730f89ca25e916f7335f4c8a15713dcd273a658c024023f8eb809c2",
+    ),
+    (
+        "Apple WWDR CA - G2",
+        "9ed4b3b88c6a339cf1387895bda9ca6ea31a6b5ce9edf7511845923b0c8ac94c",
+    ),
+    (
+        "Apple WWDR CA G3",
+        "dcf21878c77f4198e4b4614f03d696d89c66c66008d4244e1b99161aac91601f",
+    ),
+    (
+        "Apple WWDR CA G4",
+        "ea4757885538dd8cb59ff4556f676087d83c85e70902c122e42c0808b5bce14c",
+    ),
+    (
+        "Apple WWDR CA G5",
+        "53fd008278e5a595fe1e908ae9c5e5675f26243264a5a6438c023e3ce2870760",
+    ),
+    (
+        "Apple WWDR CA G6",
+        "bdd4ed6e74691f0c2bfd01be0296197af1379e0418e2d300efa9c3bef642ca30",
+    ),
+    (
+        "Apple WWDR CA G7",
+        "0f570d7502373a2102e2106faaa8fa4844944a07ee676198484f4d6ce15bea47",
+    ),
+    (
+        "Apple WWDR CA G8",
+        "29901badea37c9f300ce9869956beeb001d7e71bffb2e2d9533e132a4e87e6bd",
+    ),
+];
+
+/// DER certificates embedded in a CMS blob, found by shape: a `SEQUENCE` with a two-byte
+/// length whose first element is also a `SEQUENCE` (the TBSCertificate). This tolerates the
+/// indefinite-length BER Apple's codesign writes around the certificate set; the certificates
+/// themselves are DER. Candidates that are not certificates are harmless, because callers
+/// only compare whole byte strings.
+pub fn cms_certificate_candidates(cms: &[u8]) -> Vec<&[u8]> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i + 8 <= cms.len() {
+        if cms[i] == 0x30
+            && cms[i + 1] == 0x82
+            && cms[i + 4] == 0x30
+            && matches!(cms[i + 5], 0x81 | 0x82)
+        {
+            let len = usize::from(u16::from_be_bytes([cms[i + 2], cms[i + 3]]));
+            if let Some(c) = cms.get(i..i + 4 + len) {
+                out.push(c);
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Does `cms` embed one of [`APPLE_CA_SHA256`]?
+pub fn cms_has_apple_ca(cms: &[u8]) -> bool {
+    use sha2::Digest as _;
+    cms_certificate_candidates(cms).iter().any(|c| {
+        let h = sha2::Sha256::digest(c);
+        let hex: String = h.iter().map(|b| format!("{b:02x}")).collect();
+        APPLE_CA_SHA256.iter().any(|(_, f)| *f == hex)
+    })
 }
 
 impl CodeSignatureInfo {
@@ -794,18 +928,105 @@ fn parse_signature(blob: &[u8]) -> CodeSignatureInfo {
                 }
             }
             (CSSLOT_ENTITLEMENTS, CSMAGIC_EMBEDDED_ENTITLEMENTS) => {
-                info.entitlements_xml = Some(String::from_utf8_lossy(&b[8..]).into_owned());
+                let body = b.get(8..).unwrap_or_default();
+                info.entitlements_xml = Some(String::from_utf8_lossy(body).into_owned());
+            }
+            (CSSLOT_REQUIREMENTS, CSMAGIC_REQUIREMENTS) => {
+                info.designated_requirement_anchor_apple = designated_anchor_apple(b);
             }
             (CSSLOT_SIGNATURESLOT, CSMAGIC_BLOBWRAPPER) => {
-                info.has_cms = b.len() > 8;
-                info.cms_names_apple_software_signing = b[8..]
+                let body = b.get(8..).unwrap_or_default();
+                info.has_cms = !body.is_empty();
+                info.cms_names_apple_software_signing = body
                     .windows(b"Software Signing".len())
                     .any(|w| w == b"Software Signing");
+                info.cms_has_apple_ca = cms_has_apple_ca(body);
+                info.cms = body.to_vec();
             }
             _ => {}
         }
     }
     info
+}
+
+/// Read the designated requirement out of a RequirementSet blob (`0xfade0c01`: header, count,
+/// `(type, offset)` pairs; each entry a `0xfade0c00` Requirement blob holding a `kind` word,
+/// 1 = expression, then the expression). Layout per apple-codesign embedded_signature.rs:597-636
+/// and code_requirement.rs:1286-1314. Returns [`requirement_anchors_apple`] of the designated
+/// (type 3) requirement, or `None` when there is none or it cannot be parsed.
+fn designated_anchor_apple(set: &[u8]) -> Option<bool> {
+    let count = be32(set, 8)? as usize;
+    for i in 0..count.min(16) {
+        let ty = be32(set, 12 + i * 8)?;
+        let off = be32(set, 16 + i * 8)? as usize;
+        if ty != REQUIREMENT_TYPE_DESIGNATED {
+            continue;
+        }
+        if be32(set, off)? != CSMAGIC_REQUIREMENT {
+            return None;
+        }
+        let len = be32(set, off + 4)? as usize;
+        let req = set.get(off..off.checked_add(len)?)?;
+        if be32(req, 8)? != 1 {
+            return None; // not an expression-form requirement
+        }
+        let (anchored, _) = requirement_anchors_apple(req.get(12..)?, 0)?;
+        return Some(anchored);
+    }
+    None
+}
+
+/// Walk one requirement expression (opcodes per apple-codesign code_requirement.rs:230-500,
+/// match operators 890-1060). Returns whether every way to satisfy it requires an Apple anchor
+/// (`anchor apple` = op 3, `anchor apple generic` = op 15), and the rest of the input.
+/// `and` needs one side anchored, `or` needs both, `not` never counts. Unknown opcodes give
+/// `None`.
+pub fn requirement_anchors_apple(d: &[u8], depth: usize) -> Option<(bool, &[u8])> {
+    fn data(d: &[u8]) -> Option<&[u8]> {
+        let len = be32(d, 0)? as usize;
+        let raw = 4usize.checked_add(len)?;
+        let padded = raw.checked_add(3)? & !3;
+        d.get(padded..).or_else(|| d.get(raw..))
+    }
+    fn match_expr(d: &[u8]) -> Option<&[u8]> {
+        let op = be32(d, 0)?;
+        let d = d.get(4..)?;
+        match op {
+            0 | 14 => Some(d),
+            1..=8 => data(d),
+            9..=13 => d.get(8..),
+            _ => None,
+        }
+    }
+    if depth > 64 {
+        return None;
+    }
+    let op = be32(d, 0)? & 0x00ff_ffff;
+    let d = d.get(4..)?;
+    match op {
+        3 | 15 => Some((true, d)),
+        0 | 1 | 13 | 21 | 23 => Some((false, d)),
+        2 | 8 | 18 | 19 => Some((false, data(d)?)),
+        4 => {
+            let d = d.get(4..)?; // slot
+            Some((false, data(d)?))
+        }
+        5 => Some((false, data(data(d)?)?)),
+        6 | 7 => {
+            let (a, d) = requirement_anchors_apple(d, depth + 1)?;
+            let (b, d) = requirement_anchors_apple(d, depth + 1)?;
+            Some((if op == 6 { a || b } else { a && b }, d))
+        }
+        9 => {
+            let (_, d) = requirement_anchors_apple(d, depth + 1)?;
+            Some((false, d))
+        }
+        10 | 16 => Some((false, match_expr(data(d)?)?)),
+        11 | 14 | 17 | 22 => Some((false, match_expr(data(d.get(4..)?)?)?)),
+        12 => Some((false, d.get(4..)?)),
+        20 => Some((false, d.get(4..)?)),
+        _ => None,
+    }
 }
 
 /// One Mach-O found in a bundle.
@@ -814,6 +1035,10 @@ pub struct BinaryReport {
     /// Path relative to the bundle root.
     pub rel_path: String,
     pub slices: Vec<MachOSlice>,
+    /// The file contains the bytes `MacboxTestBuild=true` (the [`TEST_BUILD_MARKER_BYTES`]
+    /// payload) anywhere, e.g. a 32-bit slice whose load commands are not parsed, or a
+    /// section that was renamed.
+    pub test_marker_bytes: bool,
 }
 
 /// Find and parse every Mach-O file in a bundle (by magic, not by name). Symlinks are not
@@ -839,6 +1064,7 @@ pub fn scan_binaries(
             Ok(slices) => Ok(BinaryReport {
                 rel_path: rel_s,
                 slices,
+                test_marker_bytes: find(&data, &TEST_BUILD_MARKER_BYTES[..20]).is_some(),
             }),
             Err(e) => Err((rel_s, e.to_string())),
         });
@@ -866,13 +1092,33 @@ pub fn walk_files(root: &Path) -> Result<Vec<PathBuf>> {
     Ok(out)
 }
 
+/// Bundle-relative paths of every `Info.plist` (any depth, binary or XML) that has the
+/// [`TEST_BUILD_INFO_KEY`] key, sorted. Unreadable plists are skipped here; other checks
+/// report them.
+pub fn test_build_plists(bundle: &Path) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    for rel in walk_files(bundle)? {
+        if rel.file_name().is_some_and(|n| n == "Info.plist")
+            && read_plist_dict(&bundle.join(&rel))
+                .is_ok_and(|d| d.contains_key(TEST_BUILD_INFO_KEY))
+        {
+            out.push(rel.to_string_lossy().into_owned());
+        }
+    }
+    Ok(out)
+}
+
 /// Hard errors that make a bundle unpublishable as a device build: test-build markers and
 /// non-arm64-iOS slices. Returns human-readable reasons (empty = OK).
 pub fn device_build_problems(bundle: &Path, info: &plist::Dictionary) -> Result<Vec<String>> {
     let mut problems = Vec::new();
-    if info.contains_key(TEST_BUILD_INFO_KEY) {
+    let mut marked = test_build_plists(bundle)?;
+    if info.contains_key(TEST_BUILD_INFO_KEY) && !marked.iter().any(|p| p == "Info.plist") {
+        marked.insert(0, "Info.plist".into());
+    }
+    for rel in marked {
         problems.push(format!(
-            "Info.plist has {TEST_BUILD_INFO_KEY}: this is a macbox test build (Darling / mac-cc / simulator), not a device build"
+            "{rel} has {TEST_BUILD_INFO_KEY}: this is a macbox test build (Darling / mac-cc / simulator), not a device build"
         ));
     }
     if let Some(p) = info
@@ -897,6 +1143,12 @@ pub fn device_build_problems(bundle: &Path, info: &plist::Dictionary) -> Result<
                 continue;
             }
         };
+        if b.test_marker_bytes && !b.slices.iter().any(|s| s.test_marker) {
+            problems.push(format!(
+                "{}: contains the macbox test-build marker bytes (MacboxTestBuild=true)",
+                b.rel_path
+            ));
+        }
         for s in &b.slices {
             let arch = s.arch_name();
             if arch != "arm64" {
@@ -1081,6 +1333,20 @@ pub struct PackageOptions {
     pub rcodesign: Option<PathBuf>,
     /// "Now", for profile-expiry checks (injectable for tests).
     pub now: Option<SystemTime>,
+    /// Time-stamp server for the CMS signature (`rcodesign sign --timestamp-url`). `None` (the
+    /// default) passes `none`: no secure timestamp and no network access while signing. That
+    /// is what Apple's `codesign` does by default for any certificate that is not a Developer
+    /// ID certificate, Apple Distribution included (Security,
+    /// OSX/libsecurity_codesigning/lib/CodeSigner.cpp, `SecCodeSigner::Parser::Parser`, "pick
+    /// default": timestamp only if `certificateHasField(signerCert, devIdLeafMarkerOID)`).
+    /// Without this flag rcodesign would contact `http://timestamp.apple.com/ts01`
+    /// (apple-codesign 0.29 cli/mod.rs:69,1446-1451,1532-1537). Set a URL to opt in.
+    pub timestamp_url: Option<String>,
+    /// Accept a signer that does not chain to Apple (a self-signed test certificate). Only
+    /// the `.ipa` preflight in [`crate::publish_with`] reads it: the `signer-not-apple` and
+    /// `signer-not-in-profile` findings become warnings. For tests and `dry_run` only;
+    /// [`crate::publish_with`] refuses it when `dry_run` is false.
+    pub allow_untrusted_signer: bool,
 }
 
 impl PackageOptions {
@@ -1102,6 +1368,8 @@ impl PackageOptions {
             replace_existing_assets_car: false,
             rcodesign: None,
             now: None,
+            timestamp_url: None,
+            allow_untrusted_signer: false,
         }
     }
 }
@@ -1367,6 +1635,12 @@ pub async fn package_with(
     pw_file.flush()?;
     sign_args.p12_file = Some(std::path::absolute(&opts.identity.p12_path)?);
     sign_args.p12_password_file = Some(pw_file.path().to_path_buf());
+    // Offline by default, like codesign for Apple Distribution certificates (see
+    // `PackageOptions::timestamp_url`).
+    sign_args.timestamp_url = Some(opts.timestamp_url.clone().unwrap_or_else(|| "none".into()));
+    // The CodeDirectory team is the profile's team (checked present by `check_profile_for`).
+    // rcodesign would otherwise derive it only from an Apple-issued certificate.
+    sign_args.team_name = profile.team_id().map(str::to_owned);
     let rcodesign = match &opts.rcodesign {
         Some(p) => p.clone(),
         None => macbox_core::process::require_tool(
@@ -2120,11 +2394,86 @@ pub(crate) mod testutil {
         pub entitlements_xml: Option<String>,
         pub team_id: Option<&'static str>,
         pub cms: bool,
-        /// CMS blob body written when `cms` is set (`b""` = an empty, ad-hoc-style blob).
-        pub cms_body: &'static [u8],
+        /// CMS blob body written when `cms` is set (empty = an empty, ad-hoc-style blob).
+        pub cms_body: Vec<u8>,
+        /// Designated requirement expression (see [`dr_anchor_apple_generic`]); written as a
+        /// RequirementSet blob in slot 2 when set.
+        pub requirement: Option<Vec<u8>>,
+        /// Sections with contents: `(segment, section, bytes)`. Unlike `sections`, these get
+        /// a real file offset and size.
+        pub section_data: Vec<(&'static str, &'static str, &'static [u8])>,
         /// CodeDirectory identifier.
         pub identifier: &'static str,
         pub extra_strings: Vec<&'static str>,
+    }
+
+    /// `identifier "<id>" and anchor apple generic and certificate leaf[subject.CN] =
+    /// "Apple Distribution: Example (TEAM123456)"`, encoded as a requirement expression
+    /// (the shape Xcode and rcodesign write for Apple-issued certificates).
+    pub fn dr_anchor_apple_generic(id: &str) -> Vec<u8> {
+        let mut e = Vec::new();
+        e.extend(6u32.to_be_bytes()); // and
+        req_data(&mut e, 2, id.as_bytes()); // identifier
+        e.extend(6u32.to_be_bytes()); // and
+        e.extend(15u32.to_be_bytes()); // anchor apple generic
+        e.extend(11u32.to_be_bytes()); // certificate field
+        e.extend(0i32.to_be_bytes()); // leaf
+        put_data(&mut e, b"subject.CN");
+        e.extend(1u32.to_be_bytes()); // match equal
+        put_data(&mut e, b"Apple Distribution: Example (TEAM123456)");
+        e
+    }
+
+    /// `identifier "<id>" and certificate root = H"<20 bytes>"`: what rcodesign writes for a
+    /// self-signed certificate (apple-codesign policy.rs:340-372).
+    pub fn dr_certificate_root_hash(id: &str) -> Vec<u8> {
+        let mut e = Vec::new();
+        e.extend(6u32.to_be_bytes());
+        req_data(&mut e, 2, id.as_bytes());
+        e.extend(4u32.to_be_bytes()); // anchor certificate hash
+        e.extend((-1i32).to_be_bytes()); // root
+        put_data(&mut e, &[0xab; 20]);
+        e
+    }
+
+    fn put_data(e: &mut Vec<u8>, d: &[u8]) {
+        e.extend((d.len() as u32).to_be_bytes());
+        e.extend(d);
+        e.resize(e.len().div_ceil(4) * 4, 0);
+    }
+
+    fn req_data(e: &mut Vec<u8>, op: u32, d: &[u8]) {
+        e.extend(op.to_be_bytes());
+        put_data(e, d);
+    }
+
+    /// Apple Root CA (public certificate, DER), as apple-codesign ships it.
+    pub const APPLE_ROOT_CA_DER: &[u8] = include_bytes!("../tests/fixtures/apple-root-ca.cer");
+
+    /// A certificate-shaped DER blob (`SEQUENCE { SEQUENCE {...} ... }`) standing in for a
+    /// self-signed leaf certificate.
+    pub fn fake_cert_der(tag: u8) -> Vec<u8> {
+        let tbs_len: u16 = 300;
+        let mut c = vec![0x30, 0x82];
+        c.extend((tbs_len + 4).to_be_bytes());
+        c.extend([0x30, 0x82]);
+        c.extend(tbs_len.to_be_bytes());
+        c.extend(std::iter::repeat_n(tag, usize::from(tbs_len)));
+        c
+    }
+
+    /// A CMS-like blob in Apple's indefinite-length BER shape (`30 80 06 09 <signedData> a0 80
+    /// 30 80 ... a0 80 <certs> 00 00 ...`) carrying `certs`.
+    pub fn fake_cms(certs: &[&[u8]]) -> Vec<u8> {
+        let mut v = vec![
+            0x30, 0x80, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02, 0xa0,
+            0x80, 0x30, 0x80, 0x02, 0x01, 0x01, 0x31, 0x00, 0xa0, 0x80,
+        ];
+        for c in certs {
+            v.extend(*c);
+        }
+        v.extend([0; 8]);
+        v
     }
 
     /// A fake Swift runtime dylib carrying the signature fields Apple's toolchain copies have
@@ -2134,7 +2483,7 @@ pub(crate) mod testutil {
             file_type: 6,
             team_id: Some(APPLE_TOOLCHAIN_TEAM_ID),
             cms: true,
-            cms_body: b"..Apple Inc...Software Signing..",
+            cms_body: b"..Apple Inc...Software Signing..".to_vec(),
             identifier: "com.apple.dt.runtime.swiftConcurrency",
             ..Default::default()
         }
@@ -2155,7 +2504,9 @@ pub(crate) mod testutil {
                 entitlements_xml: None,
                 team_id: None,
                 cms: false,
-                cms_body: b"fake-cms",
+                cms_body: b"fake-cms".to_vec(),
+                requirement: None,
+                section_data: vec![],
                 identifier: "com.example.app",
                 extra_strings: vec![],
             }
@@ -2200,6 +2551,35 @@ pub(crate) mod testutil {
                 }
                 cmds.push(c);
             }
+            let data_cmd_index = if self.section_data.is_empty() {
+                None
+            } else {
+                // One extra segment-less LC_SEGMENT_64 per (segment, section) with contents;
+                // offsets are patched once the header size is known.
+                let mut c = Vec::new();
+                for (i, (seg, sect, _)) in self.section_data.iter().enumerate() {
+                    if i == 0 {
+                        c.extend(LC_SEGMENT_64.to_le_bytes());
+                        c.extend(((72 + 80 * self.section_data.len()) as u32).to_le_bytes());
+                        let mut name = [0u8; 16];
+                        name[..seg.len()].copy_from_slice(seg.as_bytes());
+                        c.extend(name);
+                        c.extend([0u8; 32]);
+                        c.extend([0u8; 8]);
+                        c.extend((self.section_data.len() as u32).to_le_bytes());
+                        c.extend(0u32.to_le_bytes());
+                    }
+                    let mut sn = [0u8; 16];
+                    sn[..sect.len()].copy_from_slice(sect.as_bytes());
+                    c.extend(sn);
+                    let mut name = [0u8; 16];
+                    name[..seg.len()].copy_from_slice(seg.as_bytes());
+                    c.extend(name);
+                    c.extend([0u8; 48]);
+                }
+                cmds.push(c);
+                Some(cmds.len() - 1)
+            };
             for d in &self.dylibs {
                 let mut c = Vec::new();
                 c.extend(LC_LOAD_DYLIB.to_le_bytes());
@@ -2243,6 +2623,17 @@ pub(crate) mod testutil {
                 out.extend(s.as_bytes());
                 out.push(0);
             }
+            if let Some(i) = data_cmd_index {
+                let cmd_off: usize = cmds_start + cmds[..i].iter().map(Vec::len).sum::<usize>();
+                for (k, (_, _, bytes)) in self.section_data.iter().enumerate() {
+                    pad8(&mut out);
+                    let data_off = out.len();
+                    out.extend(*bytes);
+                    let so = cmd_off + 72 + k * 80;
+                    out[so + 40..so + 48].copy_from_slice(&(bytes.len() as u64).to_le_bytes());
+                    out[so + 48..so + 52].copy_from_slice(&(data_off as u32).to_le_bytes());
+                }
+            }
             pad8(&mut out);
             if let Some(i) = sig_cmd_index {
                 let sig = self.signature_blob();
@@ -2285,7 +2676,23 @@ pub(crate) mod testutil {
             }
             let mut w = Vec::new();
             w.extend(CSMAGIC_BLOBWRAPPER.to_be_bytes());
-            let body: &[u8] = if self.cms { self.cms_body } else { b"" };
+            if let Some(expr) = &self.requirement {
+                // RequirementSet { count 1, (designated, off 20) } → Requirement { kind 1, expr }.
+                let mut req = Vec::new();
+                req.extend(CSMAGIC_REQUIREMENT.to_be_bytes());
+                req.extend(((12 + expr.len()) as u32).to_be_bytes());
+                req.extend(1u32.to_be_bytes());
+                req.extend(expr);
+                let mut set = Vec::new();
+                set.extend(CSMAGIC_REQUIREMENTS.to_be_bytes());
+                set.extend(((20 + req.len()) as u32).to_be_bytes());
+                set.extend(1u32.to_be_bytes());
+                set.extend(REQUIREMENT_TYPE_DESIGNATED.to_be_bytes());
+                set.extend(20u32.to_be_bytes());
+                set.extend(req);
+                blobs.push((CSSLOT_REQUIREMENTS, set));
+            }
+            let body: &[u8] = if self.cms { &self.cms_body } else { b"" };
             w.extend(((8 + body.len()) as u32).to_be_bytes());
             w.extend(body);
             blobs.push((CSSLOT_SIGNATURESLOT, w));
@@ -2385,6 +2792,26 @@ pub(crate) mod testutil {
         let mut v = vec![0x30, 0x82, 0x1f, 0x00, 0x06, 0x09, 0x2a, 0x86, 0x48]; // DER-ish prefix
         v.extend(xml.as_bytes());
         v.extend([0xa0, 0x82, 0x0b, 0xff, 0x30, 0x82]); // trailing "signature"
+        v
+    }
+
+    /// `profile` (from [`profile_bytes`]) with a `DeveloperCertificates` array of `certs`.
+    pub fn profile_with_certs(profile: &[u8], certs: &[&[u8]]) -> Vec<u8> {
+        use base64::Engine as _;
+        let mut arr = String::from("<key>DeveloperCertificates</key><array>");
+        for c in certs {
+            arr.push_str("<data>");
+            arr.push_str(&base64::engine::general_purpose::STANDARD.encode(c));
+            arr.push_str("</data>");
+        }
+        arr.push_str("</array>\n</dict></plist>");
+        let at = profile
+            .windows(b"</dict></plist>".len())
+            .position(|w| w == b"</dict></plist>")
+            .expect("profile end");
+        let mut v = profile[..at].to_vec();
+        v.extend(arr.as_bytes());
+        v.extend(&profile[at + b"</dict></plist>".len()..]);
         v
     }
 
@@ -2587,7 +3014,7 @@ mod tests {
             file_type: 6,
             team_id: Some(APPLE_TOOLCHAIN_TEAM_ID),
             identifier: "com.apple.dt.runtime.swiftConcurrency",
-            cms_body: b"",
+            cms_body: vec![],
             ..Default::default()
         };
         assert!(!is_apple_toolchain_signed(&adhoc.build()));
@@ -3127,6 +3554,16 @@ mod tests {
         assert!(lines.iter().any(|l| l.starts_with("@main:")));
         assert!(lines.iter().any(|l| l.starts_with("PlugIns/Widget.appex:")));
         assert!(lines.last().unwrap().ends_with("Payload/Demo.app"));
+        // R3: offline signing by default (no secure timestamp, as codesign does for Apple
+        // Distribution certificates). R4: the CodeDirectory team is the profile's team.
+        assert!(
+            lines.windows(2).any(|w| w == ["--timestamp-url", "none"]),
+            "{argv}"
+        );
+        assert!(
+            lines.windows(2).any(|w| w == ["--team-name", "TEAM123456"]),
+            "{argv}"
+        );
         assert_eq!(
             std::fs::read_to_string(log.with_extension("log.pw"))
                 .unwrap()
@@ -3187,6 +3624,18 @@ mod tests {
         // Input untouched.
         assert!(!app.join("Assets.car").exists() && !app.join("embedded.mobileprovision").exists());
 
+        // An explicit time-stamp server is passed through.
+        std::fs::remove_file(&log).unwrap();
+        let mut ots = opts.clone();
+        ots.timestamp_url = Some("http://timestamp.apple.com/ts01".into());
+        package_with(&ots, &tc).await.unwrap();
+        let argv = std::fs::read_to_string(&log).unwrap();
+        let lines: Vec<&str> = argv.lines().collect();
+        assert!(lines
+            .windows(2)
+            .any(|w| w == ["--timestamp-url", "http://timestamp.apple.com/ts01"]));
+        assert!(!lines.contains(&"none"));
+
         // Dev profile is refused; test build is refused.
         let devp = dir.path().join("dev.mobileprovision");
         std::fs::write(
@@ -3216,6 +3665,29 @@ mod tests {
             e.contains("refusing") && e.contains(TEST_BUILD_INFO_KEY),
             "{e}"
         );
+
+        // A Mach-O carrying the spec's __TEXT,__macbox_test section (no plist key) is
+        // refused too, before anything is signed.
+        let d3 = tempfile::tempdir().unwrap();
+        let marked = write_app(
+            d3.path(),
+            "M",
+            &[],
+            &FakeMachO {
+                section_data: vec![("__TEXT", TEST_BUILD_SECTION, TEST_BUILD_MARKER_BYTES)],
+                ..Default::default()
+            }
+            .build(),
+        );
+        let mut o4 = o3.clone();
+        o4.app_dir = marked;
+        let _ = std::fs::remove_file(&log);
+        let e = package_with(&o4, &tc).await.unwrap_err().to_string();
+        assert!(
+            e.contains("refusing") && e.contains(TEST_BUILD_SECTION) && e.contains("test-build"),
+            "{e}"
+        );
+        assert!(!log.exists(), "signer must not run for a test build");
     }
 
     fn opaque_png_1024() -> Vec<u8> {
@@ -3329,6 +3801,331 @@ mod tests {
             );
             assert!(text.contains("AppIcon"), "{text}");
         }
+    }
+
+    /// Find a host tool: `$env_var`, else `PATH`.
+    #[cfg(target_os = "macos")]
+    fn host_tool(name: &str, env_var: &str) -> Option<PathBuf> {
+        if let Some(p) = std::env::var_os(env_var).map(PathBuf::from) {
+            return p.is_file().then_some(p);
+        }
+        std::env::split_paths(&std::env::var_os("PATH")?)
+            .map(|d| d.join(name))
+            .find(|p| p.is_file())
+    }
+
+    #[cfg(target_os = "macos")]
+    fn run_ok(cmd: &mut std::process::Command) -> String {
+        let out = cmd.output().unwrap();
+        assert!(
+            out.status.success(),
+            "{cmd:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        )
+    }
+
+    /// Oracle (macOS, real rcodesign): package a real arm64 Mach-O (clang + `vtool
+    /// -set-build-version ios`) with a self-signed "Apple Distribution" certificate.
+    /// - R3: signing succeeds with no network (run it where `timestamp.apple.com` is
+    ///   unreachable to prove it), and `codesign -dvvv` shows no secure timestamp.
+    /// - R4/R1: `codesign` reports `TeamIdentifier=TEAM123456` (the profile's team).
+    /// - R2: `codesign -d -r-` shows `certificate root = H"..."`, and preflight reports
+    ///   `signer-not-apple` as an error, or as a warning with `allow_untrusted_signer`, in
+    ///   which case nothing else blocks the self-signed fixture.
+    ///
+    /// `cargo test -p macbox-publish --lib oracle_ -- --ignored --nocapture`
+    /// (rcodesign from PATH or `MACBOX_RCODESIGN`).
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    #[ignore = "macOS oracle: needs rcodesign (PATH or MACBOX_RCODESIGN), clang, vtool, openssl, codesign"]
+    async fn oracle_real_rcodesign_offline_self_signed() {
+        use std::process::Command;
+        let tools = (
+            host_tool("rcodesign", "MACBOX_RCODESIGN"),
+            host_tool("clang", "MACBOX_CLANG"),
+            host_tool("vtool", "MACBOX_VTOOL"),
+            host_tool("openssl", "MACBOX_OPENSSL"),
+            host_tool("codesign", "MACBOX_CODESIGN"),
+        );
+        let (Some(rc), Some(clang), Some(vtool), Some(openssl), Some(codesign)) = tools else {
+            eprintln!("skipping: missing tools {tools:?}");
+            return;
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        // Self-signed "Apple Distribution: Example Dev (TEAM123456)" → .p12.
+        run_ok(
+            Command::new(&rc)
+                .args([
+                    "generate-self-signed-certificate",
+                    "--profile",
+                    "apple-distribution",
+                ])
+                .args(["--team-id", "TEAM123456", "--person-name", "Example Dev"])
+                .arg("--pem-filename")
+                .arg(d.join("dist")),
+        );
+        run_ok(
+            Command::new(&openssl)
+                .args(["pkcs12", "-export", "-inkey"])
+                .arg(d.join("dist.key"))
+                .arg("-in")
+                .arg(d.join("dist.crt"))
+                .arg("-out")
+                .arg(d.join("dist.p12"))
+                .args(["-passout", "pass:oracle-pw"])
+                .args(["-certpbe", "PBE-SHA1-3DES", "-keypbe", "PBE-SHA1-3DES"])
+                .args(["-macalg", "sha1"]),
+        );
+        // A real linked arm64 Mach-O, retargeted to iOS 17.0 / SDK 26.1.
+        std::fs::write(d.join("m.c"), "int main(void){return 0;}\n").unwrap();
+        run_ok(
+            Command::new(&clang)
+                .args(["-arch", "arm64", "-O2", "-o"])
+                .arg(d.join("mac"))
+                .arg(d.join("m.c")),
+        );
+        run_ok(
+            Command::new(&vtool)
+                .args([
+                    "-set-build-version",
+                    "ios",
+                    "17.0",
+                    "26.1",
+                    "-replace",
+                    "-output",
+                ])
+                .arg(d.join("ios"))
+                .arg(d.join("mac")),
+        );
+        let exe = std::fs::read(d.join("ios")).unwrap();
+        let app = write_app(d, "Demo", &[], &exe);
+        let prof = d.join("p.mobileprovision");
+        std::fs::write(
+            &prof,
+            profile_bytes(
+                "TEAM123456.com.example.app",
+                false,
+                false,
+                "2030-01-01T00:00:00Z",
+            ),
+        )
+        .unwrap();
+        std::env::set_var("MACBOX_PUBLISH_ORACLE_PW", "oracle-pw");
+        let identity = DistributionIdentity {
+            p12_path: d.join("dist.p12"),
+            p12_password_env: "MACBOX_PUBLISH_ORACLE_PW".into(),
+            provisioning_profile: prof,
+        };
+        let mut opts = PackageOptions::new(&app, identity, IconInput::Png1024(opaque_png_1024()));
+        opts.rcodesign = Some(rc);
+        opts.uses_non_exempt_encryption = Some(false);
+        opts.output = Some(d.join("Demo.ipa"));
+        let xcode = crate::plist_stamp::XcodeIdentity {
+            xcode_version: "26.1".into(),
+            xcode_build: "17B55".into(),
+            dt_xcode: "2610".into(),
+            sdk_name: "iphoneos26.1".into(),
+            sdk_build: "23B77".into(),
+            platform_name: "iphoneos".into(),
+            platform_version: "26.1".into(),
+            platform_build: "23B77".into(),
+            compiler: "com.apple.compilers.llvm.clang.1_0".into(),
+            build_machine_os_build: None,
+            max_deployment_target: None,
+            sdk_path: None,
+        };
+        let ipa = package_with(&opts, &XcodeToolchain::new(xcode))
+            .await
+            .expect("offline signing with --timestamp-url none");
+
+        let x = d.join("x");
+        zipfile::extract(&std::fs::read(&ipa).unwrap(), &x).unwrap();
+        let bin = x.join("Payload/Demo.app/Demo");
+        let info = run_ok(Command::new(&codesign).arg("-dvvv").arg(&bin));
+        assert!(info.contains("TeamIdentifier=TEAM123456"), "{info}");
+        assert!(
+            !info.contains("Timestamp="),
+            "no secure timestamp expected: {info}"
+        );
+        let req = run_ok(Command::new(&codesign).args(["-d", "-r-"]).arg(&bin));
+        assert!(req.contains("certificate root = H\""), "{req}");
+
+        // Our reader agrees with codesign.
+        let sig = parse_macho(&std::fs::read(&bin).unwrap()).unwrap()[0]
+            .signature
+            .clone()
+            .unwrap();
+        assert_eq!(sig.team_id.as_deref(), Some("TEAM123456"));
+        assert_eq!(sig.designated_requirement_anchor_apple, Some(false));
+        assert!(sig.has_cms && !sig.cms_has_apple_ca);
+
+        let f = crate::preflight::preflight(&ipa);
+        let sev = |c: &str| f.iter().find(|x| x.code == c).map(|x| x.severity);
+        assert_eq!(
+            sev("signer-not-apple"),
+            Some(crate::preflight::Severity::Error),
+            "{f:#?}"
+        );
+        assert_eq!(sev("team-id-missing"), None, "{f:#?}");
+        let f = crate::preflight::preflight_with(
+            &ipa,
+            &crate::preflight::PreflightOptions {
+                allow_untrusted_signer: true,
+                ..Default::default()
+            },
+        );
+        assert!(!crate::preflight::has_errors(&f), "{f:#?}");
+
+        // The profile's DeveloperCertificates check against the real CMS: the signing
+        // certificate (DER) is found byte for byte; a different certificate is not.
+        run_ok(
+            Command::new(&openssl)
+                .args(["x509", "-outform", "der", "-in"])
+                .arg(d.join("dist.crt"))
+                .arg("-out")
+                .arg(d.join("dist.der")),
+        );
+        let der = std::fs::read(d.join("dist.der")).unwrap();
+        let base = profile_bytes(
+            "TEAM123456.com.example.app",
+            false,
+            false,
+            "2030-01-01T00:00:00Z",
+        );
+        let embedded = x.join("Payload/Demo.app/embedded.mobileprovision");
+        let profile_check = |profile: Vec<u8>| {
+            // Swap only the embedded profile in the extracted app (the signature is not
+            // re-checked against CodeResources by preflight).
+            std::fs::write(&embedded, profile).unwrap();
+            crate::preflight::preflight_with(
+                &x.join("Payload/Demo.app"),
+                &crate::preflight::PreflightOptions {
+                    require_signature: Some(true),
+                    ..Default::default()
+                },
+            )
+        };
+        let f = profile_check(profile_with_certs(&base, &[&der]));
+        assert!(
+            !f.iter().any(|x| x.code == "signer-not-in-profile"),
+            "{f:#?}"
+        );
+        let f = profile_check(profile_with_certs(&base, &[&fake_cert_der(0x44)]));
+        assert!(
+            f.iter().any(|x| x.code == "signer-not-in-profile"),
+            "{f:#?}"
+        );
+
+        // Through the real entry point: a dry run with the self-signed signer is blocked at
+        // the .ipa preflight, unless allow_untrusted_signer is set.
+        let mut popts = crate::PublishOptions {
+            package: opts.clone(),
+            xcode_identity: crate::plist_stamp::XcodeIdentity {
+                xcode_version: "26.1".into(),
+                xcode_build: "17B55".into(),
+                dt_xcode: "2610".into(),
+                sdk_name: "iphoneos26.1".into(),
+                sdk_build: "23B77".into(),
+                platform_name: "iphoneos".into(),
+                platform_version: "26.1".into(),
+                platform_build: "23B77".into(),
+                compiler: "com.apple.compilers.llvm.clang.1_0".into(),
+                build_machine_os_build: None,
+                max_deployment_target: None,
+                sdk_path: None,
+            },
+            dry_run: true,
+            upload: None,
+        };
+        let e = crate::publish(popts.clone()).await.unwrap_err().to_string();
+        assert!(
+            e.contains("ipa preflight") && e.contains("signer-not-apple"),
+            "{e}"
+        );
+        popts.package.allow_untrusted_signer = true;
+        let r = crate::publish(popts)
+            .await
+            .expect("dry run with allow_untrusted_signer");
+        assert!(r
+            .ipa_findings
+            .iter()
+            .any(|x| x.code == "signer-not-apple"
+                && x.severity == crate::preflight::Severity::Warning));
+    }
+
+    /// Oracle (macOS): the designated-requirement reader and the Apple CA detection agree with
+    /// `codesign -d -r-` on Apple-signed host binaries (`anchor apple` for platform binaries,
+    /// `anchor apple generic` for Developer ID apps when installed).
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "macOS oracle: reads host binaries with codesign"]
+    fn oracle_requirement_reader_matches_codesign() {
+        let Some(codesign) = host_tool("codesign", "MACBOX_CODESIGN") else {
+            eprintln!("skipping: no codesign");
+            return;
+        };
+        let mut bins: Vec<PathBuf> = vec!["/bin/ls".into(), "/usr/bin/codesign".into()];
+        if let Ok(rd) = std::fs::read_dir("/Applications") {
+            let mut apps: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
+            apps.sort();
+            for a in apps
+                .into_iter()
+                .filter(|a| a.extension().is_some_and(|e| e == "app"))
+            {
+                let exe = read_plist_dict(&a.join("Contents/Info.plist"))
+                    .ok()
+                    .and_then(|d| {
+                        d.get("CFBundleExecutable")
+                            .and_then(|v| v.as_string())
+                            .map(str::to_owned)
+                    });
+                if let Some(e) = exe {
+                    bins.push(a.join("Contents/MacOS").join(e));
+                }
+            }
+        }
+        let mut generic = 0;
+        let mut checked = 0;
+        for b in bins.iter().filter(|b| b.is_file()) {
+            let out = std::process::Command::new(&codesign)
+                .args(["-d", "-r-"])
+                .arg(b)
+                .output()
+                .unwrap();
+            let text = String::from_utf8_lossy(&out.stdout).into_owned()
+                + &String::from_utf8_lossy(&out.stderr);
+            let Some(dr) = text.lines().find_map(|l| l.strip_prefix("designated => ")) else {
+                continue; // unsigned or ad-hoc
+            };
+            let want = dr.contains("anchor apple");
+            generic += usize::from(dr.contains("anchor apple generic"));
+            let data = std::fs::read(b).unwrap();
+            if !is_macho(&data) {
+                continue; // e.g. a script launcher
+            }
+            for sl in parse_macho(&data).unwrap() {
+                let Some(sig) = &sl.signature else { continue };
+                assert_eq!(
+                    sig.designated_requirement_anchor_apple,
+                    Some(want),
+                    "{} ({}): {dr}",
+                    b.display(),
+                    sl.arch_name()
+                );
+                if want {
+                    assert!(sig.cms_has_apple_ca, "{}: no Apple CA in CMS", b.display());
+                }
+                checked += 1;
+            }
+        }
+        eprintln!("checked {checked} slices, {generic} with anchor apple generic");
+        assert!(checked >= 2, "expected /bin/ls and codesign to be signed");
     }
 
     #[test]

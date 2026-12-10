@@ -98,16 +98,18 @@ macbox publish xtool/MyApp.app \
   --dry-run
 ```
 
-The dry run never contacts Apple and needs no API key. It runs this chain and stops before
-the upload:
+The dry run never contacts Apple and needs no API key. Signing is offline too (see
+[Signing details](#signing-details)). It runs this chain and stops before the upload:
 
 1. Preflight the `.app` (arm64 device slices only, no simulator or test build, Info.plist
    keys, minimum OS, privacy manifest and required-reason APIs, and so on).
 2. Package it: compile the icon into `Assets.car` and set `CFBundleIconName`, stamp the
    Xcode DT* keys, set `ITSAppUsesNonExemptEncryption` if you asked, embed the profile,
    check entitlements against the profile, sign inside-out with rcodesign using your
-   `.p12`, and zip `Payload/` (plus `SwiftSupport/` when needed) into an `.ipa`.
-3. Preflight the signed `.ipa` again, with signature, profile and team checks on.
+   `.p12` and the profile's team, and zip `Payload/` (plus `SwiftSupport/` when needed)
+   into an `.ipa`.
+3. Preflight the signed `.ipa` again, with signature, profile, team and signer-trust checks
+   on.
 
 Any error-severity finding stops the chain. The command then exits 1 and prints one error
 on stderr that lists each **error** finding with its fix; warnings are not included, and
@@ -182,6 +184,66 @@ If anything is missing, Apple answers with an error that lists it, and macbox pr
 error as Apple sent it. If the app's open review submission already holds other items (in-app
 purchases, custom product pages), the submission is refused with a message listing them.
 
+### Signing details
+
+`macbox publish` runs `rcodesign sign` once on the staged `.app` with:
+
+- **`--timestamp-url none`**: no secure timestamp, so signing needs no network. Without this
+  flag rcodesign contacts `http://timestamp.apple.com/ts01` whenever it signs with a
+  certificate (apple-codesign 0.29 `src/cli/mod.rs`: the `APPLE_TIMESTAMP_URL` constant at
+  line 69, the `--timestamp-url` default at 1446-1451, its use at 1532-1537). Offline is also
+  what Apple's own `codesign` does by default for an Apple Distribution certificate. When
+  `--timestamp` is not given, it asks for a timestamp only if the leaf certificate carries
+  the Developer ID marker extension. See Security,
+  `OSX/libsecurity_codesigning/lib/CodeSigner.cpp`, `SecCodeSigner::Parser::Parser`: the
+  "pick default" branch sets `mWantTimeStamp` from
+  `certificateHasField(signerCert, devIdLeafMarkerOID)`. The `codesign(1)` man page says only
+  that the default is "system-specific" and "may result in some but not all code signatures
+  being timestamped". Library users can opt in to a time-stamp server with
+  `PackageOptions::timestamp_url`.
+- **`--team-name <TeamIdentifier of the profile>`**: the CodeDirectory always carries the
+  profile's team. rcodesign otherwise takes the team from the certificate, and only when the
+  certificate chains to an Apple CA (`signing_settings.rs` 470-500).
+
+Not verified: the exact arguments Xcode's export passes for App Store distribution, and that
+App Store Connect accepts a signature with no secure timestamp. Apple re-signs App Store
+binaries, so it is expected to; no upload has tested it yet.
+
+The `.ipa` preflight then checks who signed it:
+
+- `team-id-missing` (error): the main executable has a CMS signature but no TeamIdentifier.
+- `signer-not-apple` (error): neither sign of an Apple-issued certificate is present. The
+  designated requirement does not demand `anchor apple generic` (a self-signed certificate
+  gives `certificate root = H"..."`), **and** the CMS signature embeds none of Apple's root
+  or WWDR CA certificates. Certificates are matched by the SHA-256 of the whole DER
+  certificate, not by name. When only one of the two signs is present, the finding is the
+  warning `signer-chain-incomplete`.
+- `signer-not-in-profile` (error): the profile lists `DeveloperCertificates` and none of them
+  is the certificate in the signature.
+
+None of these is a cryptographic verification; App Store Connect does that.
+
+**Self-signed test certificates.** Test fixtures and offline experiments can sign with a
+self-signed "Apple Distribution" certificate (`rcodesign generate-self-signed-certificate
+--profile apple-distribution`). Set `PackageOptions::allow_untrusted_signer` (library only;
+there is no CLI flag) so that `signer-not-apple` and `signer-not-in-profile` are reported as
+warnings, and the rest of the pipeline still runs. `publish` refuses this option unless
+`dry_run` is set. Such a build can never be uploaded.
+
+**Test builds are refused.** Packaging and preflight refuse any bundle that carries the
+macbox test-build markers ([runtime/sdk/README.md](../runtime/sdk/README.md), "Test-build
+marker"):
+
+- the `MacboxTestBuild` key in any `Info.plist` in the bundle, at any depth, including the
+  macOS `Contents/Info.plist` that `runtime/scripts/mac-bundle` writes. The spec is `true`;
+  any value is refused;
+- a Mach-O section named `__macbox_test`. The spec is `__TEXT,__macbox_test` holding exactly
+  `MacboxTestBuild=true\n`; the section name in any segment is refused;
+- the bytes `MacboxTestBuild=true` anywhere in a Mach-O file.
+
+The finding code is `test-build`. Packaging stops with `refusing to package ...` and names
+the file.
+
 ### Icon options
 
 - `--icon PNG`: macbox writes `Assets.car` itself (a Rust port of the open-source CoreUI
@@ -217,8 +279,19 @@ Verified:
   part uploads, commit retries, the three processing state machines, failures with ITMS
   details, 401 and 429 handling, TestFlight, beta review and review submission.
 - **Packaging and preflight**: unit-tested on synthetic bundles, profiles and Mach-O files,
-  including refusal of simulator slices, test builds, development profiles, expired
-  profiles and entitlement mismatches.
+  including refusal of simulator slices, test builds (synthetic Mach-O files with the
+  `__TEXT,__macbox_test` section), development profiles, expired profiles, entitlement
+  mismatches, missing team IDs and self-signed signers.
+- **Offline signing with the real rcodesign** (macOS `--ignored` test
+  `oracle_real_rcodesign_offline_self_signed` in `crates/macbox-publish/src/package.rs`). It
+  signs a real clang-built arm64 Mach-O, retargeted to iOS with `vtool`, using a self-signed
+  Apple Distribution `.p12`, inside a sandbox that blocks `timestamp.apple.com`. `codesign
+  -dvvv` then shows `TeamIdentifier` set to the profile's team and no timestamp, and preflight
+  reports `signer-not-apple`. Without `--timestamp-url none`, the same signing fails with
+  `Time-Stamp Protocol error`.
+- **Designated-requirement reader**: `oracle_requirement_reader_matches_codesign` (macOS,
+  `--ignored`) compares it with `codesign -d -r-` on signed host binaries (`anchor apple` and
+  `anchor apple generic`), and checks that each one's CMS embeds an Apple CA certificate.
 
 Not verified yet:
 
@@ -278,7 +351,8 @@ preflight code; the other pairings in the "related finding" column are best gues
 | ITMS-90683 | Missing purpose string (`NS*UsageDescription`) | (none) | Add the purpose string for each protected API the app uses. |
 | ITMS-91053 | Required-reason API used without a declaration in the privacy manifest | `privacy-api-undeclared` | Add `PrivacyInfo.xcprivacy` at the app root with `NSPrivacyAccessedAPITypes`. The symbol scan is best effort. |
 | ITMS-91061 / 91065 | A listed third-party SDK lacks a privacy manifest or a signature | (none) | Update the SDK to a version that ships both. |
-| ITMS-90034 / 90035 | Missing or invalid signature | `binary-unsigned`, `adhoc-signature`, `not-signed` | Check that `rcodesign` is the real tool, the `.p12` holds an Apple Distribution certificate with its key, and the password variable is set. |
+| ITMS-90034 / 90035 | Missing or invalid signature | `binary-unsigned`, `adhoc-signature`, `not-signed`, `team-id-missing`, `signer-not-apple`, `signer-chain-incomplete`, `signer-not-in-profile` | Check that `rcodesign` is the real tool, the `.p12` holds the Apple-issued Apple Distribution certificate (with its key) that the profile lists, and the password variable is set. |
+| (none; never uploadable) | A macbox test build (Darling / `mac-cc` / `mac-bundle` output) | `test-build` | Build the app for the device with `xtool dev build -c release` against the real iOS SDK. |
 | ITMS-90161 | Invalid provisioning profile (missing, or a development / ad hoc profile) | `profile-missing`, `profile-not-app-store`, `profile-invalid`, `profile-expired` | Download an "App Store Connect" distribution profile for the bundle ID. |
 | ITMS-90164 / 90046 | Signed entitlements do not match the profile (for example `get-task-allow = true`, or another app ID) | `get-task-allow`, `entitlements-app-id`, `profile-bundle-id`, `team-mismatch`, `beta-reports-active` | Use the App Store profile for this exact bundle ID and team. Never upload an `xtool dev build --sign` build. |
 | (no code) duplicate build | A build with the same version and build number already exists | (upload error) | Raise `CFBundleVersion`. |

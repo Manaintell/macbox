@@ -182,9 +182,23 @@ pub struct SignArgs {
     /// (docs/research/electron.md "rcodesign: settings not inherited"). Scopes must not contain
     /// ':' (rcodesign splits on the first one) and must not be `@main` (use `entitlements`).
     pub scoped_entitlements: Vec<(String, PathBuf)>,
+    /// `--timestamp-url <url|none>`. `None` = omit the flag, so rcodesign uses its default,
+    /// Apple's time-stamp server `http://timestamp.apple.com/ts01`, and contacts it whenever it
+    /// signs with a certificate (apple-codesign 0.29 cli/mod.rs:69,1446-1451,1532-1537).
+    /// `Some("none")` turns secure timestamps off, which keeps signing offline. Must not be
+    /// `none` together with `for_notarization` (notarization needs a timestamp:
+    /// signing_settings.rs:1412-1415).
+    pub timestamp_url: Option<String>,
+    /// `--team-name <TEAMID>`: the team identifier written into every CodeDirectory. rcodesign
+    /// otherwise copies it from the certificate, and only when the certificate chains to an
+    /// Apple CA (signing_settings.rs:470-500); `--team-name` is applied after that and wins
+    /// (cli/mod.rs:1547-1556). Must be ASCII alphanumeric (Apple team IDs are 10 characters,
+    /// e.g. `ABCDE12345`).
+    pub team_name: Option<String>,
 }
 
 /// `rcodesign -C /dev/null sign [--p12-file P --p12-password-file F]
+/// [--timestamp-url <url|none>] [--team-name <TEAMID>]
 /// [--for-notarization | --code-signature-flags runtime] [-e @main:/abs] <input>`.
 ///
 /// - `-C /dev/null` skips stray `rcodesign.toml` files (apple-codesign/src/cli/mod.rs:2433-2489).
@@ -197,8 +211,9 @@ pub struct SignArgs {
 ///
 /// # Errors
 ///
-/// [`Error::Config`] if a p12 is given without a password file or the entitlements path is not
-/// absolute.
+/// [`Error::Config`] if a p12 is given without a password file, the entitlements path is not
+/// absolute, the timestamp URL or team name is malformed, or `for_notarization` is combined
+/// with `timestamp_url = "none"`.
 pub fn rcodesign_sign_args(input: &Path, a: &SignArgs) -> Result<Vec<OsString>> {
     let mut v = vec![os("-C"), os("/dev/null"), os("sign")];
     if let Some(p12) = &a.p12_file {
@@ -209,6 +224,31 @@ pub fn rcodesign_sign_args(input: &Path, a: &SignArgs) -> Result<Vec<OsString>> 
         };
         v.extend([os("--p12-file"), p12.as_os_str().to_owned()]);
         v.extend([os("--p12-password-file"), pw.as_os_str().to_owned()]);
+    }
+    if let Some(url) = &a.timestamp_url {
+        let ok = url == "none"
+            || ((url.starts_with("http://") || url.starts_with("https://"))
+                && !url.chars().any(|c| c.is_whitespace() || c.is_control()));
+        if !ok {
+            return Err(Error::Config(format!(
+                "invalid timestamp URL {url:?} (use an http(s) URL or \"none\")"
+            )));
+        }
+        if url == "none" && a.for_notarization {
+            return Err(Error::Config(
+                "--for-notarization needs a time-stamp server; timestamp_url must not be \"none\""
+                    .into(),
+            ));
+        }
+        v.extend([os("--timestamp-url"), os(url.as_str())]);
+    }
+    if let Some(team) = &a.team_name {
+        if team.is_empty() || !team.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return Err(Error::Config(format!(
+                "invalid team identifier {team:?} (expected ASCII letters and digits, e.g. ABCDE12345)"
+            )));
+        }
+        v.extend([os("--team-name"), os(team.as_str())]);
     }
     if a.for_notarization {
         v.push(os("--for-notarization"));
@@ -473,6 +513,76 @@ mod tests {
             ..Default::default()
         };
         assert!(rcodesign_sign_args(input, &rel).is_err());
+    }
+
+    #[test]
+    fn timestamp_and_team_args() {
+        let input = Path::new("/w/App.app");
+        // Default: neither flag (rcodesign's own default timestamp server applies).
+        let v = s(&rcodesign_sign_args(input, &SignArgs::default()).unwrap());
+        assert!(!v
+            .iter()
+            .any(|x| x == "--timestamp-url" || x == "--team-name"));
+        let a = SignArgs {
+            p12_file: Some("/k/cert.p12".into()),
+            p12_password_file: Some("/t/pw".into()),
+            timestamp_url: Some("none".into()),
+            team_name: Some("TEAM123456".into()),
+            entitlements: Some("/t/e.plist".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            s(&rcodesign_sign_args(input, &a).unwrap()),
+            [
+                "-C",
+                "/dev/null",
+                "sign",
+                "--p12-file",
+                "/k/cert.p12",
+                "--p12-password-file",
+                "/t/pw",
+                "--timestamp-url",
+                "none",
+                "--team-name",
+                "TEAM123456",
+                "-e",
+                "@main:/t/e.plist",
+                "/w/App.app"
+            ]
+        );
+        let url = SignArgs {
+            timestamp_url: Some("http://timestamp.example/ts".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            s(&rcodesign_sign_args(input, &url).unwrap())[3..],
+            [
+                "--timestamp-url",
+                "http://timestamp.example/ts",
+                "/w/App.app"
+            ]
+        );
+        for bad in ["", "ftp://x", "http://a b", "nonE"] {
+            let a = SignArgs {
+                timestamp_url: Some(bad.into()),
+                ..Default::default()
+            };
+            assert!(rcodesign_sign_args(input, &a).is_err(), "{bad:?}");
+        }
+        for bad in ["", "TEAM 12345", "TEAM-12345", "--evil"] {
+            let a = SignArgs {
+                team_name: Some(bad.into()),
+                ..Default::default()
+            };
+            assert!(rcodesign_sign_args(input, &a).is_err(), "{bad:?}");
+        }
+        // Notarization needs a timestamp.
+        let n = SignArgs {
+            for_notarization: true,
+            timestamp_url: Some("none".into()),
+            ..Default::default()
+        };
+        assert!(rcodesign_sign_args(input, &n).is_err());
     }
 
     #[test]

@@ -149,6 +149,13 @@ pub(crate) async fn sign_with_env(
 /// runtime (Apple's notary service requires it); with an App Store Connect key configured
 /// (notarization intended) they use `--for-notarization`, which also covers nested Mach-Os.
 /// iOS and ad-hoc signing leave both off.
+///
+/// Timestamps: iOS p12 signing passes `--timestamp-url none`. That matches Apple's `codesign`,
+/// whose default requests a secure timestamp only when the leaf certificate is a Developer ID
+/// certificate (Security, OSX/libsecurity_codesigning/lib/CodeSigner.cpp,
+/// `SecCodeSigner::Parser::Parser`: "pick default" → `certificateHasField(signerCert,
+/// devIdLeafMarkerOID)`), and keeps signing offline. macOS keeps rcodesign's default server
+/// (Developer ID and notarization need the timestamp).
 fn sign_args(
     cfg: &SignConfig,
     platform: Platform,
@@ -163,6 +170,8 @@ fn sign_args(
         hardened_runtime: macos_identity,
         for_notarization: macos_identity && cfg.api_key_file.is_some(),
         scoped_entitlements: Vec::new(),
+        timestamp_url: (creds.is_some() && platform == Platform::Ios).then(|| "none".to_owned()),
+        team_name: None,
     }
 }
 
@@ -332,10 +341,24 @@ mod tests {
         let creds = prepare_p12(&cfg, |_| Some("pw".into())).unwrap().unwrap();
         let mac = sign_args(&cfg, Platform::Macos, Some(&creds), None);
         assert!(mac.hardened_runtime && !mac.for_notarization);
+        assert_eq!(
+            mac.timestamp_url, None,
+            "macOS keeps rcodesign's timestamp server"
+        );
         let ios = sign_args(&cfg, Platform::Ios, Some(&creds), None);
         assert!(!ios.hardened_runtime && !ios.for_notarization);
+        // iOS distribution signing: no secure timestamp (codesign's default for non-Developer ID
+        // certificates), so signing needs no network.
+        assert_eq!(ios.timestamp_url.as_deref(), Some("none"));
+        assert!(
+            crate::argv::rcodesign_sign_args(Path::new("/w/A.app"), &ios)
+                .unwrap()
+                .windows(2)
+                .any(|w| w[0] == "--timestamp-url" && w[1] == "none")
+        );
         let adhoc = sign_args(&cfg, Platform::Macos, None, None);
         assert!(!adhoc.hardened_runtime && !adhoc.for_notarization);
+        assert_eq!(adhoc.timestamp_url, None);
         cfg.api_key_file = Some("/k/api.json".into());
         let notarize = sign_args(&cfg, Platform::Macos, Some(&creds), None);
         assert!(notarize.for_notarization);

@@ -19,7 +19,8 @@
 //!
 //! Any `Error`-severity finding stops the chain before packaging, or before upload, and
 //! [`publish`] returns [`macbox_core::Error::Config`] listing the findings. `dry_run` never
-//! creates a network client.
+//! creates a network client, and signing is offline unless
+//! [`PackageOptions::timestamp_url`] names a time-stamp server.
 
 pub mod asc;
 pub mod car;
@@ -180,6 +181,13 @@ pub async fn publish_with(
     opts: &PublishOptions,
     toolchain: &dyn BundleToolchain,
 ) -> Result<PublishReport> {
+    if !opts.dry_run && opts.package.allow_untrusted_signer {
+        return Err(Error::Config(
+            "publish: allow_untrusted_signer is for tests and dry runs only; App Store Connect \
+             rejects signatures that do not chain to Apple"
+                .into(),
+        ));
+    }
     if !opts.dry_run && opts.upload.is_none() {
         return Err(Error::Config(
             "publish: no upload target given (set dry_run to package only)".into(),
@@ -228,7 +236,13 @@ pub async fn publish_with(
     report.ipa_path = Some(ipa.clone());
 
     // 3. Preflight the signed IPA.
-    report.ipa_findings = preflight::preflight(&ipa);
+    report.ipa_findings = preflight::preflight_with(
+        &ipa,
+        &preflight::PreflightOptions {
+            allow_untrusted_signer: opts.package.allow_untrusted_signer,
+            ..Default::default()
+        },
+    );
     for f in &report.ipa_findings {
         tracing::info!(code = %f.code, severity = ?f.severity, "ipa: {}", f.message);
     }
@@ -472,5 +486,22 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(e.contains("no upload target"), "{e}");
+    }
+
+    #[tokio::test]
+    async fn untrusted_signer_only_for_dry_runs() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut o = opts(
+            &dir.path().join("X.app"),
+            dir.path(),
+            "/bin/false".into(),
+            false,
+        );
+        o.package.allow_untrusted_signer = true;
+        let e = publish_with(&o, &NoopToolchain)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("allow_untrusted_signer"), "{e}");
     }
 }

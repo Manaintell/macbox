@@ -22,6 +22,7 @@ use std::time::{Duration, SystemTime};
 use crate::package::{
     parse_version, read_plist_dict, scan_binaries, zipfile, BinaryReport, ProfileKind,
     ProvisioningProfile, PLATFORM_IOS, PLATFORM_IOSSIMULATOR, TEST_BUILD_INFO_KEY,
+    TEST_BUILD_SECTION,
 };
 
 /// How bad a finding is.
@@ -98,6 +99,11 @@ pub struct PreflightOptions {
     pub min_deployment_major: u32,
     /// "Now", for profile expiry (injectable for tests).
     pub now: Option<SystemTime>,
+    /// Report a signer that does not chain to Apple (`signer-not-apple`) or is not one of the
+    /// profile's certificates (`signer-not-in-profile`) as a warning instead of an error. For
+    /// test fixtures and dry runs signed with a self-signed certificate only: App Store
+    /// Connect rejects such signatures.
+    pub allow_untrusted_signer: bool,
 }
 
 impl Default for PreflightOptions {
@@ -107,6 +113,7 @@ impl Default for PreflightOptions {
             min_sdk_major: 26,
             min_deployment_major: 13,
             now: None,
+            allow_untrusted_signer: false,
         }
     }
 }
@@ -233,6 +240,16 @@ fn check_app(
     f: &mut Vec<Finding>,
 ) {
     use Severity::*;
+    // Test-build markers first, so a macOS-layout test bundle (`Contents/Info.plist` from
+    // runtime/scripts/mac-bundle) is named as a test build, not only as a missing plist.
+    for rel in crate::package::test_build_plists(app).unwrap_or_default() {
+        f.push(Finding::new(
+            "test-build",
+            Error,
+            format!("{rel} has {TEST_BUILD_INFO_KEY}: this is a macbox test build (Darling / mac-cc), not a device build; it can never be published"),
+            "build with `xtool dev build --configuration release` against the real iOS SDK",
+        ));
+    }
     let info = match read_plist_dict(&app.join("Info.plist")) {
         Ok(d) => d,
         Err(e) => {
@@ -281,14 +298,6 @@ fn check_app(
                 ));
             }
         }
-    }
-    if info.contains_key(TEST_BUILD_INFO_KEY) {
-        f.push(Finding::new(
-            "test-build",
-            Error,
-            format!("Info.plist has {TEST_BUILD_INFO_KEY}: this is a macbox test build, not a device build"),
-            "build with `xtool dev build --configuration release` against the real iOS SDK",
-        ));
     }
     match info
         .get("CFBundleSupportedPlatforms")
@@ -473,6 +482,20 @@ fn check_app(
     for r in &reports {
         check_binary(r, f);
     }
+    for r in reports
+        .iter()
+        .filter(|r| r.test_marker_bytes && !r.slices.iter().any(|s| s.test_marker))
+    {
+        f.push(Finding::new(
+            "test-build",
+            Error,
+            format!(
+                "{}: contains the macbox test-build marker bytes (MacboxTestBuild=true)",
+                r.rel_path
+            ),
+            "rebuild without the test harness",
+        ));
+    }
     let min_os = s(&info, "MinimumOSVersion");
     match min_os.and_then(parse_version) {
         None => f.push(Finding::new(
@@ -615,6 +638,7 @@ fn check_app(
             &info,
             &reports,
             opts.now.unwrap_or_else(SystemTime::now),
+            opts.allow_untrusted_signer,
             f,
         );
     }
@@ -660,7 +684,10 @@ fn check_binary(r: &BinaryReport, f: &mut Vec<Finding>) {
             f.push(Finding::new(
                 "test-build",
                 Error,
-                format!("{}: contains the macbox test-build section", r.rel_path),
+                format!(
+                    "{}: contains the macbox test-build section ({TEST_BUILD_SECTION}); this is a mac-cc / Darling test binary",
+                    r.rel_path
+                ),
                 "rebuild without the test harness",
             ));
         }
@@ -820,14 +847,77 @@ fn check_privacy(app: &Path, reports: &[BinaryReport], f: &mut Vec<Finding>) {
     }
 }
 
+/// R2 of research/rea/PUBLISH-VERIFICATION.md: does the signer chain to Apple, and is it one of
+/// the profile's certificates? Two independent signals of an Apple chain: the designated
+/// requirement demands `anchor apple [generic]`, and the CMS blob embeds an Apple root or WWDR
+/// CA certificate. Both missing (a self-signed certificate) is `signer-not-apple`; one missing
+/// is a warning, so an unusual but genuine signature is not blocked. Neither is a
+/// cryptographic verification; App Store Connect does that.
+fn check_signer_trust(
+    rel: &str,
+    sig: &crate::package::CodeSignatureInfo,
+    profile: Option<&ProvisioningProfile>,
+    untrusted: Severity,
+    f: &mut Vec<Finding>,
+) {
+    let dr = sig.designated_requirement_anchor_apple;
+    let dr_ok = dr == Some(true);
+    let dr_text = match dr {
+        Some(true) => "requires `anchor apple generic`",
+        Some(false) => "does not require an Apple anchor (e.g. `certificate root = H\"...\"` from a self-signed certificate)",
+        None => "is missing or unreadable",
+    };
+    let chain_text = if sig.cms_has_apple_ca {
+        "embeds an Apple CA certificate"
+    } else {
+        "embeds no Apple root or WWDR CA certificate"
+    };
+    match (dr_ok, sig.cms_has_apple_ca) {
+        (true, true) => {}
+        (false, false) => f.push(Finding::new(
+            "signer-not-apple",
+            untrusted,
+            format!("{rel}: the signing certificate does not chain to Apple: the designated requirement {dr_text} and the CMS signature {chain_text} (App Store Connect rejects the signature)"),
+            "sign with an Apple Distribution certificate issued by Apple to your team (.p12 exported from Keychain or created in Certificates, Identifiers & Profiles)",
+        )),
+        _ => f.push(Finding::new(
+            "signer-chain-incomplete",
+            Severity::Warning,
+            format!("{rel}: only one sign of an Apple-issued signer: the designated requirement {dr_text}, and the CMS signature {chain_text}"),
+            "re-sign with rcodesign and an Apple Distribution .p12; rcodesign adds the Apple chain and requirement for Apple-issued certificates",
+        )),
+    }
+    if let Some(p) = profile {
+        if !p.developer_certificates.is_empty()
+            && !p
+                .developer_certificates
+                .iter()
+                .any(|c| !c.is_empty() && sig.cms.windows(c.len()).any(|w| w == c.as_slice()))
+        {
+            f.push(Finding::new(
+                "signer-not-in-profile",
+                untrusted,
+                format!("{rel}: the signing certificate is not one of the {} DeveloperCertificates in embedded.mobileprovision", p.developer_certificates.len()),
+                "sign with the distribution certificate the profile was created for, or regenerate the profile to include it",
+            ));
+        }
+    }
+}
+
 fn check_signing(
     app: &Path,
     info: &plist::Dictionary,
     reports: &[BinaryReport],
     now: SystemTime,
+    allow_untrusted_signer: bool,
     f: &mut Vec<Finding>,
 ) {
     use Severity::*;
+    let untrusted = if allow_untrusted_signer {
+        Warning
+    } else {
+        Error
+    };
     let bundle_id = s(info, "CFBundleIdentifier").unwrap_or_default();
     if !app.join("_CodeSignature/CodeResources").is_file() {
         f.push(Finding::new(
@@ -948,7 +1038,25 @@ fn check_signing(
                     "sign with an Apple Distribution certificate (.p12)",
                 ));
             }
-            if let (Some(p), Some(team)) = (&profile, sig.team_id.as_deref()) {
+            let team_id = sig.team_id.as_deref().filter(|t| !t.is_empty());
+            if sig.has_cms && team_id.is_none() {
+                f.push(Finding::new(
+                    "team-id-missing",
+                    Error,
+                    format!(
+                        "{}: the CodeDirectory has no TeamIdentifier (ITMS-90035-class invalid signature)",
+                        r.rel_path
+                    ),
+                    format!(
+                        "sign with the Apple Distribution certificate of team {} (macbox publish passes the profile's team to rcodesign --team-name)",
+                        profile.as_ref().and_then(|p| p.team_id()).unwrap_or("<profile team>")
+                    ),
+                ));
+            }
+            if sig.has_cms {
+                check_signer_trust(&r.rel_path, sig, profile.as_ref(), untrusted, f);
+            }
+            if let (Some(p), Some(team)) = (&profile, team_id) {
                 if p.team_id().is_some_and(|t| t != team) {
                     f.push(Finding::new(
                         "team-mismatch",
@@ -992,7 +1100,9 @@ fn check_signing(
 mod tests {
     use super::*;
     use crate::package::testutil::*;
-    use crate::package::{copy_tree, zipfile, CPU_TYPE_ARM64, PLATFORM_MACOS};
+    use crate::package::{
+        copy_tree, zipfile, CPU_TYPE_ARM64, PLATFORM_MACOS, TEST_BUILD_MARKER_BYTES,
+    };
 
     fn codes(f: &[Finding]) -> Vec<&str> {
         f.iter().map(|x| x.code.as_str()).collect()
@@ -1157,6 +1267,12 @@ mod tests {
     }
 
     fn signed_exe(team: &str, gta: bool, app_id: &str, beta: bool) -> Vec<u8> {
+        signed_macho(team, gta, app_id, beta).build()
+    }
+
+    /// A distribution-signed main executable as rcodesign writes it for an Apple-issued
+    /// certificate: team ID, `anchor apple generic` requirement, CMS with leaf + Apple root.
+    fn signed_macho(team: &str, gta: bool, app_id: &str, beta: bool) -> FakeMachO {
         let beta = if beta {
             "<key>beta-reports-active</key><true/>"
         } else {
@@ -1169,9 +1285,221 @@ mod tests {
             )),
             team_id: Some(Box::leak(team.to_owned().into_boxed_str())),
             cms: true,
+            cms_body: fake_cms(&[&fake_cert_der(0x11), APPLE_ROOT_CA_DER]),
+            requirement: Some(dr_anchor_apple_generic("com.example.app")),
             ..Default::default()
         }
-        .build()
+    }
+
+    /// A complete, App Store-shaped .app (signed main executable, profile, CodeResources).
+    fn signed_app(dir: &Path, exe: &[u8], profile: &[u8]) -> PathBuf {
+        let app = write_app(dir, "S", &stamped(), exe);
+        std::fs::write(app.join("Assets.car"), b"car").unwrap();
+        std::fs::create_dir_all(app.join("_CodeSignature")).unwrap();
+        std::fs::write(app.join("_CodeSignature/CodeResources"), b"x").unwrap();
+        std::fs::write(app.join("embedded.mobileprovision"), profile).unwrap();
+        app
+    }
+
+    fn app_store_profile() -> Vec<u8> {
+        profile_bytes(
+            "TEAM123456.com.example.app",
+            false,
+            false,
+            "2030-01-01T00:00:00Z",
+        )
+    }
+
+    fn signing_findings(app: &Path, allow_untrusted_signer: bool) -> Vec<Finding> {
+        preflight_with(
+            app,
+            &PreflightOptions {
+                require_signature: Some(true),
+                allow_untrusted_signer,
+                ..Default::default()
+            },
+        )
+    }
+
+    fn sev(f: &[Finding], code: &str) -> Option<Severity> {
+        f.iter().find(|x| x.code == code).map(|x| x.severity)
+    }
+
+    #[test]
+    fn team_id_missing_is_an_error() {
+        // R1: a CMS signature whose CodeDirectory has no TeamIdentifier used to pass.
+        let dir = tempfile::tempdir().unwrap();
+        let mut m = signed_macho("TEAM123456", false, "TEAM123456.com.example.app", true);
+        m.team_id = None;
+        let app = signed_app(dir.path(), &m.build(), &app_store_profile());
+        let f = signing_findings(&app, false);
+        assert_eq!(sev(&f, "team-id-missing"), Some(Severity::Error), "{f:#?}");
+        assert!(!codes(&f).contains(&"team-mismatch"));
+        // An empty team string counts as missing.
+        m.team_id = Some("");
+        let app = signed_app(dir.path(), &m.build(), &app_store_profile());
+        assert_eq!(
+            sev(&signing_findings(&app, false), "team-id-missing"),
+            Some(Severity::Error)
+        );
+        // Ad-hoc signatures report adhoc-signature, not a team problem.
+        m.cms = false;
+        let app = signed_app(dir.path(), &m.build(), &app_store_profile());
+        let f = signing_findings(&app, false);
+        assert!(codes(&f).contains(&"adhoc-signature") && !codes(&f).contains(&"team-id-missing"));
+        // With the team present, no finding.
+        let app = signed_app(
+            dir.path(),
+            &signed_exe("TEAM123456", false, "TEAM123456.com.example.app", true),
+            &app_store_profile(),
+        );
+        let f = signing_findings(&app, false);
+        assert!(!has_errors(&f), "{f:#?}");
+    }
+
+    #[test]
+    fn self_signed_signer_is_refused() {
+        // R2: rcodesign + a self-signed "Apple Distribution" certificate gives a DR of
+        // `certificate root = H"..."` and a CMS with only the leaf.
+        let dir = tempfile::tempdir().unwrap();
+        let mut m = signed_macho("TEAM123456", false, "TEAM123456.com.example.app", true);
+        m.requirement = Some(dr_certificate_root_hash("com.example.app"));
+        m.cms_body = fake_cms(&[&fake_cert_der(0x22)]);
+        let app = signed_app(dir.path(), &m.build(), &app_store_profile());
+        let f = signing_findings(&app, false);
+        assert_eq!(sev(&f, "signer-not-apple"), Some(Severity::Error), "{f:#?}");
+        // The test/dry-run escape hatch downgrades it to a warning, and the rest of the
+        // pipeline's checks still run.
+        let f = signing_findings(&app, true);
+        assert_eq!(sev(&f, "signer-not-apple"), Some(Severity::Warning));
+        assert!(!has_errors(&f), "{f:#?}");
+        // No requirement blob at all is treated the same way.
+        m.requirement = None;
+        let app = signed_app(dir.path(), &m.build(), &app_store_profile());
+        assert_eq!(
+            sev(&signing_findings(&app, false), "signer-not-apple"),
+            Some(Severity::Error)
+        );
+        // One of the two signals present: warning only.
+        m.requirement = Some(dr_anchor_apple_generic("com.example.app"));
+        let app = signed_app(dir.path(), &m.build(), &app_store_profile());
+        let f = signing_findings(&app, false);
+        assert!(!codes(&f).contains(&"signer-not-apple"));
+        assert_eq!(sev(&f, "signer-chain-incomplete"), Some(Severity::Warning));
+        m.requirement = Some(dr_certificate_root_hash("com.example.app"));
+        m.cms_body = fake_cms(&[&fake_cert_der(0x22), APPLE_ROOT_CA_DER]);
+        let app = signed_app(dir.path(), &m.build(), &app_store_profile());
+        let f = signing_findings(&app, false);
+        assert_eq!(sev(&f, "signer-chain-incomplete"), Some(Severity::Warning));
+        assert!(!has_errors(&f), "{f:#?}");
+    }
+
+    #[test]
+    fn signer_must_be_a_profile_certificate() {
+        // --team-name makes the CodeDirectory team follow the profile, so the signer is also
+        // checked against the profile's DeveloperCertificates.
+        let dir = tempfile::tempdir().unwrap();
+        let leaf = fake_cert_der(0x11);
+        let other = fake_cert_der(0x33);
+        let exe = signed_exe("TEAM123456", false, "TEAM123456.com.example.app", true);
+        let app = signed_app(
+            dir.path(),
+            &exe,
+            &profile_with_certs(&app_store_profile(), &[&other]),
+        );
+        let f = signing_findings(&app, false);
+        assert_eq!(
+            sev(&f, "signer-not-in-profile"),
+            Some(Severity::Error),
+            "{f:#?}"
+        );
+        assert_eq!(
+            sev(&signing_findings(&app, true), "signer-not-in-profile"),
+            Some(Severity::Warning)
+        );
+        let app = signed_app(
+            dir.path(),
+            &exe,
+            &profile_with_certs(&app_store_profile(), &[&other, &leaf]),
+        );
+        let f = signing_findings(&app, false);
+        assert!(!has_errors(&f), "{f:#?}");
+    }
+
+    #[test]
+    fn requirement_parser() {
+        use crate::package::requirement_anchors_apple as anchors;
+        let ok = dr_anchor_apple_generic("com.example.app");
+        assert_eq!(
+            anchors(&ok, 0).map(|(a, rest)| (a, rest.len())),
+            Some((true, 0))
+        );
+        let root = dr_certificate_root_hash("com.example.app");
+        assert_eq!(
+            anchors(&root, 0).map(|(a, r)| (a, r.len())),
+            Some((false, 0))
+        );
+        // The identifier "com.example.app" is 15 bytes: its length word is 0x0000000f, the
+        // `anchor apple generic` opcode. A byte scan would be fooled; the walker is not.
+        assert!(root.windows(4).any(|w| w == [0, 0, 0, 15]));
+        // `anchor apple` (op 3).
+        assert_eq!(anchors(&3u32.to_be_bytes(), 0).map(|x| x.0), Some(true));
+        // or(anchor apple generic, certificate root) can be met without Apple: false.
+        let mut or = 7u32.to_be_bytes().to_vec();
+        or.extend(15u32.to_be_bytes());
+        or.extend(&root);
+        assert_eq!(anchors(&or, 0).map(|x| x.0), Some(false));
+        // not(anchor apple generic): false.
+        let mut not = 9u32.to_be_bytes().to_vec();
+        not.extend(15u32.to_be_bytes());
+        assert_eq!(anchors(&not, 0).map(|x| x.0), Some(false));
+        // Opcode flags in the high byte are ignored.
+        assert_eq!(
+            anchors(&(0x8000_000fu32).to_be_bytes(), 0).map(|x| x.0),
+            Some(true)
+        );
+        // Date match (8-byte payload) and info key match.
+        let mut date = 6u32.to_be_bytes().to_vec();
+        date.extend(22u32.to_be_bytes());
+        date.extend(0i32.to_be_bytes());
+        date.extend(4u32.to_be_bytes());
+        date.extend(*b"1234");
+        date.extend(10u32.to_be_bytes()); // before
+        date.extend(0i64.to_be_bytes());
+        date.extend(15u32.to_be_bytes());
+        assert_eq!(
+            anchors(&date, 0).map(|(a, r)| (a, r.len())),
+            Some((true, 0))
+        );
+        // Unknown opcode, truncation and runaway nesting give None, never a panic.
+        assert_eq!(anchors(&99u32.to_be_bytes(), 0), None);
+        for cut in 0..ok.len() {
+            let _ = anchors(&ok[..cut], 0);
+        }
+        assert_eq!(anchors(&ok[..10], 0), None);
+        let deep: Vec<u8> = std::iter::repeat_n(9u32.to_be_bytes(), 200)
+            .flatten()
+            .collect();
+        assert_eq!(anchors(&deep, 0), None);
+    }
+
+    #[test]
+    fn apple_ca_detection_in_cms() {
+        use crate::package::{cms_certificate_candidates, cms_has_apple_ca};
+        assert!(cms_has_apple_ca(&fake_cms(&[
+            &fake_cert_der(1),
+            APPLE_ROOT_CA_DER
+        ])));
+        assert!(!cms_has_apple_ca(&fake_cms(&[&fake_cert_der(1)])));
+        // The Apple root's subject text alone (as a forged self-signed cert could carry) does
+        // not count: only the exact certificate does.
+        let mut forged = APPLE_ROOT_CA_DER.to_vec();
+        let n = forged.len();
+        forged[n - 1] ^= 1;
+        assert!(!cms_has_apple_ca(&fake_cms(&[&forged])));
+        assert!(cms_certificate_candidates(&fake_cms(&[APPLE_ROOT_CA_DER]))
+            .contains(&APPLE_ROOT_CA_DER));
+        assert!(!cms_has_apple_ca(&[]) && !cms_has_apple_ca(&[0x30, 0x82, 0xff]));
     }
 
     fn make_ipa(dir: &Path, app: &Path, swift_support: bool) -> PathBuf {
@@ -1292,6 +1620,147 @@ mod tests {
         let e = dir.path().join("e.ipa");
         std::fs::write(&e, buf).unwrap();
         assert_eq!(codes(&preflight(&e)), vec!["ipa-layout"]);
+    }
+
+    /// The marker exactly as the spec (runtime/sdk/README.md) and mac-cc write it.
+    fn mac_cc_marked(platform: u32) -> Vec<u8> {
+        FakeMachO {
+            platform: Some(platform),
+            section_data: vec![("__TEXT", TEST_BUILD_SECTION, TEST_BUILD_MARKER_BYTES)],
+            ..Default::default()
+        }
+        .build()
+    }
+
+    #[test]
+    fn test_build_marker_matches_spec() {
+        // The constant is byte-for-byte the file mac-cc links in.
+        assert_eq!(TEST_BUILD_MARKER_BYTES, b"MacboxTestBuild=true\n");
+        assert_eq!(TEST_BUILD_MARKER_BYTES.len(), 21);
+        let spec = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../runtime/sdk/share/macbox_test_build.txt");
+        if let Ok(b) = std::fs::read(&spec) {
+            assert_eq!(b, TEST_BUILD_MARKER_BYTES, "{}", spec.display());
+        }
+        // A synthetic Mach-O with __TEXT,__macbox_test holding the 21 bytes.
+        let bin = mac_cc_marked(PLATFORM_IOS);
+        let sl = &crate::package::parse_macho(&bin).unwrap()[0];
+        assert!(sl.test_marker);
+        // The section header points at exactly the marker bytes.
+        let at = bin
+            .windows(TEST_BUILD_MARKER_BYTES.len())
+            .position(|w| w == TEST_BUILD_MARKER_BYTES)
+            .unwrap();
+        let sect = bin
+            .windows(16)
+            .position(|w| w.starts_with(b"__macbox_test\0"))
+            .unwrap();
+        assert_eq!(&bin[sect + 16..sect + 22], b"__TEXT");
+        let size = u64::from_le_bytes(bin[sect + 40..sect + 48].try_into().unwrap());
+        let off = u32::from_le_bytes(bin[sect + 48..sect + 52].try_into().unwrap());
+        assert_eq!((off as usize, size), (at, 21));
+
+        // Even on an otherwise perfect iOS device binary (platform 2), preflight and
+        // packaging refuse it, by name.
+        let dir = tempfile::tempdir().unwrap();
+        let app = write_app(dir.path(), "Marked", &stamped(), &bin);
+        std::fs::write(app.join("Assets.car"), b"car").unwrap();
+        let f = preflight(&app);
+        let tb: Vec<&Finding> = f.iter().filter(|x| x.code == "test-build").collect();
+        assert_eq!(tb.len(), 1, "{f:#?}");
+        assert_eq!(tb[0].severity, Severity::Error);
+        assert!(tb[0].message.contains("Marked") && tb[0].message.contains(TEST_BUILD_SECTION));
+        let info = read_plist_dict(&app.join("Info.plist")).unwrap();
+        let p = crate::package::device_build_problems(&app, &info).unwrap();
+        assert_eq!(p.len(), 1, "{p:?}");
+        assert!(p[0].contains(TEST_BUILD_SECTION), "{p:?}");
+
+        // Negative control: the same binary without the section is accepted.
+        let clean = write_app(
+            dir.path(),
+            "Clean",
+            &stamped(),
+            &FakeMachO::default().build(),
+        );
+        std::fs::write(clean.join("Assets.car"), b"car").unwrap();
+        assert!(!has_errors(&preflight(&clean)));
+    }
+
+    #[test]
+    fn test_build_marker_bytes_and_nested_plists() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = write_app(dir.path(), "N", &stamped(), &FakeMachO::default().build());
+        std::fs::write(app.join("Assets.car"), b"car").unwrap();
+        // A 32-bit Mach-O (load commands not parsed) that carries the marker bytes.
+        let mut m32 = Vec::new();
+        for x in [0xfeed_faceu32, 12, 9, 6, 0, 0, 0] {
+            m32.extend(x.to_le_bytes());
+        }
+        m32.extend(TEST_BUILD_MARKER_BYTES);
+        std::fs::write(app.join("lib32.dylib"), &m32).unwrap();
+        // A nested extension whose Info.plist has MacboxTestBuild (any value fails closed).
+        let appex = app.join("PlugIns/W.appex");
+        std::fs::create_dir_all(&appex).unwrap();
+        let mut d = plist::Dictionary::new();
+        d.insert(TEST_BUILD_INFO_KEY.into(), false.into());
+        plist::Value::Dictionary(d)
+            .to_file_binary(appex.join("Info.plist"))
+            .unwrap();
+        let f = preflight(&app);
+        let msgs: Vec<&str> = f
+            .iter()
+            .filter(|x| x.code == "test-build")
+            .map(|x| x.message.as_str())
+            .collect();
+        assert_eq!(msgs.len(), 2, "{f:#?}");
+        assert!(msgs
+            .iter()
+            .any(|m| m.contains("PlugIns/W.appex/Info.plist")));
+        assert!(msgs
+            .iter()
+            .any(|m| m.contains("lib32.dylib") && m.contains("MacboxTestBuild=true")));
+        let info = read_plist_dict(&app.join("Info.plist")).unwrap();
+        let p = crate::package::device_build_problems(&app, &info)
+            .unwrap()
+            .join("\n");
+        assert!(
+            p.contains("PlugIns/W.appex/Info.plist") && p.contains("lib32.dylib"),
+            "{p}"
+        );
+    }
+
+    #[test]
+    fn mac_bundle_output_is_named_a_test_build() {
+        // runtime/scripts/mac-bundle writes a macOS layout: Contents/Info.plist with
+        // MacboxTestBuild = true and a mac-cc binary in Contents/MacOS.
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("Hello.app");
+        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+        let mut d = plist::Dictionary::new();
+        d.insert("CFBundleExecutable".into(), "hello".into());
+        d.insert(TEST_BUILD_INFO_KEY.into(), true.into());
+        plist::Value::Dictionary(d)
+            .to_file_xml(app.join("Contents/Info.plist"))
+            .unwrap();
+        std::fs::write(
+            app.join("Contents/MacOS/hello"),
+            mac_cc_marked(PLATFORM_MACOS),
+        )
+        .unwrap();
+        let f = preflight(&app);
+        let c = codes(&f);
+        assert_eq!(c.first(), Some(&"test-build"), "{f:#?}");
+        assert!(f[0].message.contains("Contents/Info.plist"));
+        let info = plist::Dictionary::new();
+        let p = crate::package::device_build_problems(&app, &info)
+            .unwrap()
+            .join("\n");
+        assert!(
+            p.contains("Contents/Info.plist")
+                && p.contains(TEST_BUILD_SECTION)
+                && p.contains("macOS"),
+            "{p}"
+        );
     }
 
     #[test]
