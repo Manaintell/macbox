@@ -1,0 +1,6 @@
+app                        score  widget  chrome  w-ssim      bg
+heldout_list-dark          75.90   71.53   93.63   35.36  100.00
+heldout_list-light         74.31   72.50   88.70   30.03  100.00
+heldout_prefs-dark         82.19   71.72   94.86   74.68  100.00
+heldout_prefs-light        80.38   71.35   91.03   70.13  100.00
+OVERALL                    78.19   dark=79.05  light=77.34

@@ -1,0 +1,7 @@
+PASS drag moved by (60,42)
+PASS menu visible windows 2 -> 3
+PASS keyequiv Cmd+Q -> applicationWillTerminate
+INFO corners screen grab /tmp/fidelity-linux-build/chrome-corners.png
+PASS close window no longer visible
+PASS minimize window no longer visible
+PASS disabled grey zoom light ignored

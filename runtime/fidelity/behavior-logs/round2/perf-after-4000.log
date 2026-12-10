@@ -1,0 +1,10 @@
+Validation layer requested but not available. Ignoring...
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+window shown
+2026-12-10 18:09:12.471 perf_longtext[861:3e9] MapNotify
+2026-12-10 18:09:12.473 perf_longtext[861:3e9] VisibilityNotify
+ready-for-typing
+2026-12-10 18:09:13.043 perf_longtext[861:3e9] EnterNotify
+filled chars=4000 (typed) at=1796926267.673 typing_cpu_s=107.16
+PERF chars=4000 cpu_pct=0.1 PASS

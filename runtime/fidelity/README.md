@@ -32,6 +32,10 @@ apps.
 | `score.py` | The fidelity metric (numpy and Pillow only). See Method. |
 | `make-compare.py` | Builds `compare/<app>.png` panels: reference \| before \| after, with scores. |
 | `theme/MacboxTheme.m` | The appearance layer and input fixes. |
+| `theme/MacboxControls.m` | Round 2: scrollers, tables, tab views, alerts, menus, window corners, and the round-2 input fixes. `MacboxTheme.m` `#include`s it. |
+| `apps/gallery_{table,tabs,scroll,alert,editing}.m`, `apps/heldout_{prefs,list}.m` | Round-2 galleries, and the two held-out apps (never used for tuning). |
+| `linux/chrome-e2e.sh` | Title-bar behaviour with real X input: drag, menu, Cmd+Q, close, minimize, grey zoom light; also takes corner and menu screenshots. |
+| `linux-round1/` | Captures with the round-1 theme, for round-2 before/after. |
 | `build-appkit-theme.sh` | Builds and installs the layer into a Darling installation. |
 | `e2b/template.mjs` | Recipe for the E2B template `macbox-darling-themed`. |
 | `reference/`, `linux-before/`, `linux-after/` | Captures (PNG + JSON) from macOS 26.7.1, stock `macbox-darling-6g`, and the themed build. |
@@ -431,7 +435,173 @@ slower than the earlier one in absolute terms.
 the text, and the cell draws nothing under it. The field shows the *start* of the text, not the
 caret end: Cocotron's field editor does not scroll to the insertion point (another gap).
 
-## Remaining gaps (ranked by score impact)
+## Round 2: X click time, Cmd+Q, minimize, field editor, more controls
+
+The code is in `theme/MacboxControls.m`, which `MacboxTheme.m` `#include`s.
+
+There are now three sets of Linux captures, all scored with the same `score.py`:
+
+- `linux-before/`: stock Darling;
+- `linux-round1/`: the round-1 theme;
+- `linux-after/`: round 2.
+
+`compare/<app>.png` shows four panels: macOS | stock | round 1 | round 2.
+
+### New references and held-out apps
+
+| app | contents |
+|---|---|
+| `gallery_table.m` | table, header, alternating rows, selection, legacy scroller |
+| `gallery_tabs.m` | tab view |
+| `gallery_scroll.m` | text views in scroll views with vertical and horizontal legacy scrollers |
+| `gallery_alert.m` | `NSAlert` `-runModal` |
+| `gallery_editing.m` | a focused field holding long text |
+| `heldout_prefs.m` (held out) | a settings form, never looked at while tuning |
+| `heldout_list.m` (held out) | a contacts list with table, search field and ± buttons, never looked at while tuning |
+
+The two held-out apps were written before any round-2 code. Their diffs were not looked at while
+tuning, and they are scored separately below.
+
+**Reference capture.** On macOS 26, legacy `NSScroller`s are composited with layers, so a
+`cacheDisplayInRect:` render leaves them blank. The harness therefore has
+`FIDELITY_RENDER=hybrid`: the normal render, with every scroller's rectangle taken from a
+`dataWithPDFInsideRect:` render.
+
+Three things are still wrong in the references:
+
+- **Unselected tab segments:** they render black in the offscreen render (a material). The tab
+  score is capped by that.
+- **Dark alert:** it renders blank, so `alert-dark` is not scored.
+- **Key state:** `capture-native.sh` now retries until the window rendered as key. CLI-launched
+  apps sometimes lose the activation race.
+
+### Scores per app (stock | round 1 | round 2)
+
+Tuned apps (round-2 work was tuned on the five new galleries):
+
+| app | stock | round 1 | round 2 | Δ round 2 |
+|---|---|---|---|---|
+| alert-light | 43.2 | 44.6 | **53.5** | +8.9 |
+| appkit_window-dark | 28.7 | 96.9 | **96.9** | +0.0 |
+| appkit_window-light | 36.9 | 77.7 | **77.7** | +0.0 |
+| buttons-dark | 13.8 | 85.1 | **85.1** | +0.0 |
+| buttons-light | 40.2 | 82.0 | **82.0** | +0.0 |
+| editing-dark | 20.0 | 79.0 | **78.1** | -0.8 |
+| editing-light | 31.2 | 81.1 | **80.0** | -1.1 |
+| fonts-dark | 19.8 | 72.9 | **72.9** | +0.0 |
+| fonts-light | 41.2 | 70.4 | **70.4** | +0.0 |
+| notes-dark | 25.2 | 87.2 | **87.1** | -0.1 |
+| notes-light | 56.8 | 86.0 | **85.9** | -0.1 |
+| scroll-dark | 21.9 | 55.2 | **56.0** | +0.7 |
+| scroll-light | 46.2 | 54.5 | **55.6** | +1.1 |
+| table-dark | 21.4 | 54.7 | **76.7** | +22.0 |
+| table-light | 36.3 | 52.0 | **74.4** | +22.4 |
+| tabs-dark | 15.5 | 50.4 | **75.5** | +25.1 |
+| tabs-light | 26.7 | 41.6 | **69.4** | +27.8 |
+| text-dark | 19.7 | 80.0 | **79.6** | -0.4 |
+| text-light | 39.4 | 82.1 | **81.7** | -0.4 |
+| toggles-dark | 15.4 | 88.8 | **88.8** | +0.0 |
+| toggles-light | 34.4 | 86.0 | **86.0** | +0.0 |
+| **mean** | 30.18 | 71.81 | **76.82** | +5.01 |
+
+Held-out apps (never used for tuning):
+
+| app | stock | round 1 | round 2 | Δ round 2 |
+|---|---|---|---|---|
+| heldout_list-dark | 20.7 | 57.1 | **75.9** | +18.8 |
+| heldout_list-light | 37.4 | 56.8 | **74.3** | +17.5 |
+| heldout_prefs-dark | 17.9 | 82.1 | **82.2** | +0.1 |
+| heldout_prefs-light | 40.4 | 79.1 | **80.4** | +1.2 |
+| **mean** | 29.09 | 68.78 | **78.19** | +9.41 |
+
+Round-2 changes by item, with the scores they move:
+
+| item | before (round 1) | after (round 2) | evidence |
+|---|---|---|---|
+| **Tables** (row pitch 24, intercell 17, 28 pt header with 11 pt titles and separators, alternating #fff/#f4f5f5 (dark #1e1e1e/#292929), accent selection across the row with white text, focus ring on the scroll view) | table 52.0 / 54.7 | **74.4 / 76.7** | `compare/table-*.png` |
+| **Cocotron bug: header lost.** `setDocumentView:` does not re-tile, so a table that overflows its scroll view showed no header (bisected in E2B). Re-tile after `setDocumentView:`. | header missing in every overflowing table | header shown | `heldout_list` 57 → 75 |
+| **Cocotron bug: last column never drawn.** `-columnsInRect:` counts the first column twice. Replaced. | "Size" column blank | drawn | `compare/table-light.png` |
+| **Tab views** (rounded pane 7 pt in, 24 pt segmented tabs centred on its top edge, accent selected segment, content inset 10/33/13 as measured) | 41.6 / 50.4 | **69.4 / 75.5** | `compare/tabs-*.png` |
+| **Scrollers** (legacy 17 pt: no arrows, lighter 10 pt slot, 8 pt rounded knob, 1 pt scroll-view hairline). Text views are vertically resizable with an unbounded container, as on macOS, so long text actually scrolls. | 54.5 / 55.2 | **55.6 / 56.0** | `compare/scroll-*.png` |
+| **Alerts** (macOS 26 layout: 260 pt wide, no title bar, 64 pt icon at (20,20), bold 13 pt message, 13 pt informative text, 28 pt buttons side by side with the first on the right, stacked when there are more than 2) | 44.6 | **53.5** | `compare/alert-light.png` |
+| **Field editor scrolls toward the caret.** A one-line field's editor is horizontally scrollable, as on macOS, and is scrolled once per run-loop turn. **Partial:** it stops about 60 pt short of the end, because Cocotron sizes the editor from a used rect computed before the last glyphs are laid out. Resizing it to the final used rect hung the app, so that was reverted. The last characters and the caret at the very end stay hidden. | text wraps below the field, nothing after the first line visible | text scrolled to within ~10 characters of the end | `compare/editing-*.png` (score ±1) |
+| **Field bezel outside the frame** (drawn by the superview when it is a plain `NSView`) | inside the frame | outside, as on macOS | text −0.4 (within noise) |
+| **Window corners:** X SHAPE region, 16 pt radius | square | rounded, no antialiasing, no shadow (no compositor) | `behavior-logs/round2/chrome-corners.png`. Unscored: the offscreen reference has no corners, so captures for scoring use `MACBOX_THEME_CORNERS=off` |
+| **Menus** (`NSGraphicsStyle` menu drawing: panel colour, hairline, accent selection, 13 pt text) | Cocotron | themed | `behavior-logs/round2/chrome-menu-open.png`. Unscored: macOS menus are not in the app's window list, so there is no offscreen reference |
+
+### Behaviour, before (round 1) → after (round 2)
+
+Results from `linux/chrome-e2e.sh` and `linux/behavior-e2e.sh`. Logs are in
+`behavior-logs/round2/`.
+
+| check | round 1 | round 2 |
+|---|---|---|
+| real double click on one button (X server time) | counted **2, 3** (queue-time merging) | **1, 2** |
+| separate clicks field → button × 3 | 1, 1, 1 | 1, 1, 1 |
+| Cmd+Q (`super+q`) | **FAIL** | **PASS**: `applicationWillTerminate` |
+| minimize light | **FAIL** (window stays) | **PASS** (window ordered out) |
+| close / drag / right-click menu / grey zoom light | PASS | PASS |
+
+What fixed each failure:
+
+- **Click time.** `-[X11Display postXEvent:]` is wrapped, and the X `ButtonPress` time (ms,
+  server clock) is used for the multi-click test, instead of the time the event was queued.
+- **Cmd+Q.** Cocotron's `-[NSMenuItem initWithTitle:action:keyEquivalent:]` sets the
+  modifier mask to 0. macOS sets Command (0x100000; checked on the host). With 0, no Cmd
+  shortcut ever matched.
+- **Minimize.** `XIconifyWindow` needs a window manager. Without one, `-miniaturize:` orders the
+  window out and posts the macOS notifications. `-deminiaturize:` brings it back.
+  `MACBOX_WM=1` keeps the X11 path. There is no Dock, so restoring needs a `deminiaturize:` from
+  the app or the agent.
+- **Drag check.** The drag check now first clicks into the window: without a window manager, the
+  very first button press on a never-focused window only focuses it. Separately, a one-off drag
+  FAIL in an earlier round-2 run went away after that change.
+
+### Typing cost (extra redisplays)
+
+`linux/perf-e2e.sh after 1000 4000` (`behavior-logs/round2/perf-e2e.txt`):
+
+| build | CPU per key at 1,000 → 4,000 chars | catch-up after 4,000 chars | ×1.5 gate |
+|---|---|---|---|
+| stock | 16–20 → 54–66 ms | 195–245 s | FAIL |
+| round 1 | 7.9–10.2 → 8.0–9.8 ms | 10–17 s | PASS |
+| **round 2** | **9.1 → 26.8 ms** | **88 s** | **FAIL** |
+
+**Round 2 is a regression here.** The field editor now scrolls horizontally, as on macOS, so a
+long field is one line of text, and that is the cause. Cocotron lays out and draws a whole glyph
+fragment, which here is the entire line, for every redisplay.
+
+What was tried:
+
+- **Fewer scroll calls (kept).** Coalescing the caret scroll to once per run-loop turn cut
+  `scrollRangeToVisible:` from 7 calls to 1 per key.
+- **Visible-glyphs-only drawing (removed).** Drawing just the visible glyphs, by shifting the
+  origin of a sub-range, made the app hang while typing, so it was removed.
+
+The three redisplays per keystroke are still there.
+
+`MACBOX_R2_OFF=scroll` restores round-1 behaviour: a constant ~8 ms per key, but the caret
+disappears below the field. I left scrolling on, because seeing what you type matters more in
+normal fields than in 4,000-character ones. Next step: draw only the visible glyph range inside
+Cocotron's `drawGlyphsForGlyphRange:` itself.
+
+## Remaining gaps after round 2 (ranked)
+
+1. **Glyph shapes:** Inter vs SF (fonts 70–73). Unchanged.
+2. **Scroll views (~56):** text line height is 15 pt vs macOS 16 pt for 13 pt text, so lines
+   drift by 1 px per line. The scroller knob colour comes from a PDF render of the reference and
+   may be darker than on screen.
+3. **Alerts (53.5):** the icon is Cocotron's warning triangle; macOS uses the app icon (a folder
+   for an unbundled app). Line wrapping is estimated.
+4. **Tabs:** the reference's unselected segments render black offscreen, so the tab strip cannot
+   score well whatever is drawn.
+5. **Window shadow and antialiased corners** need a compositor; not possible under bare Xvfb.
+6. **Menus** are themed but not scored. The right-click title-bar menu shows only the top-level
+   menu items.
+7. **Typing cost of long fields** (see above), and the field editor stopping ~60 pt short of the
+   caret.
+
+## Remaining gaps after round 1 (ranked by score impact)
 
 1. **Glyph shapes (largest gap: the fonts gallery is at 70–73; text inside controls costs about
    0.3–0.5 SSIM per label).** Inter is not SF. Ink boxes and baselines now match within about

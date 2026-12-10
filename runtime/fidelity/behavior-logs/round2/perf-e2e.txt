@@ -1,0 +1,15 @@
+after: PERF chars=1000 cpu_pct=0.1 PASS  typing_cpu_s=9.12 cpu_per_key_ms=9.1  catch_up_after_last_key_s=4.16
+    top| top - 18:09:11 up  2:10,  0 user,  load average: 0.30, 0.14, 0.04
+    top| %Cpu(s):  0.2 us,  0.1 sy,  0.0 ni, 99.7 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+    top|     PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+    top|     365 root       0 -20 1272200  28384  10848 S   0.7   0.5   0:55.72 envd
+    top|  116474 user      20   0   83444  27168   5984 S   0.4   0.4   0:07.50 darlingserver
+    top|       1 root      20   0   21212  12784   9744 S   0.0   0.2   0:01.01 systemd
+after: PERF chars=4000 cpu_pct=0.1 PASS  typing_cpu_s=107.16 cpu_per_key_ms=26.8  catch_up_after_last_key_s=87.80
+    top| top - 18:11:14 up  2:12,  0 user,  load average: 0.86, 0.42, 0.16
+    top| %Cpu(s):  0.2 us,  0.2 sy,  0.0 ni, 99.6 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+    top|     PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+    top|     365 root       0 -20 1272200  28528  10848 S   0.4   0.5   0:56.59 envd
+    top|  116474 user      20   0   83576  27548   6112 S   0.4   0.5   0:16.81 darlingserver
+    top|  124532 user      20   0 1992252 221104 150160 S   0.2   3.6   1:47.58 mldr
+FAIL after: cpu_per_key 9.12 ms at 1000 chars -> 26.79 ms at 4000 chars (x2.94, limit x1.5)

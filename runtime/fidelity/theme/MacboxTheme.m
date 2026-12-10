@@ -131,6 +131,18 @@ extern NSString *const NSForegroundColorAttributeName;
 - (double)maxValue;
 @end
 
+/* round 2 (theme/MacboxControls.m, #included near the end of this file) */
+void macbox_drawFieldBezels(NSView *sv);
+void macbox_drawScrollViewRings(NSView *sv);
+NSRect macbox_tableCellFrame(NSView *view, id cell, NSRect frame);
+void macbox_hookX11Display(void);
+BOOL macbox_superviewDrawsBezel(NSView *field);
+void macbox_applyCorners(NSWindow *w);
+void install_round2_fixes(void);
+void install_round2_theme(void);
+extern double g_xEventTime;
+static BOOL g_round2ThemeOn;
+
 /* ------------------------------------------------------------------------- appearance */
 static int g_dark = -1;
 static BOOL isDark(void) {
@@ -597,10 +609,13 @@ static void tf_drawWithFrame(id self, SEL _cmd, NSRect frame, NSView *view) {
     BOOL setColor = [self textColor] == nil;
     if (setColor) [self setTextColor:([self isEditable] || bezeled) ? C_TEXT : C_LABEL];
     if (bezeled) {
-        /* macOS draws this bezel 1 pt outside the frame; a view cannot draw outside its bounds
-         * here, so it is drawn on the frame edge */
-        fillRound(frame, 6, C_FIELD_BORDER);
-        fillRound(NSInsetRect(frame, 1, 1), 5, C_WINDOW_BG);
+        /* macOS draws this bezel 1 pt outside the frame. A view cannot draw outside its bounds,
+         * so the superview draws it (MacboxControls.m) when it is a plain NSView; otherwise it is
+         * drawn on the frame edge here. */
+        if (!macbox_superviewDrawsBezel(view)) {
+            fillRound(frame, 6, C_FIELD_BORDER);
+            fillRound(NSInsetRect(frame, 1, 1), 5, C_WINDOW_BG);
+        }
     } else if (bordered) {
         [C_WINDOW_BG setFill];
         NSRectFill(frame);
@@ -617,6 +632,7 @@ static void tf_drawWithFrame(id self, SEL _cmd, NSRect frame, NSView *view) {
         objc_setAssociatedObject(view, &kRingKey, @(editing), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [[view superview] setNeedsDisplayInRect:NSInsetRect([view frame], -5, -5)];
     }
+    if (!bezeled && !bordered) frame = macbox_tableCellFrame(view, self, frame);
     [self drawInteriorWithFrame:frame inView:view];
     if (setColor) [self setTextColor:nil];
 }
@@ -660,6 +676,8 @@ static void sec_drawInterior(id self, SEL _cmd, NSRect frame, NSView *view) {
 static void (*orig_viewDrawRect)(id, SEL, NSRect);
 static void v_drawRect(NSView *self, SEL _cmd, NSRect dirty) {
     orig_viewDrawRect(self, _cmd, dirty);
+    macbox_drawFieldBezels(self);
+    macbox_drawScrollViewRings(self);
     Class tfc = NSClassFromString(@"NSTextField");
     for (NSView *sub in [self subviews]) {
         if (![sub isKindOfClass:tfc] || [sub isHidden] || !isEditing(sub)) continue;
@@ -696,6 +714,7 @@ static NSView *firstEditableField(NSView *v) {
 static void (*orig_makeKeyAndOrderFront)(id, SEL, id);
 static void w_makeKeyAndOrderFront(NSWindow *self, SEL _cmd, id sender) {
     orig_makeKeyAndOrderFront(self, _cmd, sender);
+    if (g_round2ThemeOn) macbox_applyCorners(self);
     if ([self firstResponder] == (NSResponder *)self) {
         NSView *f = firstEditableField([self contentView]);
         if (f) [self makeFirstResponder:f];
@@ -705,8 +724,9 @@ static void w_makeKeyAndOrderFront(NSWindow *self, SEL _cmd, id sender) {
 /* Placeholder while editing: macOS keeps showing the placeholder of an empty field that has
  * focus; Cocotron's field editor hides it. */
 static void (*orig_textViewDrawRect)(id, SEL, NSRect);
+BOOL macbox_drawFieldEditorFast(NSView *tv, NSRect dirty);
 static void tv_drawRect(NSView *self, SEL _cmd, NSRect dirty) {
-    orig_textViewDrawRect(self, _cmd, dirty);
+    if (!macbox_drawFieldEditorFast(self, dirty)) orig_textViewDrawRect(self, _cmd, dirty);
     NSString *str = ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("string"));
     if ([str length]) return;
     id del = [self respondsToSelector:sel_registerName("delegate")] ? ((id (*)(id, SEL))objc_msgSend)(self, sel_registerName("delegate")) : nil;
@@ -886,9 +906,11 @@ static void d_postEvent(id self, SEL _cmd, NSEvent *e, BOOL atStart) {
     NSUInteger t = [e type];
     BOOL down = t == 1 || t == 3 || t == 25, upOrDrag = t == 2 || t == 4 || t == 26 || t == 6 || t == 7 || t == 27;
     if (down) {
+        macbox_hookX11Display();
         struct timespec ts;
         clock_gettime(CLOCK_MONOTONIC, &ts);
-        double now = ts.tv_sec + ts.tv_nsec / 1e9;
+        /* the X server's event time when the event comes from X (round 2), else the clock */
+        double now = g_xEventTime >= 0 ? g_xEventTime : ts.tv_sec + ts.tv_nsec / 1e9;
         NSPoint p = [e locationInWindow];
         NSInteger win = [e windowNumber];
         BOOL same = win == lastWindow && t == lastButtonType && now - lastTime <= kDoubleClickInterval &&
@@ -951,8 +973,11 @@ static void install_behavior_fixes(void) {
     orig_tfSetStringValue = (void (*)(id, SEL, NSString *))replace(tfc, @selector(setStringValue:), (IMP)tf_setStringValue);
     if (!(off && !strcmp(off, "no-typing-fix")))
         orig_tfDrawInterior = (void (*)(id, SEL, NSRect, NSView *))replace(NSClassFromString(@"NSTextFieldCell"), @selector(drawInteriorWithFrame:inView:), (IMP)tf_drawInterior);
+    if (clicks) install_round2_fixes();
     if (getenv("MACBOX_THEME_DEBUG")) fprintf(stderr, "macbox-theme: behaviour fixes installed\n");
 }
+
+#include "MacboxControls.m"
 
 __attribute__((constructor)) static void macbox_theme_install(void) {
     @autoreleasepool { install_behavior_fixes(); }
@@ -1015,6 +1040,8 @@ __attribute__((constructor)) static void macbox_theme_install(void) {
         if (stc) orig_secureInterior = (void (*)(id, SEL, NSRect, NSView *))replace(stc, @selector(drawInteriorWithFrame:inView:), (IMP)sec_drawInterior);
         orig_valueRect = (NSRect (*)(id, SEL, NSRect))replace(tf, @selector(_valueRectForBounds:), (IMP)tf_valueRect);
         orig_viewDrawRect = (void (*)(id, SEL, NSRect))replace(NSClassFromString(@"NSView"), @selector(drawRect:), (IMP)v_drawRect);
+        install_round2_theme();
+        g_round2ThemeOn = YES;
         if (getenv("MACBOX_THEME_DEBUG")) fprintf(stderr, "macbox-theme: installed (%s)\n", isDark() ? "dark" : "light");
     }
 }

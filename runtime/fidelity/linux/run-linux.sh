@@ -28,8 +28,15 @@ declare -A SRC=(
   [text]="$HERE/apps/gallery_text.m"
   [toggles]="$HERE/apps/gallery_toggles.m"
   [fonts]="$HERE/apps/gallery_fonts.m"
+  [table]="$HERE/apps/gallery_table.m"
+  [tabs]="$HERE/apps/gallery_tabs.m"
+  [scroll]="$HERE/apps/gallery_scroll.m"
+  [alert]="$HERE/apps/gallery_alert.m"
+  [editing]="$HERE/apps/gallery_editing.m"
+  [heldout_prefs]="$HERE/apps/heldout_prefs.m"
+  [heldout_list]="$HERE/apps/heldout_list.m"
 )
-APPS=("$@"); [ ${#APPS[@]} -gt 0 ] || APPS=(notes appkit_window buttons text toggles fonts)
+APPS=("$@"); [ ${#APPS[@]} -gt 0 ] || APPS=(notes appkit_window buttons text toggles fonts table tabs scroll alert editing heldout_prefs heldout_list)
 APPEARANCES=${FIDELITY_APPEARANCES:-"light dark"}
 
 # Xvfb without MIT-SHM (Darling's Mesa path cannot attach to SysV shm; see runtime/gui/NOTES.md).
@@ -49,8 +56,9 @@ for name in "${APPS[@]}"; do
     log="$BUILD/$name-$ap.log"
     before=$(xdotool search --onlyvisible --name '' 2>/dev/null | sort -u || true)
     case $ap in dark) style=Dark;; *) style=Light;; esac
+    pick=""; [ "$name" = alert ] && pick=any
     setsid darling shell /bin/sh -c 'export MESA_SHADER_CACHE_DISABLE=true; exec "$0" "$@"' \
-      env FIDELITY_OUT="/Volumes/SystemRoot$base" FIDELITY_DELAY=1.5 FIDELITY_APPEARANCE="$ap" \
+      env FIDELITY_PICK="$pick" FIDELITY_OUT="/Volumes/SystemRoot$base" FIDELITY_DELAY=1.5 FIDELITY_APPEARANCE="$ap" \
           MACBOX_APPEARANCE="$ap" MACBOX_HOLD_SECONDS=60 \
           "/Volumes/SystemRoot$bin" -AppleInterfaceStyle "$style" </dev/null >"$log" 2>&1 &
     wid=""

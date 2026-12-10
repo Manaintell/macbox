@@ -1,0 +1,6 @@
+after selftest: notes_added=3/3 range_exceptions=0
+    clicks: CLICK button count=1 CLICK button count=1 CLICK button count=1 
+    RESULT notes=3 expected=3 field_text="" field_editing=1
+after xdotool: notes_added=3/3 range_exceptions=0
+    clicks: CLICK button count=1 CLICK button count=1 CLICK button count=1 CLICK button count=1 CLICK button count=2 
+    double-click control (last two button clicks): count=1 count=2 

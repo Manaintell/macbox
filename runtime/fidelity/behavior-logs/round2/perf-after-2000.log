@@ -1,0 +1,30 @@
+Validation layer requested but not available. Ignoring...
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+window shown
+2026-12-10 16:37:56.363 perf_longtext[1020:3e9] MapNotify
+2026-12-10 16:37:56.365 perf_longtext[1020:3e9] VisibilityNotify
+ready-for-typing
+2026-12-10 16:37:56.900 perf_longtext[1020:3e9] EnterNotify
+filled chars=2000 (typed) at=1796920730.623 typing_cpu_s=49.23
+TRACE inclusive wall time over 53.76 s (method: total_s calls ms/call)
+  sendEvent:                                                25.75   4001    6.44
+  keyDown:                                                  25.74   2000   12.87
+  interpretKeyEvents:                                       25.73   2000   12.86
+  insertText:                                               25.68   2000   12.84
+  processEditing                                            25.33   2006   12.63
+  displayIfNeeded                                           22.32   6006    3.72
+  drawRect:                                                 19.27   2001    9.63
+  drawGlyphsForGlyphRange:atPoint:                          19.24   2003    9.61
+  sizeToFit                                                 19.10   4002    4.77
+  scrollRangeToVisible:                                     17.30  14004    1.24
+  setSelectedRange:                                          6.15   4001    1.54
+  validateGlyphsAndLayoutForContainer:                       6.05  10014    0.60
+  flushWindow                                                1.55   8011    0.19
+  scrollToPoint:                                             1.39  15941    0.09
+  didChangeText                                              0.08   2000    0.04
+  textDidChange:                                             0.06   2000    0.03
+  drawBackgroundForGlyphRange:atPoint:                       0.01   2003    0.01
+  updateInsertionPointStateAndRestartTimer:                  0.00      2    0.21
+  _insertionPointTimerFired:                                 0.00    108    0.00
+PERF chars=2000 cpu_pct=0.1 PASS

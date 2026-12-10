@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""make-compare.py - side-by-side images: reference (macOS) | before (stock Darling) | after (themed).
+"""make-compare.py - side-by-side images: reference (macOS) | stock Darling | round-1 theme (if
+linux-round1/ exists) | current theme (linux-after/).
 
     make-compare.py [FIDELITY_DIR]     writes FIDELITY_DIR/compare/<app>-<appearance>.png
 
@@ -15,13 +16,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import score  # noqa: E402
 
 D = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__)))
-REF, BEFORE, AFTER = (os.path.join(D, x) for x in ("reference", "linux-before", "linux-after"))
+REF, BEFORE, R1, AFTER = (os.path.join(D, x) for x in ("reference", "linux-before", "linux-round1", "linux-after"))
 OUT = os.path.join(D, "compare")
 os.makedirs(OUT, exist_ok=True)
 names = sorted(f[:-4] for f in os.listdir(REF) if f.endswith(".png"))
 for n in names:
     panels = []
-    for label, d in (("macOS 26 (reference)", REF), ("Darling stock (before)", BEFORE), ("Darling + macbox theme (after)", AFTER)):
+    for label, d in (("macOS 26 (reference)", REF), ("Darling stock", BEFORE), ("macbox theme round 1", R1), ("macbox theme round 2", AFTER)):
         p = os.path.join(d, n + ".png")
         if not os.path.exists(p):
             continue

@@ -48,7 +48,8 @@ LOG="$BUILD/chrome-appkit_window.log"
 launch "$BUILD/appkit_window" "macbox AppKit test" "$LOG"
 if [ -z "$WID" ]; then result FAIL launch "no window"; else
   eval "$(xdotool getwindowgeometry --shell "$WID")"; x0=$X; y0=$Y
-  xdotool mousemove --window "$WID" 250 16 mousedown 1
+  xdotool mousemove --window "$WID" 200 150 click 1; sleep 0.5      # focus the window first
+  xdotool mousemove --window "$WID" 250 16 mousedown 1; sleep 0.2
   for i in 1 2 3 4 5 6; do xdotool mousemove_relative -- 10 7; sleep 0.05; done
   xdotool mouseup 1; sleep 0.8
   eval "$(xdotool getwindowgeometry --shell "$WID")"
@@ -58,6 +59,7 @@ if [ -z "$WID" ]; then result FAIL launch "no window"; else
   n0=$(nwin)
   xdotool mousemove --window "$WID" 250 16 click 3; sleep 1
   n1=$(nwin)
+  import -window root "$BUILD/chrome-menu-open.png" 2>/dev/null   # the themed pop-up menu
   [ "$n1" -gt "$n0" ] && result PASS menu "visible windows $n0 -> $n1" || result FAIL menu "visible windows $n0 -> $n1"
   xdotool key Escape; sleep 0.3
   [ "$(nwin)" -gt "$n0" ] && { xdotool mousemove --window "$WID" 300 200 click 1; sleep 0.5; }
@@ -67,6 +69,16 @@ if [ -z "$WID" ]; then result FAIL launch "no window"; else
   grep -q "will terminate" "$LOG" && result PASS keyequiv "Cmd+Q -> applicationWillTerminate" || result FAIL keyequiv "$(grep -c . "$LOG") log lines, no will terminate"
 fi
 stop "$BUILD/appkit_window"
+
+# --- window corners (X SHAPE, on by default): grab the screen around a window
+LOG="$BUILD/chrome-corners.log"
+launch "$BUILD/buttons" "Buttons" "$LOG"
+if [ -n "$WID" ]; then
+  eval "$(xdotool getwindowgeometry --shell "$WID")"
+  import -window root -crop "$((WIDTH + 40))x$((HEIGHT + 40))+$((X - 20))+$((Y - 20))" "$BUILD/chrome-corners.png" 2>/dev/null
+  result INFO corners "screen grab $BUILD/chrome-corners.png"
+fi
+stop "$BUILD/buttons"
 
 # --- buttons gallery: close, minimize, disabled zoom light
 for check in close minimize disabled; do

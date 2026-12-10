@@ -50,6 +50,25 @@ typedef NS_ENUM(NSUInteger, NSTickMarkPosition) { NSTickMarkPositionBelow = 0, N
 @end
 #endif
 
+#if !__has_include(<AppKit/NSTabView.h>)
+@interface NSTabViewItem : NSObject
+- (instancetype)initWithIdentifier:(id)identifier;
+@property (copy) NSString *label;
+@property (strong) NSView *view;
+@end
+@interface NSTabView : NSView
+- (void)addTabViewItem:(NSTabViewItem *)item;
+- (void)selectTabViewItemAtIndex:(NSInteger)index;
+@end
+#endif
+
+/* Set a property only where AppKit has it (scroller style, table style: macOS 10.7+/11+). */
+#import <objc/message.h>
+static inline void fidelity_setInteger(id obj, const char *setter, long value) {
+    SEL s = sel_registerName(setter);
+    if ([obj respondsToSelector:s]) ((void (*)(id, SEL, long))objc_msgSend)(obj, s, value);
+}
+
 /* Used by harness/fidelity_capture.m. */
 #if !__has_include(<AppKit/NSColorSpace.h>)
 @interface NSView (FidelityCompat)

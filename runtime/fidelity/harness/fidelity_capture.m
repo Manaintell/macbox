@@ -71,15 +71,69 @@ static void collect(NSView *v, NSView *frameView, CGFloat H, NSMutableArray *out
 }
 
 #ifdef FIDELITY_NATIVE_RENDER
-static BOOL renderPNG(NSView *fv, NSString *path) {
-    NSRect b = [fv bounds];
-    NSInteger W = (NSInteger)b.size.width, Hh = (NSInteger)b.size.height;
+/* Two offscreen render paths:
+ *  cache (default)  -cacheDisplayInRect:toBitmapImageRep: - what the window shows, except views
+ *                   that macOS 26 composites with layers: legacy NSScrollers come out blank.
+ *  pdf              -dataWithPDFInsideRect: rasterized - scrollers are drawn, but the title bar
+ *                   lights, focus rings and materials are not.
+ *  hybrid           cache render, with the rectangle of every NSScroller taken from the pdf render.
+ * FIDELITY_RENDER selects one (capture-native.sh uses hybrid for apps with scroll views). */
+static NSBitmapImageRep *newRep(NSRect b) {
     NSBitmapImageRep *rep = [[NSBitmapImageRep alloc]
-        initWithBitmapDataPlanes:NULL pixelsWide:W pixelsHigh:Hh bitsPerSample:8 samplesPerPixel:4
-        hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+        initWithBitmapDataPlanes:NULL pixelsWide:(NSInteger)b.size.width pixelsHigh:(NSInteger)b.size.height
+        bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSCalibratedRGBColorSpace
+        bytesPerRow:0 bitsPerPixel:0];
     rep = [rep bitmapImageRepByRetaggingWithColorSpace:[NSColorSpace sRGBColorSpace]];
     [rep setSize:b.size]; /* 1 pixel per point */
-    [fv cacheDisplayInRect:b toBitmapImageRep:rep];
+    return rep;
+}
+static NSBitmapImageRep *renderCache(NSView *fv) {
+    NSBitmapImageRep *rep = newRep([fv bounds]);
+    [fv cacheDisplayInRect:[fv bounds] toBitmapImageRep:rep];
+    return rep;
+}
+static NSBitmapImageRep *renderPDFRep(NSView *fv) {
+    NSRect b = [fv bounds];
+    NSImage *img = [[NSImage alloc] initWithData:[fv dataWithPDFInsideRect:b]];
+    NSBitmapImageRep *rep = newRep(b);
+    [NSGraphicsContext saveGraphicsState];
+    [NSGraphicsContext setCurrentContext:[NSGraphicsContext graphicsContextWithBitmapImageRep:rep]];
+    [img drawInRect:b];
+    [NSGraphicsContext restoreGraphicsState];
+    return rep;
+}
+static void scrollerRects(NSView *v, NSView *fv, NSMutableArray *out) {
+    for (NSView *s in [v subviews]) {
+        if ([s isKindOfClass:[NSScroller class]] && ![s isHidden])
+            [out addObject:[NSValue valueWithRect:[s convertRect:[s bounds] toView:fv]]];
+        scrollerRects(s, fv, out);
+    }
+}
+static BOOL renderPNG(NSView *fv, NSString *path) {
+    const char *mode = getenv("FIDELITY_RENDER");
+    NSBitmapImageRep *rep;
+    if (mode && !strcmp(mode, "pdf")) rep = renderPDFRep(fv);
+    else {
+        rep = renderCache(fv);
+        if (mode && !strcmp(mode, "hybrid")) {
+            NSBitmapImageRep *pdf = renderPDFRep(fv);
+            NSMutableArray *rects = [NSMutableArray array];
+            scrollerRects(fv, fv, rects);
+            NSInteger H = [rep pixelsHigh];
+            for (NSValue *val in rects) {
+                NSRect r = [val rectValue];   /* frame-view coords (flipped or not) -> pixel rows */
+                NSInteger x0 = (NSInteger)floor(r.origin.x), x1 = (NSInteger)ceil(NSMaxX(r));
+                NSInteger y0 = [fv isFlipped] ? (NSInteger)floor(r.origin.y) : H - (NSInteger)ceil(NSMaxY(r));
+                NSInteger y1 = y0 + (NSInteger)ceil(r.size.height);
+                for (NSInteger y = MAX(0, y0); y < MIN(H, y1); y++)
+                    for (NSInteger x = MAX(0, x0); x < MIN([rep pixelsWide], x1); x++) {
+                        NSUInteger px[4];
+                        [pdf getPixel:px atX:x y:y];
+                        [rep setPixel:px atX:x y:y];
+                    }
+            }
+        }
+    }
     NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
     return [png writeToFile:path atomically:YES];
 }
@@ -89,7 +143,8 @@ static NSWindow *pickWindow(void) {
     NSWindow *best = nil;
     for (NSWindow *w in [NSApp windows]) {
         if (![w isVisible]) continue;
-        if (!([w styleMask] & NSWindowStyleMaskTitled)) continue;
+        /* FIDELITY_PICK=any: also untitled windows (alert panels); the largest visible one wins */
+        if (!([w styleMask] & NSWindowStyleMaskTitled) && !(getenv("FIDELITY_PICK") && *getenv("FIDELITY_PICK"))) continue;
         if (!best || [w frame].size.width * [w frame].size.height >
                          [best frame].size.width * [best frame].size.height) best = w;
     }
@@ -158,7 +213,10 @@ static NSWindow *pickWindow(void) {
     }
     [NSApp activateIgnoringOtherApps:YES];
 #endif
-    [self performSelector:@selector(go:) withObject:nil afterDelay:delay];
+    /* also fire inside modal sessions (-[NSAlert runModal]) and menu tracking */
+    NSArray *modes = @[ @"kCFRunLoopDefaultMode", @"NSModalPanelRunLoopMode", @"NSEventTrackingRunLoopMode" ];
+    ((void (*)(id, SEL, SEL, id, double, id))objc_msgSend)(self, sel_registerName("performSelector:withObject:afterDelay:inModes:"),
+                                                           @selector(go:), nil, delay, modes);
 }
 @end
 

@@ -1,0 +1,7045 @@
+{
+ "label": "round1",
+ "overall": 71.33,
+ "by_appearance": {
+  "light": 68.77,
+  "dark": 74.1
+ },
+ "apps": {
+  "alert-light": {
+   "score": 44.63,
+   "widget": 7.98,
+   "chrome": 100.0,
+   "chrome_detail": {
+    "ssim": 1.0,
+    "height_ratio": 1.0,
+    "color": 1.0,
+    "ref_h": 0,
+    "test_h": 0
+   },
+   "window_ssim": 6.93,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     260,
+     234
+    ],
+    "test": [
+     510,
+     123
+    ]
+   },
+   "widgets": [
+    {
+     "class": "_NSAlertImageView",
+     "text": "<NSImage 0xadf0421c0 Name=NSApplicationIcon Size={128, 128} RepProvider=<NSImageISIconRepProvider:0xadf52ee20 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 reps:(\n    \"<NSISIconImageRep:0xade9018b0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{32, 32} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade9019a0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{32, 32} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade9019f0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{32, 32} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901a40 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{32, 32} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901a90 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{16, 16} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901ae0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{16, 16} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901b30 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{16, 16} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901b80 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{16, 16} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901bd0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{18, 18} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901c20 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{18, 18} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901c70 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{18, 18} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901cc0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{18, 18} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901d10 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{24, 24} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901d60 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{24, 24} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901db0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{24, 24} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901e00 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{24, 24} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901e50 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{128, 128} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901ea0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{128, 128} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901ef0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{128, 128} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901f40 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{128, 128} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901f90 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{256, 256} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade901fe0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{256, 256} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade902030 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{256, 256} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade902080 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{256, 256} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade9020d0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{512, 512} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade902120 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{512, 512} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade902170 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{512, 512} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade9021c0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{512, 512} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade902210 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{1024, 1024} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade902260 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{1024, 1024} scale: 1.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade9022b0 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{1024, 1024} scale: 2.0 _allowPlaceholder?: NO>\",\n    \"<NSISIconImageRep:0xade902300 icon:<ISTypeIcon 0xadf5a4a40> Type: public.folder, Config: (null), Digest:2B4D9DE0-D12F-35FE-84C8-33B5D1B7A1E0 size(points):{1024, 1024} scale: 2.0 _allowPlaceholder?: NO>\"\n)>>",
+     "matched": false,
+     "ssim": 0.2326,
+     "ink_iou": 0.4169,
+     "color": 0.0,
+     "score": 23.89,
+     "rect": [
+      14,
+      14,
+      90,
+      90
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Delete \u201cProject plan.md\u201d?",
+     "matched": true,
+     "ssim": 0.0067,
+     "ink_iou": 0.0,
+     "color": 0.0,
+     "score": 0.27,
+     "rect": [
+      14,
+      94,
+      246,
+      122
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "This item will be deleted immediately. You can\u2019t undo this action.",
+     "matched": true,
+     "ssim": 0.0095,
+     "ink_iou": 0.0,
+     "color": 0.1326,
+     "score": 3.69,
+     "rect": [
+      14,
+      120,
+      246,
+      180
+     ]
+    },
+    {
+     "class": "_NSAlertButtonsStackView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.018,
+     "ink_iou": 0.0,
+     "color": 0.2389,
+     "score": 6.69,
+     "rect": [
+      10,
+      184,
+      250,
+      224
+     ]
+    },
+    {
+     "class": "_NSAlertButton",
+     "text": "Cancel",
+     "matched": false,
+     "ssim": 0.0197,
+     "ink_iou": 0.0,
+     "color": 0.263,
+     "score": 7.36,
+     "rect": [
+      10,
+      184,
+      132,
+      224
+     ]
+    },
+    {
+     "class": "_NSAlertButton",
+     "text": "Delete",
+     "matched": false,
+     "ssim": 0.0162,
+     "ink_iou": 0.0,
+     "color": 0.214,
+     "score": 6.0,
+     "rect": [
+      128,
+      184,
+      250,
+      224
+     ]
+    }
+   ]
+  },
+  "appkit_window-dark": {
+   "score": 96.91,
+   "widget": 97.15,
+   "chrome": 96.33,
+   "chrome_detail": {
+    "ssim": 0.937,
+    "height_ratio": 1.0,
+    "color": 0.9615,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 94.07,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     420,
+     292
+    ],
+    "test": [
+     420,
+     292
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Button clicked",
+     "matched": true,
+     "ssim": 0.9652,
+     "ink_iou": 1.0,
+     "color": 0.994,
+     "score": 98.46,
+     "rect": [
+      34,
+      78,
+      386,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Click me",
+     "matched": true,
+     "ssim": 0.9044,
+     "ink_iou": 1.0,
+     "color": 0.9864,
+     "score": 95.84,
+     "rect": [
+      134,
+      160,
+      286,
+      208
+     ]
+    }
+   ]
+  },
+  "appkit_window-light": {
+   "score": 77.73,
+   "widget": 68.72,
+   "chrome": 78.17,
+   "chrome_detail": {
+    "ssim": 0.7596,
+    "height_ratio": 1.0,
+    "color": 0.5929,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 81.72,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     420,
+     292
+    ],
+    "test": [
+     420,
+     292
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Button clicked",
+     "matched": true,
+     "ssim": 0.7519,
+     "ink_iou": 0.9182,
+     "color": 0.5636,
+     "score": 76.3,
+     "rect": [
+      34,
+      78,
+      386,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Click me",
+     "matched": true,
+     "ssim": 0.8747,
+     "ink_iou": 0.1702,
+     "color": 0.808,
+     "score": 61.15,
+     "rect": [
+      134,
+      160,
+      286,
+      208
+     ]
+    }
+   ]
+  },
+  "buttons-dark": {
+   "score": 85.07,
+   "widget": 77.6,
+   "chrome": 94.48,
+   "chrome_detail": {
+    "ssim": 0.9265,
+    "height_ratio": 1.0,
+    "color": 0.914,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 76.88,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     480,
+     372
+    ],
+    "test": [
+     480,
+     372
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Push (rounded)",
+     "matched": true,
+     "ssim": 0.4861,
+     "ink_iou": 0.9049,
+     "color": 0.3259,
+     "score": 59.26,
+     "rect": [
+      14,
+      50,
+      226,
+      82
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "OK",
+     "matched": true,
+     "ssim": 0.9904,
+     "ink_iou": 1.0,
+     "color": 0.9784,
+     "score": 99.08,
+     "rect": [
+      14,
+      74,
+      126,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Cancel",
+     "matched": true,
+     "ssim": 0.7285,
+     "ink_iou": 0.9524,
+     "color": 0.6273,
+     "score": 78.16,
+     "rect": [
+      124,
+      74,
+      236,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Disabled",
+     "matched": true,
+     "ssim": 0.7737,
+     "ink_iou": 0.9804,
+     "color": 0.8707,
+     "score": 87.03,
+     "rect": [
+      234,
+      74,
+      346,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Wide push button",
+     "matched": true,
+     "ssim": 0.2963,
+     "ink_iou": 0.8484,
+     "color": 0.4382,
+     "score": 52.5,
+     "rect": [
+      14,
+      112,
+      346,
+      156
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Other bezel styles",
+     "matched": true,
+     "ssim": 0.5946,
+     "ink_iou": 0.9725,
+     "color": 0.4418,
+     "score": 68.87,
+     "rect": [
+      14,
+      160,
+      226,
+      192
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Square",
+     "matched": true,
+     "ssim": 0.906,
+     "ink_iou": 1.0,
+     "color": 0.8,
+     "score": 91.24,
+     "rect": [
+      14,
+      186,
+      126,
+      238
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Shadowless",
+     "matched": true,
+     "ssim": 0.8832,
+     "ink_iou": 1.0,
+     "color": 0.8904,
+     "score": 92.59,
+     "rect": [
+      124,
+      186,
+      236,
+      238
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Small sq.",
+     "matched": true,
+     "ssim": 0.7812,
+     "ink_iou": 0.95,
+     "color": 0.8903,
+     "score": 86.75,
+     "rect": [
+      234,
+      186,
+      346,
+      238
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Textured",
+     "matched": true,
+     "ssim": 0.4093,
+     "ink_iou": 0.963,
+     "color": 0.3397,
+     "score": 58.57,
+     "rect": [
+      14,
+      242,
+      126,
+      282
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Round rect",
+     "matched": true,
+     "ssim": 0.1504,
+     "ink_iou": 0.8568,
+     "color": 0.3316,
+     "score": 44.29,
+     "rect": [
+      124,
+      246,
+      236,
+      282
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Recessed",
+     "matched": true,
+     "ssim": 0.8529,
+     "ink_iou": 0.8777,
+     "color": 0.7457,
+     "score": 83.48,
+     "rect": [
+      234,
+      246,
+      346,
+      282
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Inline",
+     "matched": true,
+     "ssim": 0.8998,
+     "ink_iou": 0.9667,
+     "color": 0.8313,
+     "score": 90.61,
+     "rect": [
+      344,
+      248,
+      436,
+      280
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "",
+     "matched": true,
+     "ssim": 0.6066,
+     "ink_iou": 0.5739,
+     "color": 0.6706,
+     "score": 61.12,
+     "rect": [
+      14,
+      301,
+      51,
+      338
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "",
+     "matched": true,
+     "ssim": 0.9995,
+     "ink_iou": 1.0,
+     "color": 0.9992,
+     "score": 99.96,
+     "rect": [
+      54,
+      298,
+      98,
+      342
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Small",
+     "matched": true,
+     "ssim": 0.8757,
+     "ink_iou": 0.9697,
+     "color": 0.7665,
+     "score": 88.13,
+     "rect": [
+      104,
+      298,
+      196,
+      338
+     ]
+    }
+   ]
+  },
+  "buttons-light": {
+   "score": 82.04,
+   "widget": 75.69,
+   "chrome": 89.89,
+   "chrome_detail": {
+    "ssim": 0.9106,
+    "height_ratio": 1.0,
+    "color": 0.7821,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 70.07,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     480,
+     372
+    ],
+    "test": [
+     480,
+     372
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Push (rounded)",
+     "matched": true,
+     "ssim": 0.478,
+     "ink_iou": 0.9049,
+     "color": 0.2762,
+     "score": 57.7,
+     "rect": [
+      14,
+      50,
+      226,
+      82
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "OK",
+     "matched": true,
+     "ssim": 0.9906,
+     "ink_iou": 1.0,
+     "color": 0.978,
+     "score": 99.07,
+     "rect": [
+      14,
+      74,
+      126,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Cancel",
+     "matched": true,
+     "ssim": 0.7054,
+     "ink_iou": 0.9524,
+     "color": 0.5588,
+     "score": 75.52,
+     "rect": [
+      124,
+      74,
+      236,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Disabled",
+     "matched": true,
+     "ssim": 0.7654,
+     "ink_iou": 0.9804,
+     "color": 0.8789,
+     "score": 86.9,
+     "rect": [
+      234,
+      74,
+      346,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Wide push button",
+     "matched": true,
+     "ssim": 0.2741,
+     "ink_iou": 0.9107,
+     "color": 0.3869,
+     "score": 52.51,
+     "rect": [
+      14,
+      112,
+      346,
+      156
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Other bezel styles",
+     "matched": true,
+     "ssim": 0.5888,
+     "ink_iou": 0.9725,
+     "color": 0.4106,
+     "score": 67.85,
+     "rect": [
+      14,
+      160,
+      226,
+      192
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Square",
+     "matched": true,
+     "ssim": 0.9136,
+     "ink_iou": 1.0,
+     "color": 0.7846,
+     "score": 91.16,
+     "rect": [
+      14,
+      186,
+      126,
+      238
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Shadowless",
+     "matched": true,
+     "ssim": 0.8222,
+     "ink_iou": 1.0,
+     "color": 0.7062,
+     "score": 85.54,
+     "rect": [
+      124,
+      186,
+      236,
+      238
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Small sq.",
+     "matched": true,
+     "ssim": 0.6525,
+     "ink_iou": 0.95,
+     "color": 0.6786,
+     "score": 76.31,
+     "rect": [
+      234,
+      186,
+      346,
+      238
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Textured",
+     "matched": true,
+     "ssim": 0.3776,
+     "ink_iou": 0.963,
+     "color": 0.2659,
+     "score": 55.46,
+     "rect": [
+      14,
+      242,
+      126,
+      282
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Round rect",
+     "matched": true,
+     "ssim": 0.1109,
+     "ink_iou": 0.8696,
+     "color": 0.2494,
+     "score": 41.11,
+     "rect": [
+      124,
+      246,
+      236,
+      282
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Recessed",
+     "matched": true,
+     "ssim": 0.8556,
+     "ink_iou": 0.8931,
+     "color": 0.7151,
+     "score": 83.36,
+     "rect": [
+      234,
+      246,
+      346,
+      282
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Inline",
+     "matched": true,
+     "ssim": 0.9104,
+     "ink_iou": 0.9333,
+     "color": 0.8523,
+     "score": 90.39,
+     "rect": [
+      344,
+      248,
+      436,
+      280
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "",
+     "matched": true,
+     "ssim": 0.6055,
+     "ink_iou": 0.5739,
+     "color": 0.6184,
+     "score": 59.77,
+     "rect": [
+      14,
+      301,
+      51,
+      338
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "",
+     "matched": true,
+     "ssim": 0.9995,
+     "ink_iou": 1.0,
+     "color": 0.9994,
+     "score": 99.96,
+     "rect": [
+      54,
+      298,
+      98,
+      342
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Small",
+     "matched": true,
+     "ssim": 0.8803,
+     "ink_iou": 1.0,
+     "color": 0.726,
+     "score": 88.36,
+     "rect": [
+      104,
+      298,
+      196,
+      338
+     ]
+    }
+   ]
+  },
+  "editing-dark": {
+   "score": 78.96,
+   "widget": 63.5,
+   "chrome": 94.36,
+   "chrome_detail": {
+    "ssim": 0.9239,
+    "height_ratio": 1.0,
+    "color": 0.9134,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 78.67,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     420,
+     152
+    ],
+    "test": [
+     420,
+     152
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "The quick brown fox jumps over the lazy dog, then keeps running across the field until the end of the line and beyond it",
+     "matched": true,
+     "ssim": 0.7474,
+     "ink_iou": 0.9327,
+     "color": 0.6755,
+     "score": 79.43,
+     "rect": [
+      14,
+      52,
+      406,
+      88
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Short text",
+     "matched": true,
+     "ssim": 0.7054,
+     "ink_iou": 0.0636,
+     "color": 0.6848,
+     "score": 47.56,
+     "rect": [
+      14,
+      92,
+      406,
+      128
+     ]
+    }
+   ]
+  },
+  "editing-light": {
+   "score": 81.08,
+   "widget": 74.5,
+   "chrome": 90.92,
+   "chrome_detail": {
+    "ssim": 0.9163,
+    "height_ratio": 1.0,
+    "color": 0.809,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 65.49,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     420,
+     152
+    ],
+    "test": [
+     420,
+     152
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "The quick brown fox jumps over the lazy dog, then keeps running across the field until the end of the line and beyond it",
+     "matched": true,
+     "ssim": 0.6103,
+     "ink_iou": 0.9327,
+     "color": 0.5757,
+     "score": 71.45,
+     "rect": [
+      14,
+      52,
+      406,
+      88
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Short text",
+     "matched": true,
+     "ssim": 0.7731,
+     "ink_iou": 0.8788,
+     "color": 0.6351,
+     "score": 77.56,
+     "rect": [
+      14,
+      92,
+      406,
+      128
+     ]
+    }
+   ]
+  },
+  "fonts-dark": {
+   "score": 72.88,
+   "widget": 59.75,
+   "chrome": 93.52,
+   "chrome_detail": {
+    "ssim": 0.9147,
+    "height_ratio": 1.0,
+    "color": 0.8978,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 50.75,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     540,
+     432
+    ],
+    "test": [
+     540,
+     432
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "System 9: The quick brown fox jumps",
+     "matched": true,
+     "ssim": 0.5237,
+     "ink_iou": 0.9573,
+     "color": 0.4176,
+     "score": 64.89,
+     "rect": [
+      14,
+      38,
+      526,
+      63
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 11: The quick brown fox jumps",
+     "matched": true,
+     "ssim": 0.6938,
+     "ink_iou": 0.8986,
+     "color": 0.542,
+     "score": 72.75,
+     "rect": [
+      14,
+      55,
+      526,
+      83
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 13: The quick brown fox jumps over",
+     "matched": true,
+     "ssim": 0.3627,
+     "ink_iou": 0.9962,
+     "color": 0.2576,
+     "score": 55.81,
+     "rect": [
+      14,
+      75,
+      526,
+      106
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bold 13: The quick brown fox jumps over",
+     "matched": true,
+     "ssim": 0.3483,
+     "ink_iou": 0.9923,
+     "color": 0.1791,
+     "score": 53.14,
+     "rect": [
+      14,
+      98,
+      526,
+      129
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 15: Sphinx of black quartz",
+     "matched": true,
+     "ssim": 0.4757,
+     "ink_iou": 0.9145,
+     "color": 0.3308,
+     "score": 59.31,
+     "rect": [
+      14,
+      121,
+      526,
+      154
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 17: Sphinx of black quartz, judge",
+     "matched": true,
+     "ssim": 0.356,
+     "ink_iou": 0.9871,
+     "color": 0.2357,
+     "score": 54.68,
+     "rect": [
+      14,
+      146,
+      526,
+      182
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bold 17: Sphinx of black quartz, judge",
+     "matched": true,
+     "ssim": 0.44,
+     "ink_iou": 0.8783,
+     "color": 0.2517,
+     "score": 54.63,
+     "rect": [
+      14,
+      174,
+      526,
+      210
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 22: Hamburgefonstiv 0123",
+     "matched": true,
+     "ssim": 0.367,
+     "ink_iou": 0.8971,
+     "color": 0.2284,
+     "score": 51.78,
+     "rect": [
+      14,
+      202,
+      526,
+      245
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bold 28: Hamburgefonstiv",
+     "matched": true,
+     "ssim": 0.6302,
+     "ink_iou": 0.9971,
+     "color": 0.4277,
+     "score": 70.8,
+     "rect": [
+      14,
+      237,
+      526,
+      289
+     ]
+    }
+   ]
+  },
+  "fonts-light": {
+   "score": 70.4,
+   "widget": 58.11,
+   "chrome": 88.18,
+   "chrome_detail": {
+    "ssim": 0.8931,
+    "height_ratio": 1.0,
+    "color": 0.7485,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 48.07,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     540,
+     432
+    ],
+    "test": [
+     540,
+     432
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "System 9: The quick brown fox jumps",
+     "matched": true,
+     "ssim": 0.5375,
+     "ink_iou": 0.9573,
+     "color": 0.4032,
+     "score": 65.09,
+     "rect": [
+      14,
+      38,
+      526,
+      63
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 11: The quick brown fox jumps",
+     "matched": true,
+     "ssim": 0.7249,
+     "ink_iou": 0.8986,
+     "color": 0.5542,
+     "score": 74.3,
+     "rect": [
+      14,
+      55,
+      526,
+      83
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 13: The quick brown fox jumps over",
+     "matched": true,
+     "ssim": 0.3602,
+     "ink_iou": 0.9962,
+     "color": 0.2207,
+     "score": 54.79,
+     "rect": [
+      14,
+      75,
+      526,
+      106
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bold 13: The quick brown fox jumps over",
+     "matched": true,
+     "ssim": 0.3377,
+     "ink_iou": 0.9184,
+     "color": 0.0876,
+     "score": 47.84,
+     "rect": [
+      14,
+      98,
+      526,
+      129
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 15: Sphinx of black quartz",
+     "matched": true,
+     "ssim": 0.4825,
+     "ink_iou": 0.9145,
+     "color": 0.308,
+     "score": 59.01,
+     "rect": [
+      14,
+      121,
+      526,
+      154
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 17: Sphinx of black quartz, judge",
+     "matched": true,
+     "ssim": 0.3529,
+     "ink_iou": 0.9871,
+     "color": 0.1839,
+     "score": 53.26,
+     "rect": [
+      14,
+      146,
+      526,
+      182
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bold 17: Sphinx of black quartz, judge",
+     "matched": true,
+     "ssim": 0.4496,
+     "ink_iou": 0.8783,
+     "color": 0.1945,
+     "score": 53.59,
+     "rect": [
+      14,
+      174,
+      526,
+      210
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 22: Hamburgefonstiv 0123",
+     "matched": true,
+     "ssim": 0.3447,
+     "ink_iou": 0.8998,
+     "color": 0.1415,
+     "score": 48.82,
+     "rect": [
+      14,
+      202,
+      526,
+      245
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bold 28: Hamburgefonstiv",
+     "matched": true,
+     "ssim": 0.6128,
+     "ink_iou": 0.9601,
+     "color": 0.3267,
+     "score": 66.28,
+     "rect": [
+      14,
+      237,
+      526,
+      289
+     ]
+    }
+   ]
+  },
+  "heldout_list-dark": {
+   "score": 57.15,
+   "widget": 37.34,
+   "chrome": 93.63,
+   "chrome_detail": {
+    "ssim": 0.9154,
+    "height_ratio": 1.0,
+    "color": 0.9005,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 12.97,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     440,
+     392
+    ],
+    "test": [
+     440,
+     392
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "",
+     "matched": true,
+     "ssim": 0.1821,
+     "ink_iou": 0.0356,
+     "color": 0.62,
+     "score": 24.03,
+     "rect": [
+      14,
+      46,
+      426,
+      82
+     ]
+    },
+    {
+     "class": "NSScrollView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0976,
+     "ink_iou": 0.9623,
+     "color": 0.0,
+     "score": 37.58,
+     "rect": [
+      14,
+      82,
+      426,
+      346
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0976,
+     "ink_iou": 0.9623,
+     "color": 0.0,
+     "score": 37.58,
+     "rect": [
+      15,
+      83,
+      425,
+      345
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0976,
+     "ink_iou": 0.9623,
+     "color": 0.0,
+     "score": 37.58,
+     "rect": [
+      15,
+      83,
+      425,
+      345
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0503,
+     "ink_iou": 0.914,
+     "color": 0.0,
+     "score": 34.0,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "NSClipView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0956,
+     "ink_iou": 0.9692,
+     "color": 0.0,
+     "score": 37.75,
+     "rect": [
+      15,
+      83,
+      408,
+      345
+     ]
+    },
+    {
+     "class": "NSTableView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1018,
+     "ink_iou": 0.9725,
+     "color": 0.0,
+     "score": 38.11,
+     "rect": [
+      15,
+      111,
+      426,
+      345
+     ]
+    },
+    {
+     "class": "NSScrollPocket",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0503,
+     "ink_iou": 0.914,
+     "color": 0.0,
+     "score": 34.0,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0496,
+     "ink_iou": 0.9688,
+     "color": 0.0,
+     "score": 35.89,
+     "rect": [
+      0,
+      55,
+      436,
+      115
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSHardPocketView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0503,
+     "ink_iou": 0.914,
+     "color": 0.0,
+     "score": 34.0,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0503,
+     "ink_iou": 0.914,
+     "color": 0.0,
+     "score": 34.0,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0503,
+     "ink_iou": 0.914,
+     "color": 0.0,
+     "score": 34.0,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0503,
+     "ink_iou": 0.914,
+     "color": 0.0,
+     "score": 34.0,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0905,
+     "ink_iou": 0.9472,
+     "color": 0.0,
+     "score": 36.77,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0503,
+     "ink_iou": 0.914,
+     "color": 0.0,
+     "score": 34.0,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.7,
+     "color": 0.0,
+     "score": 24.5,
+     "rect": [
+      15,
+      111,
+      27,
+      123
+     ]
+    },
+    {
+     "class": "NSClipView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0503,
+     "ink_iou": 0.914,
+     "color": 0.0,
+     "score": 34.0,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "NSBannerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0509,
+     "ink_iou": 0.9074,
+     "color": 0.0,
+     "score": 33.8,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSHardPocketView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0509,
+     "ink_iou": 0.9074,
+     "color": 0.0,
+     "score": 33.8,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0509,
+     "ink_iou": 0.9074,
+     "color": 0.0,
+     "score": 33.8,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0509,
+     "ink_iou": 0.9074,
+     "color": 0.0,
+     "score": 33.8,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0509,
+     "ink_iou": 0.9074,
+     "color": 0.0,
+     "score": 33.8,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "_NSBannerDecorationView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0509,
+     "ink_iou": 0.9074,
+     "color": 0.0,
+     "score": 33.8,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSTableHeaderView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0509,
+     "ink_iou": 0.9074,
+     "color": 0.0,
+     "score": 33.8,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSScroller",
+     "text": "",
+     "matched": false,
+     "ssim": 0.084,
+     "ink_iou": 0.8774,
+     "color": 0.0,
+     "score": 34.07,
+     "rect": [
+      396,
+      111,
+      425,
+      345
+     ]
+    },
+    {
+     "class": "_NSCornerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0557,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 30.88,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSBannerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0557,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 30.88,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSHardPocketView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0557,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 30.88,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0557,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 30.88,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0557,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 30.88,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0557,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 30.88,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "_NSBannerDecorationView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0557,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 30.88,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "+",
+     "matched": false,
+     "ssim": 0.7175,
+     "ink_iou": 0.9091,
+     "color": 0.8699,
+     "score": 82.26,
+     "rect": [
+      14,
+      344,
+      50,
+      378
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "\u2212",
+     "matched": false,
+     "ssim": 0.7327,
+     "ink_iou": 0.9091,
+     "color": 0.8815,
+     "score": 83.17,
+     "rect": [
+      38,
+      344,
+      74,
+      378
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "9 contacts",
+     "matched": false,
+     "ssim": 0.8683,
+     "ink_iou": 0.8,
+     "color": 0.6949,
+     "score": 80.1,
+     "rect": [
+      294,
+      346,
+      426,
+      376
+     ]
+    }
+   ]
+  },
+  "heldout_list-light": {
+   "score": 56.79,
+   "widget": 40.96,
+   "chrome": 88.7,
+   "chrome_detail": {
+    "ssim": 0.8965,
+    "height_ratio": 1.0,
+    "color": 0.7613,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 7.92,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     440,
+     392
+    ],
+    "test": [
+     440,
+     392
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "",
+     "matched": true,
+     "ssim": 0.1834,
+     "ink_iou": 0.0417,
+     "color": 0.7802,
+     "score": 28.3,
+     "rect": [
+      14,
+      46,
+      426,
+      82
+     ]
+    },
+    {
+     "class": "NSScrollView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0246,
+     "ink_iou": 0.9561,
+     "color": 0.2302,
+     "score": 40.2,
+     "rect": [
+      14,
+      82,
+      426,
+      346
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0246,
+     "ink_iou": 0.9561,
+     "color": 0.2302,
+     "score": 40.2,
+     "rect": [
+      15,
+      83,
+      425,
+      345
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0246,
+     "ink_iou": 0.9561,
+     "color": 0.2302,
+     "score": 40.2,
+     "rect": [
+      15,
+      83,
+      425,
+      345
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1194,
+     "ink_iou": 0.914,
+     "color": 0.1787,
+     "score": 41.24,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "NSClipView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0332,
+     "ink_iou": 0.9654,
+     "color": 0.2332,
+     "score": 40.95,
+     "rect": [
+      15,
+      83,
+      408,
+      345
+     ]
+    },
+    {
+     "class": "NSTableView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0023,
+     "ink_iou": 0.9658,
+     "color": 0.2469,
+     "score": 40.07,
+     "rect": [
+      15,
+      111,
+      426,
+      345
+     ]
+    },
+    {
+     "class": "NSScrollPocket",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1194,
+     "ink_iou": 0.914,
+     "color": 0.1787,
+     "score": 41.24,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1724,
+     "ink_iou": 0.9358,
+     "color": 0.3035,
+     "score": 47.24,
+     "rect": [
+      0,
+      55,
+      436,
+      115
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSHardPocketView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1194,
+     "ink_iou": 0.914,
+     "color": 0.1787,
+     "score": 41.24,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1194,
+     "ink_iou": 0.914,
+     "color": 0.1787,
+     "score": 41.24,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1194,
+     "ink_iou": 0.914,
+     "color": 0.1787,
+     "score": 41.24,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1194,
+     "ink_iou": 0.914,
+     "color": 0.1787,
+     "score": 41.24,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0394,
+     "ink_iou": 0.9472,
+     "color": 0.199,
+     "score": 39.7,
+     "rect": [
+      15,
+      83,
+      408,
+      151
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1194,
+     "ink_iou": 0.914,
+     "color": 0.1787,
+     "score": 41.24,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.2268,
+     "ink_iou": 0.1,
+     "color": 0.258,
+     "score": 19.02,
+     "rect": [
+      15,
+      111,
+      27,
+      123
+     ]
+    },
+    {
+     "class": "NSClipView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1194,
+     "ink_iou": 0.914,
+     "color": 0.1787,
+     "score": 41.24,
+     "rect": [
+      15,
+      83,
+      408,
+      123
+     ]
+    },
+    {
+     "class": "NSBannerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1096,
+     "ink_iou": 0.9052,
+     "color": 0.1778,
+     "score": 40.51,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSHardPocketView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1096,
+     "ink_iou": 0.9052,
+     "color": 0.1778,
+     "score": 40.51,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1096,
+     "ink_iou": 0.9052,
+     "color": 0.1778,
+     "score": 40.51,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1096,
+     "ink_iou": 0.9052,
+     "color": 0.1778,
+     "score": 40.51,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1096,
+     "ink_iou": 0.9052,
+     "color": 0.1778,
+     "score": 40.51,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "_NSBannerDecorationView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1096,
+     "ink_iou": 0.9052,
+     "color": 0.1778,
+     "score": 40.51,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSTableHeaderView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1096,
+     "ink_iou": 0.9052,
+     "color": 0.1778,
+     "score": 40.51,
+     "rect": [
+      15,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSScroller",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.546,
+     "color": 0.2324,
+     "score": 24.92,
+     "rect": [
+      396,
+      111,
+      425,
+      345
+     ]
+    },
+    {
+     "class": "_NSCornerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0281,
+     "ink_iou": 0.7622,
+     "color": 0.2374,
+     "score": 33.74,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSBannerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0281,
+     "ink_iou": 0.7622,
+     "color": 0.2374,
+     "score": 33.74,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSHardPocketView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0281,
+     "ink_iou": 0.7622,
+     "color": 0.2374,
+     "score": 33.74,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0281,
+     "ink_iou": 0.7622,
+     "color": 0.2374,
+     "score": 33.74,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0281,
+     "ink_iou": 0.7622,
+     "color": 0.2374,
+     "score": 33.74,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0281,
+     "ink_iou": 0.7622,
+     "color": 0.2374,
+     "score": 33.74,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "_NSBannerDecorationView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0281,
+     "ink_iou": 0.7622,
+     "color": 0.2374,
+     "score": 33.74,
+     "rect": [
+      396,
+      83,
+      426,
+      123
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "+",
+     "matched": false,
+     "ssim": 0.6701,
+     "ink_iou": 0.9091,
+     "color": 0.7601,
+     "score": 77.62,
+     "rect": [
+      14,
+      344,
+      50,
+      378
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "\u2212",
+     "matched": false,
+     "ssim": 0.6678,
+     "ink_iou": 0.9091,
+     "color": 0.7759,
+     "score": 77.93,
+     "rect": [
+      38,
+      344,
+      74,
+      378
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "9 contacts",
+     "matched": false,
+     "ssim": 0.9291,
+     "ink_iou": 0.8,
+     "color": 0.7494,
+     "score": 83.9,
+     "rect": [
+      294,
+      346,
+      426,
+      376
+     ]
+    }
+   ]
+  },
+  "heldout_prefs-dark": {
+   "score": 82.07,
+   "widget": 71.5,
+   "chrome": 94.86,
+   "chrome_detail": {
+    "ssim": 0.9308,
+    "height_ratio": 1.0,
+    "color": 0.9209,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 74.51,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     500,
+     392
+    ],
+    "test": [
+     500,
+     392
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Default browser:",
+     "matched": true,
+     "ssim": 0.3548,
+     "ink_iou": 0.864,
+     "color": 0.2254,
+     "score": 50.07,
+     "rect": [
+      14,
+      54,
+      176,
+      86
+     ]
+    },
+    {
+     "class": "NSPopUpButton",
+     "text": "Safari",
+     "matched": true,
+     "ssim": 0.8344,
+     "ink_iou": 0.9888,
+     "color": 0.7919,
+     "score": 87.78,
+     "rect": [
+      172,
+      52,
+      384,
+      90
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Startup:",
+     "matched": true,
+     "ssim": 0.2744,
+     "ink_iou": 0.9184,
+     "color": 0.0883,
+     "score": 45.33,
+     "rect": [
+      14,
+      94,
+      176,
+      126
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Open last session",
+     "matched": true,
+     "ssim": 0.8484,
+     "ink_iou": 0.9922,
+     "color": 0.7267,
+     "score": 86.83,
+     "rect": [
+      174,
+      94,
+      446,
+      126
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Check for updates automatically",
+     "matched": true,
+     "ssim": 0.7829,
+     "ink_iou": 0.9908,
+     "color": 0.6727,
+     "score": 82.81,
+     "rect": [
+      174,
+      118,
+      466,
+      150
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Theme:",
+     "matched": true,
+     "ssim": 0.3666,
+     "ink_iou": 0.8515,
+     "color": 0.1935,
+     "score": 49.3,
+     "rect": [
+      14,
+      158,
+      176,
+      190
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Light",
+     "matched": true,
+     "ssim": 0.9486,
+     "ink_iou": 0.9375,
+     "color": 0.8862,
+     "score": 92.91,
+     "rect": [
+      174,
+      158,
+      286,
+      190
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Dark",
+     "matched": true,
+     "ssim": 0.938,
+     "ink_iou": 0.8596,
+     "color": 0.8624,
+     "score": 89.17,
+     "rect": [
+      174,
+      182,
+      286,
+      214
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Automatic",
+     "matched": true,
+     "ssim": 0.8051,
+     "ink_iou": 1.0,
+     "color": 0.6996,
+     "score": 84.69,
+     "rect": [
+      174,
+      206,
+      306,
+      238
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Text size:",
+     "matched": true,
+     "ssim": 0.4627,
+     "ink_iou": 0.8786,
+     "color": 0.275,
+     "score": 56.13,
+     "rect": [
+      14,
+      246,
+      176,
+      278
+     ]
+    },
+    {
+     "class": "NSSlider",
+     "text": "4",
+     "matched": true,
+     "ssim": 0.8649,
+     "ink_iou": 0.8,
+     "color": 0.8161,
+     "score": 83.0,
+     "rect": [
+      174,
+      244,
+      406,
+      280
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Home page:",
+     "matched": true,
+     "ssim": 0.3415,
+     "ink_iou": 0.9306,
+     "color": 0.2439,
+     "score": 52.32,
+     "rect": [
+      14,
+      284,
+      176,
+      316
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "https://example.org/start",
+     "matched": true,
+     "ssim": 0.4049,
+     "ink_iou": 0.282,
+     "color": 0.4245,
+     "score": 36.68,
+     "rect": [
+      174,
+      282,
+      476,
+      318
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Cancel",
+     "matched": true,
+     "ssim": 0.704,
+     "ink_iou": 0.9524,
+     "color": 0.6273,
+     "score": 77.18,
+     "rect": [
+      284,
+      338,
+      386,
+      382
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Save",
+     "matched": true,
+     "ssim": 0.9818,
+     "ink_iou": 1.0,
+     "color": 0.9614,
+     "score": 98.3,
+     "rect": [
+      384,
+      338,
+      486,
+      382
+     ]
+    }
+   ]
+  },
+  "heldout_prefs-light": {
+   "score": 79.13,
+   "widget": 70.34,
+   "chrome": 91.03,
+   "chrome_detail": {
+    "ssim": 0.9195,
+    "height_ratio": 1.0,
+    "color": 0.8083,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 64.79,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     500,
+     392
+    ],
+    "test": [
+     500,
+     392
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Default browser:",
+     "matched": true,
+     "ssim": 0.354,
+     "ink_iou": 0.864,
+     "color": 0.1927,
+     "score": 49.22,
+     "rect": [
+      14,
+      54,
+      176,
+      86
+     ]
+    },
+    {
+     "class": "NSPopUpButton",
+     "text": "Safari",
+     "matched": true,
+     "ssim": 0.8468,
+     "ink_iou": 0.9073,
+     "color": 0.7896,
+     "score": 85.37,
+     "rect": [
+      172,
+      52,
+      384,
+      90
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Startup:",
+     "matched": true,
+     "ssim": 0.2433,
+     "ink_iou": 0.9184,
+     "color": 0.0161,
+     "score": 42.28,
+     "rect": [
+      14,
+      94,
+      176,
+      126
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Open last session",
+     "matched": true,
+     "ssim": 0.8455,
+     "ink_iou": 1.0,
+     "color": 0.7081,
+     "score": 86.52,
+     "rect": [
+      174,
+      94,
+      446,
+      126
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Check for updates automatically",
+     "matched": true,
+     "ssim": 0.7505,
+     "ink_iou": 0.9897,
+     "color": 0.6095,
+     "score": 79.9,
+     "rect": [
+      174,
+      118,
+      466,
+      150
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Theme:",
+     "matched": true,
+     "ssim": 0.3498,
+     "ink_iou": 0.8515,
+     "color": 0.1087,
+     "score": 46.51,
+     "rect": [
+      14,
+      158,
+      176,
+      190
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Light",
+     "matched": true,
+     "ssim": 0.9296,
+     "ink_iou": 1.0,
+     "color": 0.826,
+     "score": 92.84,
+     "rect": [
+      174,
+      158,
+      286,
+      190
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Dark",
+     "matched": true,
+     "ssim": 0.8993,
+     "ink_iou": 1.0,
+     "color": 0.7387,
+     "score": 89.44,
+     "rect": [
+      174,
+      182,
+      286,
+      214
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Automatic",
+     "matched": true,
+     "ssim": 0.7941,
+     "ink_iou": 1.0,
+     "color": 0.6761,
+     "score": 83.67,
+     "rect": [
+      174,
+      206,
+      306,
+      238
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Text size:",
+     "matched": true,
+     "ssim": 0.4541,
+     "ink_iou": 0.8786,
+     "color": 0.2222,
+     "score": 54.47,
+     "rect": [
+      14,
+      246,
+      176,
+      278
+     ]
+    },
+    {
+     "class": "NSSlider",
+     "text": "4",
+     "matched": true,
+     "ssim": 0.9027,
+     "ink_iou": 0.8571,
+     "color": 0.7296,
+     "score": 84.35,
+     "rect": [
+      174,
+      244,
+      406,
+      280
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Home page:",
+     "matched": true,
+     "ssim": 0.3382,
+     "ink_iou": 0.9306,
+     "color": 0.2067,
+     "score": 51.26,
+     "rect": [
+      14,
+      284,
+      176,
+      316
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "https://example.org/start",
+     "matched": true,
+     "ssim": 0.2969,
+     "ink_iou": 0.2764,
+     "color": 0.6021,
+     "score": 36.6,
+     "rect": [
+      174,
+      282,
+      476,
+      318
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Cancel",
+     "matched": true,
+     "ssim": 0.6751,
+     "ink_iou": 0.9524,
+     "color": 0.5588,
+     "score": 74.31,
+     "rect": [
+      284,
+      338,
+      386,
+      382
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Save",
+     "matched": true,
+     "ssim": 0.9823,
+     "ink_iou": 1.0,
+     "color": 0.961,
+     "score": 98.31,
+     "rect": [
+      384,
+      338,
+      486,
+      382
+     ]
+    }
+   ]
+  },
+  "notes-dark": {
+   "score": 87.15,
+   "widget": 80.02,
+   "chrome": 91.92,
+   "chrome_detail": {
+    "ssim": 0.8833,
+    "height_ratio": 1.0,
+    "color": 0.8862,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 87.73,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     560,
+     452
+    ],
+    "test": [
+     560,
+     452
+    ]
+   },
+   "widgets": [
+    {
+     "class": "Banner",
+     "text": "",
+     "matched": true,
+     "ssim": 0.8924,
+     "ink_iou": 1.0,
+     "color": 0.9143,
+     "score": 93.55,
+     "rect": [
+      0,
+      32,
+      560,
+      98
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "macbox Notes  -  a Mac app running on Linux",
+     "matched": true,
+     "ssim": 0.8182,
+     "ink_iou": 1.0,
+     "color": 0.8553,
+     "score": 89.11,
+     "rect": [
+      14,
+      42,
+      546,
+      80
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "",
+     "matched": true,
+     "ssim": 0.8571,
+     "ink_iou": 0.939,
+     "color": 0.5978,
+     "score": 82.09,
+     "rect": [
+      14,
+      108,
+      366,
+      148
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Add note",
+     "matched": true,
+     "ssim": 0.3504,
+     "ink_iou": 0.878,
+     "color": 0.3881,
+     "score": 54.45,
+     "rect": [
+      366,
+      106,
+      458,
+      150
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Clear",
+     "matched": true,
+     "ssim": 0.8161,
+     "ink_iou": 0.9688,
+     "color": 0.7258,
+     "score": 84.69,
+     "rect": [
+      454,
+      106,
+      546,
+      150
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Notes: 0",
+     "matched": true,
+     "ssim": 0.7709,
+     "ink_iou": 0.8323,
+     "color": 0.5646,
+     "score": 74.08,
+     "rect": [
+      14,
+      152,
+      326,
+      188
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "(no notes yet)",
+     "matched": true,
+     "ssim": 0.7978,
+     "ink_iou": 0.9888,
+     "color": 0.6251,
+     "score": 82.15,
+     "rect": [
+      14,
+      186,
+      546,
+      418
+     ]
+    }
+   ]
+  },
+  "notes-light": {
+   "score": 85.98,
+   "widget": 80.68,
+   "chrome": 85.7,
+   "chrome_detail": {
+    "ssim": 0.8427,
+    "height_ratio": 1.0,
+    "color": 0.7329,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 88.31,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     560,
+     452
+    ],
+    "test": [
+     560,
+     452
+    ]
+   },
+   "widgets": [
+    {
+     "class": "Banner",
+     "text": "",
+     "matched": true,
+     "ssim": 0.8924,
+     "ink_iou": 1.0,
+     "color": 0.9143,
+     "score": 93.56,
+     "rect": [
+      0,
+      32,
+      560,
+      98
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "macbox Notes  -  a Mac app running on Linux",
+     "matched": true,
+     "ssim": 0.8182,
+     "ink_iou": 1.0,
+     "color": 0.8552,
+     "score": 89.11,
+     "rect": [
+      14,
+      42,
+      546,
+      80
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "",
+     "matched": true,
+     "ssim": 0.927,
+     "ink_iou": 0.939,
+     "color": 0.7625,
+     "score": 89.01,
+     "rect": [
+      14,
+      108,
+      366,
+      148
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Add note",
+     "matched": true,
+     "ssim": 0.3048,
+     "ink_iou": 0.878,
+     "color": 0.2831,
+     "score": 50.0,
+     "rect": [
+      366,
+      106,
+      458,
+      150
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Clear",
+     "matched": true,
+     "ssim": 0.8061,
+     "ink_iou": 0.9688,
+     "color": 0.6666,
+     "score": 82.82,
+     "rect": [
+      454,
+      106,
+      546,
+      150
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Notes: 0",
+     "matched": true,
+     "ssim": 0.802,
+     "ink_iou": 0.8462,
+     "color": 0.5503,
+     "score": 75.45,
+     "rect": [
+      14,
+      152,
+      326,
+      188
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "(no notes yet)",
+     "matched": true,
+     "ssim": 0.8385,
+     "ink_iou": 0.9888,
+     "color": 0.6671,
+     "score": 84.82,
+     "rect": [
+      14,
+      186,
+      546,
+      418
+     ]
+    }
+   ]
+  },
+  "scroll-dark": {
+   "score": 55.23,
+   "widget": 36.21,
+   "chrome": 91.45,
+   "chrome_detail": {
+    "ssim": 0.8758,
+    "height_ratio": 1.0,
+    "color": 0.8808,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 7.18,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     480,
+     372
+    ],
+    "test": [
+     480,
+     372
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSScrollView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0761,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 38.04,
+     "rect": [
+      14,
+      46,
+      466,
+      198
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0761,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 38.04,
+     "rect": [
+      15,
+      47,
+      465,
+      197
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0761,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 38.04,
+     "rect": [
+      15,
+      47,
+      465,
+      197
+     ]
+    },
+    {
+     "class": "NSClipView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0732,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 37.93,
+     "rect": [
+      15,
+      47,
+      448,
+      197
+     ]
+    },
+    {
+     "class": "NSTextView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0566,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 37.26,
+     "rect": [
+      15,
+      47,
+      465,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextSelectionView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0566,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 37.26,
+     "rect": [
+      15,
+      47,
+      465,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextRenderingSurfacesGroupView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0566,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 37.26,
+     "rect": [
+      15,
+      47,
+      465,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextContentView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0566,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 37.26,
+     "rect": [
+      15,
+      47,
+      465,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0135,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 35.54,
+     "rect": [
+      11,
+      47,
+      358,
+      76
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0085,
+     "ink_iou": 0.8968,
+     "color": 0.0,
+     "score": 31.73,
+     "rect": [
+      11,
+      63,
+      359,
+      92
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0214,
+     "ink_iou": 0.8941,
+     "color": 0.0,
+     "score": 32.15,
+     "rect": [
+      11,
+      79,
+      360,
+      108
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0295,
+     "ink_iou": 0.8971,
+     "color": 0.0,
+     "score": 32.58,
+     "rect": [
+      11,
+      95,
+      360,
+      124
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0398,
+     "ink_iou": 0.8971,
+     "color": 0.0,
+     "score": 32.99,
+     "rect": [
+      11,
+      111,
+      360,
+      140
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0485,
+     "ink_iou": 0.8971,
+     "color": 0.0,
+     "score": 33.34,
+     "rect": [
+      11,
+      127,
+      360,
+      156
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0584,
+     "ink_iou": 0.8997,
+     "color": 0.0,
+     "score": 33.82,
+     "rect": [
+      11,
+      143,
+      359,
+      172
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.07,
+     "ink_iou": 0.8971,
+     "color": 0.0,
+     "score": 34.2,
+     "rect": [
+      11,
+      159,
+      360,
+      188
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1244,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 39.97,
+     "rect": [
+      11,
+      175,
+      360,
+      204
+     ]
+    },
+    {
+     "class": "NSScroller",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0746,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 37.98,
+     "rect": [
+      436,
+      47,
+      465,
+      197
+     ]
+    },
+    {
+     "class": "NSScrollView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0303,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 36.21,
+     "rect": [
+      14,
+      206,
+      466,
+      358
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0303,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 36.21,
+     "rect": [
+      15,
+      207,
+      465,
+      357
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0303,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 36.21,
+     "rect": [
+      15,
+      207,
+      465,
+      357
+     ]
+    },
+    {
+     "class": "NSClipView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0113,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 35.45,
+     "rect": [
+      15,
+      207,
+      448,
+      340
+     ]
+    },
+    {
+     "class": "NSTextView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0374,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 36.5,
+     "rect": [
+      15,
+      207,
+      480,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextSelectionView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0374,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 36.5,
+     "rect": [
+      15,
+      207,
+      480,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextRenderingSurfacesGroupView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0374,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 36.5,
+     "rect": [
+      15,
+      207,
+      480,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextContentView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0374,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 36.5,
+     "rect": [
+      15,
+      207,
+      480,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0033,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 35.13,
+     "rect": [
+      6,
+      207,
+      480,
+      236
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 35.0,
+     "rect": [
+      6,
+      223,
+      480,
+      252
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 35.0,
+     "rect": [
+      6,
+      239,
+      480,
+      268
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0065,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 35.26,
+     "rect": [
+      6,
+      255,
+      480,
+      284
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0189,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 35.76,
+     "rect": [
+      6,
+      271,
+      480,
+      300
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0328,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 36.31,
+     "rect": [
+      6,
+      287,
+      480,
+      316
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0432,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 36.73,
+     "rect": [
+      6,
+      303,
+      480,
+      332
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0725,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 37.9,
+     "rect": [
+      6,
+      319,
+      480,
+      348
+     ]
+    },
+    {
+     "class": "NSScroller",
+     "text": "",
+     "matched": false,
+     "ssim": 0.075,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 38.0,
+     "rect": [
+      436,
+      207,
+      465,
+      340
+     ]
+    },
+    {
+     "class": "NSScroller",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1053,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 39.21,
+     "rect": [
+      15,
+      328,
+      448,
+      357
+     ]
+    },
+    {
+     "class": "_NSDrawingHandlerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1243,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 39.97,
+     "rect": [
+      436,
+      328,
+      465,
+      357
+     ]
+    }
+   ]
+  },
+  "scroll-light": {
+   "score": 54.49,
+   "widget": 40.32,
+   "chrome": 83.31,
+   "chrome_detail": {
+    "ssim": 0.8178,
+    "height_ratio": 1.0,
+    "color": 0.6868,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 3.48,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     480,
+     372
+    ],
+    "test": [
+     480,
+     372
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSScrollView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.9469,
+     "color": 0.232,
+     "score": 38.94,
+     "rect": [
+      14,
+      46,
+      466,
+      198
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.9469,
+     "color": 0.232,
+     "score": 38.94,
+     "rect": [
+      15,
+      47,
+      465,
+      197
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.9469,
+     "color": 0.232,
+     "score": 38.94,
+     "rect": [
+      15,
+      47,
+      465,
+      197
+     ]
+    },
+    {
+     "class": "NSClipView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.9553,
+     "color": 0.2287,
+     "score": 39.15,
+     "rect": [
+      15,
+      47,
+      448,
+      197
+     ]
+    },
+    {
+     "class": "NSTextView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0222,
+     "ink_iou": 0.9688,
+     "color": 0.2356,
+     "score": 40.69,
+     "rect": [
+      15,
+      47,
+      465,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextSelectionView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0222,
+     "ink_iou": 0.9688,
+     "color": 0.2356,
+     "score": 40.69,
+     "rect": [
+      15,
+      47,
+      465,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextRenderingSurfacesGroupView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0222,
+     "ink_iou": 0.9688,
+     "color": 0.2356,
+     "score": 40.69,
+     "rect": [
+      15,
+      47,
+      465,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextContentView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0222,
+     "ink_iou": 0.9688,
+     "color": 0.2356,
+     "score": 40.69,
+     "rect": [
+      15,
+      47,
+      465,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.2867,
+     "ink_iou": 0.7273,
+     "color": 0.3596,
+     "score": 45.91,
+     "rect": [
+      11,
+      47,
+      358,
+      76
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1889,
+     "ink_iou": 0.9474,
+     "color": 0.2367,
+     "score": 46.63,
+     "rect": [
+      11,
+      63,
+      359,
+      92
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0973,
+     "ink_iou": 0.9474,
+     "color": 0.2189,
+     "score": 42.52,
+     "rect": [
+      11,
+      79,
+      360,
+      108
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0345,
+     "ink_iou": 0.9474,
+     "color": 0.2273,
+     "score": 40.22,
+     "rect": [
+      11,
+      95,
+      360,
+      124
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.9474,
+     "color": 0.2339,
+     "score": 39.0,
+     "rect": [
+      11,
+      111,
+      360,
+      140
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.9474,
+     "color": 0.2374,
+     "score": 39.09,
+     "rect": [
+      11,
+      127,
+      360,
+      156
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.9474,
+     "color": 0.2227,
+     "score": 38.73,
+     "rect": [
+      11,
+      143,
+      359,
+      172
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.9474,
+     "color": 0.212,
+     "score": 38.46,
+     "rect": [
+      11,
+      159,
+      360,
+      188
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.9474,
+     "color": 0.2281,
+     "score": 38.86,
+     "rect": [
+      11,
+      175,
+      360,
+      204
+     ]
+    },
+    {
+     "class": "NSScroller",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1727,
+     "ink_iou": 0.0626,
+     "color": 0.5366,
+     "score": 22.51,
+     "rect": [
+      436,
+      47,
+      465,
+      197
+     ]
+    },
+    {
+     "class": "NSScrollView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.047,
+     "ink_iou": 0.9453,
+     "color": 0.2383,
+     "score": 40.92,
+     "rect": [
+      14,
+      206,
+      466,
+      358
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.047,
+     "ink_iou": 0.9453,
+     "color": 0.2383,
+     "score": 40.92,
+     "rect": [
+      15,
+      207,
+      465,
+      357
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.047,
+     "ink_iou": 0.9453,
+     "color": 0.2383,
+     "score": 40.92,
+     "rect": [
+      15,
+      207,
+      465,
+      357
+     ]
+    },
+    {
+     "class": "NSClipView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0446,
+     "ink_iou": 0.9642,
+     "color": 0.2383,
+     "score": 41.49,
+     "rect": [
+      15,
+      207,
+      448,
+      340
+     ]
+    },
+    {
+     "class": "NSTextView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.047,
+     "ink_iou": 0.9453,
+     "color": 0.2383,
+     "score": 40.92,
+     "rect": [
+      15,
+      207,
+      480,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextSelectionView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.047,
+     "ink_iou": 0.9453,
+     "color": 0.2383,
+     "score": 40.92,
+     "rect": [
+      15,
+      207,
+      480,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextRenderingSurfacesGroupView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.047,
+     "ink_iou": 0.9453,
+     "color": 0.2383,
+     "score": 40.92,
+     "rect": [
+      15,
+      207,
+      480,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextContentView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.047,
+     "ink_iou": 0.9453,
+     "color": 0.2383,
+     "score": 40.92,
+     "rect": [
+      15,
+      207,
+      480,
+      372
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.3111,
+     "ink_iou": 0.871,
+     "color": 0.3657,
+     "score": 52.07,
+     "rect": [
+      6,
+      207,
+      480,
+      236
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.2475,
+     "ink_iou": 0.9954,
+     "color": 0.2661,
+     "score": 51.39,
+     "rect": [
+      6,
+      223,
+      480,
+      252
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.165,
+     "ink_iou": 0.9613,
+     "color": 0.2445,
+     "score": 46.36,
+     "rect": [
+      6,
+      239,
+      480,
+      268
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0895,
+     "ink_iou": 0.9613,
+     "color": 0.2418,
+     "score": 43.27,
+     "rect": [
+      6,
+      255,
+      480,
+      284
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0044,
+     "ink_iou": 0.9613,
+     "color": 0.2381,
+     "score": 39.77,
+     "rect": [
+      6,
+      271,
+      480,
+      300
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.9613,
+     "color": 0.2276,
+     "score": 39.33,
+     "rect": [
+      6,
+      287,
+      480,
+      316
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.9954,
+     "color": 0.2102,
+     "score": 40.1,
+     "rect": [
+      6,
+      303,
+      480,
+      332
+     ]
+    },
+    {
+     "class": "_NSTextViewportElementView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.9611,
+     "color": 0.2031,
+     "score": 38.72,
+     "rect": [
+      6,
+      319,
+      480,
+      348
+     ]
+    },
+    {
+     "class": "NSScroller",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0424,
+     "ink_iou": 0.9531,
+     "color": 0.3842,
+     "score": 44.66,
+     "rect": [
+      436,
+      207,
+      465,
+      340
+     ]
+    },
+    {
+     "class": "NSScroller",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.8184,
+     "color": 0.2223,
+     "score": 34.2,
+     "rect": [
+      15,
+      328,
+      448,
+      357
+     ]
+    },
+    {
+     "class": "_NSDrawingHandlerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.2609,
+     "color": 0.563,
+     "score": 23.21,
+     "rect": [
+      436,
+      328,
+      465,
+      357
+     ]
+    }
+   ]
+  },
+  "table-dark": {
+   "score": 54.67,
+   "widget": 34.09,
+   "chrome": 89.98,
+   "chrome_detail": {
+    "ssim": 0.8398,
+    "height_ratio": 1.0,
+    "color": 0.8798,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 12.24,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     480,
+     352
+    ],
+    "test": [
+     480,
+     352
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSScrollView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.1069,
+     "ink_iou": 0.9659,
+     "color": 0.0,
+     "score": 38.08,
+     "rect": [
+      14,
+      46,
+      466,
+      338
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1069,
+     "ink_iou": 0.9659,
+     "color": 0.0,
+     "score": 38.08,
+     "rect": [
+      15,
+      47,
+      465,
+      337
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1069,
+     "ink_iou": 0.9659,
+     "color": 0.0,
+     "score": 38.08,
+     "rect": [
+      15,
+      47,
+      465,
+      337
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.05,
+     "ink_iou": 0.9146,
+     "color": 0.0,
+     "score": 34.01,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "NSClipView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.1065,
+     "ink_iou": 0.9722,
+     "color": 0.0,
+     "score": 38.29,
+     "rect": [
+      15,
+      47,
+      448,
+      337
+     ]
+    },
+    {
+     "class": "NSTableView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1148,
+     "ink_iou": 0.9752,
+     "color": 0.0,
+     "score": 38.72,
+     "rect": [
+      15,
+      75,
+      473,
+      352
+     ]
+    },
+    {
+     "class": "NSScrollPocket",
+     "text": "",
+     "matched": false,
+     "ssim": 0.05,
+     "ink_iou": 0.9146,
+     "color": 0.0,
+     "score": 34.01,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0409,
+     "ink_iou": 0.8879,
+     "color": 0.0,
+     "score": 32.71,
+     "rect": [
+      0,
+      32,
+      476,
+      79
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSHardPocketView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.05,
+     "ink_iou": 0.9146,
+     "color": 0.0,
+     "score": 34.01,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.05,
+     "ink_iou": 0.9146,
+     "color": 0.0,
+     "score": 34.01,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.05,
+     "ink_iou": 0.9146,
+     "color": 0.0,
+     "score": 34.01,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.05,
+     "ink_iou": 0.9146,
+     "color": 0.0,
+     "score": 34.01,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0471,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 35.06,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.05,
+     "ink_iou": 0.9146,
+     "color": 0.0,
+     "score": 34.01,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0,
+     "ink_iou": 0.7,
+     "color": 0.0,
+     "score": 24.5,
+     "rect": [
+      15,
+      75,
+      27,
+      87
+     ]
+    },
+    {
+     "class": "NSClipView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.05,
+     "ink_iou": 0.9146,
+     "color": 0.0,
+     "score": 34.01,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "NSBannerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0507,
+     "ink_iou": 0.9087,
+     "color": 0.0,
+     "score": 33.83,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "NSHardPocketView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0507,
+     "ink_iou": 0.9087,
+     "color": 0.0,
+     "score": 33.83,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0507,
+     "ink_iou": 0.9087,
+     "color": 0.0,
+     "score": 33.83,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0507,
+     "ink_iou": 0.9087,
+     "color": 0.0,
+     "score": 33.83,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0507,
+     "ink_iou": 0.9087,
+     "color": 0.0,
+     "score": 33.83,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "_NSBannerDecorationView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0507,
+     "ink_iou": 0.9087,
+     "color": 0.0,
+     "score": 33.83,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "NSTableHeaderView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0507,
+     "ink_iou": 0.9087,
+     "color": 0.0,
+     "score": 33.83,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "NSScroller",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0789,
+     "ink_iou": 0.8786,
+     "color": 0.0,
+     "score": 33.91,
+     "rect": [
+      436,
+      75,
+      465,
+      337
+     ]
+    },
+    {
+     "class": "_NSCornerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0612,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 31.1,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    },
+    {
+     "class": "NSBannerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0612,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 31.1,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    },
+    {
+     "class": "NSHardPocketView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0612,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 31.1,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0612,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 31.1,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0612,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 31.1,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0612,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 31.1,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    },
+    {
+     "class": "_NSBannerDecorationView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0612,
+     "ink_iou": 0.8187,
+     "color": 0.0,
+     "score": 31.1,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    }
+   ]
+  },
+  "table-light": {
+   "score": 52.05,
+   "widget": 36.91,
+   "chrome": 78.76,
+   "chrome_detail": {
+    "ssim": 0.7265,
+    "height_ratio": 1.0,
+    "color": 0.6567,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 4.97,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     480,
+     352
+    ],
+    "test": [
+     480,
+     352
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSScrollView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0381,
+     "ink_iou": 0.9602,
+     "color": 0.0,
+     "score": 35.13,
+     "rect": [
+      14,
+      46,
+      466,
+      338
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0381,
+     "ink_iou": 0.9602,
+     "color": 0.0,
+     "score": 35.13,
+     "rect": [
+      15,
+      47,
+      465,
+      337
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0381,
+     "ink_iou": 0.9602,
+     "color": 0.0,
+     "score": 35.13,
+     "rect": [
+      15,
+      47,
+      465,
+      337
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1152,
+     "ink_iou": 0.9146,
+     "color": 0.1859,
+     "score": 41.27,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "NSClipView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0399,
+     "ink_iou": 0.9687,
+     "color": 0.0,
+     "score": 35.5,
+     "rect": [
+      15,
+      47,
+      448,
+      337
+     ]
+    },
+    {
+     "class": "NSTableView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.025,
+     "ink_iou": 0.9692,
+     "color": 0.0,
+     "score": 34.92,
+     "rect": [
+      15,
+      75,
+      473,
+      352
+     ]
+    },
+    {
+     "class": "NSScrollPocket",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1152,
+     "ink_iou": 0.9146,
+     "color": 0.1859,
+     "score": 41.27,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketMask",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1597,
+     "ink_iou": 0.8859,
+     "color": 0.1543,
+     "score": 41.25,
+     "rect": [
+      0,
+      32,
+      476,
+      79
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PocketBlur",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSHardPocketView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1152,
+     "ink_iou": 0.9146,
+     "color": 0.1859,
+     "score": 41.27,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1152,
+     "ink_iou": 0.9146,
+     "color": 0.1859,
+     "score": 41.27,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1152,
+     "ink_iou": 0.9146,
+     "color": 0.1859,
+     "score": 41.27,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1152,
+     "ink_iou": 0.9146,
+     "color": 0.1859,
+     "score": 41.27,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B19LuminanceAdjustment",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B10PortalView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0727,
+     "ink_iou": 0.9479,
+     "color": 0.0,
+     "score": 36.08,
+     "rect": [
+      15,
+      47,
+      448,
+      115
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1152,
+     "ink_iou": 0.9146,
+     "color": 0.1859,
+     "score": 41.27,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B21AdditionalDimmingView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.2268,
+     "ink_iou": 0.1,
+     "color": 0.258,
+     "score": 19.02,
+     "rect": [
+      15,
+      75,
+      27,
+      87
+     ]
+    },
+    {
+     "class": "NSClipView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1152,
+     "ink_iou": 0.9146,
+     "color": 0.1859,
+     "score": 41.27,
+     "rect": [
+      15,
+      47,
+      448,
+      87
+     ]
+    },
+    {
+     "class": "NSBannerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1073,
+     "ink_iou": 0.9066,
+     "color": 0.1842,
+     "score": 40.63,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "NSHardPocketView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1073,
+     "ink_iou": 0.9066,
+     "color": 0.1842,
+     "score": 40.63,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1073,
+     "ink_iou": 0.9066,
+     "color": 0.1842,
+     "score": 40.63,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1073,
+     "ink_iou": 0.9066,
+     "color": 0.1842,
+     "score": 40.63,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1073,
+     "ink_iou": 0.9066,
+     "color": 0.1842,
+     "score": 40.63,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "_NSBannerDecorationView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1073,
+     "ink_iou": 0.9066,
+     "color": 0.1842,
+     "score": 40.63,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "NSTableHeaderView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.1073,
+     "ink_iou": 0.9066,
+     "color": 0.1842,
+     "score": 40.63,
+     "rect": [
+      15,
+      47,
+      473,
+      87
+     ]
+    },
+    {
+     "class": "NSScroller",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0129,
+     "ink_iou": 0.8387,
+     "color": 0.0872,
+     "score": 32.05,
+     "rect": [
+      436,
+      75,
+      465,
+      337
+     ]
+    },
+    {
+     "class": "_NSCornerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0347,
+     "ink_iou": 0.7622,
+     "color": 0.2279,
+     "score": 33.76,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    },
+    {
+     "class": "NSBannerView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0347,
+     "ink_iou": 0.7622,
+     "color": 0.2279,
+     "score": 33.76,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    },
+    {
+     "class": "NSHardPocketView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0347,
+     "ink_iou": 0.7622,
+     "color": 0.2279,
+     "score": 33.76,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    },
+    {
+     "class": "_TtCC6AppKit14NSScrollPocketP33_EC3F85FAB7755D56E669206D2B17725B12BackdropView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0347,
+     "ink_iou": 0.7622,
+     "color": 0.2279,
+     "score": 33.76,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    },
+    {
+     "class": "_NSScrollViewContentBackgroundView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0347,
+     "ink_iou": 0.7622,
+     "color": 0.2279,
+     "score": 33.76,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    },
+    {
+     "class": "NSVisualEffectView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0347,
+     "ink_iou": 0.7622,
+     "color": 0.2279,
+     "score": 33.76,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    },
+    {
+     "class": "_NSBannerDecorationView",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0347,
+     "ink_iou": 0.7622,
+     "color": 0.2279,
+     "score": 33.76,
+     "rect": [
+      436,
+      47,
+      466,
+      87
+     ]
+    }
+   ]
+  },
+  "tabs-dark": {
+   "score": 50.41,
+   "widget": 20.69,
+   "chrome": 91.92,
+   "chrome_detail": {
+    "ssim": 0.872,
+    "height_ratio": 1.0,
+    "color": 0.9015,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 20.77,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     480,
+     332
+    ],
+    "test": [
+     480,
+     332
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTabView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.1217,
+     "ink_iou": 0.9123,
+     "color": 0.0295,
+     "score": 37.54,
+     "rect": [
+      14,
+      46,
+      466,
+      318
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.1215,
+     "ink_iou": 0.0961,
+     "color": 0.3825,
+     "score": 17.79,
+     "rect": [
+      24,
+      79,
+      456,
+      305
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "General settings",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.0745,
+     "color": 0.1357,
+     "score": 6.0,
+     "rect": [
+      44,
+      133,
+      416,
+      165
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Show advanced options",
+     "matched": true,
+     "ssim": 0.0094,
+     "ink_iou": 0.1976,
+     "color": 0.319,
+     "score": 15.27,
+     "rect": [
+      44,
+      173,
+      306,
+      205
+     ]
+    },
+    {
+     "class": "NSSegmentedControl",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0226,
+     "ink_iou": 0.7407,
+     "color": 0.0,
+     "score": 26.83,
+     "rect": [
+      107,
+      51,
+      374,
+      87
+     ]
+    }
+   ]
+  },
+  "tabs-light": {
+   "score": 41.64,
+   "widget": 11.49,
+   "chrome": 83.06,
+   "chrome_detail": {
+    "ssim": 0.7865,
+    "height_ratio": 1.0,
+    "color": 0.72,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 4.69,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     480,
+     332
+    ],
+    "test": [
+     480,
+     332
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTabView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.3907,
+     "color": 0.0,
+     "score": 13.67,
+     "rect": [
+      14,
+      46,
+      466,
+      318
+     ]
+    },
+    {
+     "class": "NSView",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.1766,
+     "color": 0.1599,
+     "score": 10.18,
+     "rect": [
+      24,
+      79,
+      456,
+      305
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "General settings",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.0778,
+     "color": 0.152,
+     "score": 6.52,
+     "rect": [
+      44,
+      133,
+      416,
+      165
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Show advanced options",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.0756,
+     "color": 0.3364,
+     "score": 11.06,
+     "rect": [
+      44,
+      173,
+      306,
+      205
+     ]
+    },
+    {
+     "class": "NSSegmentedControl",
+     "text": "",
+     "matched": false,
+     "ssim": 0.0127,
+     "ink_iou": 0.4437,
+     "color": 0.0,
+     "score": 16.04,
+     "rect": [
+      107,
+      51,
+      374,
+      87
+     ]
+    }
+   ]
+  },
+  "text-dark": {
+   "score": 79.95,
+   "widget": 70.23,
+   "chrome": 85.1,
+   "chrome_detail": {
+    "ssim": 0.7644,
+    "height_ratio": 1.0,
+    "color": 0.8174,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 80.46,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     480,
+     352
+    ],
+    "test": [
+     480,
+     352
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Name:",
+     "matched": true,
+     "ssim": 0.7624,
+     "ink_iou": 0.8845,
+     "color": 0.5985,
+     "score": 76.42,
+     "rect": [
+      14,
+      54,
+      126,
+      86
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "",
+     "matched": true,
+     "ssim": 0.8096,
+     "ink_iou": 0.9318,
+     "color": 0.606,
+     "score": 80.15,
+     "rect": [
+      124,
+      52,
+      456,
+      88
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "City:",
+     "matched": true,
+     "ssim": 0.7345,
+     "ink_iou": 0.8942,
+     "color": 0.5971,
+     "score": 75.6,
+     "rect": [
+      14,
+      94,
+      126,
+      126
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Cupertino",
+     "matched": true,
+     "ssim": 0.7906,
+     "ink_iou": 0.0999,
+     "color": 0.7684,
+     "score": 54.33,
+     "rect": [
+      124,
+      92,
+      456,
+      128
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Disabled:",
+     "matched": true,
+     "ssim": 0.8225,
+     "ink_iou": 0.8926,
+     "color": 0.6477,
+     "score": 80.33,
+     "rect": [
+      14,
+      134,
+      126,
+      166
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Not editable",
+     "matched": true,
+     "ssim": 0.4964,
+     "ink_iou": 0.0911,
+     "color": 0.7722,
+     "score": 42.35,
+     "rect": [
+      124,
+      132,
+      456,
+      168
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Password:",
+     "matched": true,
+     "ssim": 0.5306,
+     "ink_iou": 0.8824,
+     "color": 0.3661,
+     "score": 61.26,
+     "rect": [
+      14,
+      174,
+      126,
+      206
+     ]
+    },
+    {
+     "class": "NSSecureTextField",
+     "text": "secret",
+     "matched": true,
+     "ssim": 0.7307,
+     "ink_iou": 0.0419,
+     "color": 0.7313,
+     "score": 48.98,
+     "rect": [
+      124,
+      172,
+      456,
+      208
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bordered:",
+     "matched": true,
+     "ssim": 0.8694,
+     "ink_iou": 0.9091,
+     "color": 0.6908,
+     "score": 83.86,
+     "rect": [
+      14,
+      214,
+      126,
+      246
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Square border",
+     "matched": true,
+     "ssim": 0.9674,
+     "ink_iou": 1.0,
+     "color": 0.9268,
+     "score": 96.87,
+     "rect": [
+      124,
+      212,
+      456,
+      248
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Large:",
+     "matched": true,
+     "ssim": 0.8759,
+     "ink_iou": 1.0,
+     "color": 0.6878,
+     "score": 87.23,
+     "rect": [
+      14,
+      262,
+      126,
+      294
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Large 17 pt text",
+     "matched": true,
+     "ssim": 0.7836,
+     "ink_iou": 0.1828,
+     "color": 0.7066,
+     "score": 55.41,
+     "rect": [
+      124,
+      258,
+      456,
+      302
+     ]
+    }
+   ]
+  },
+  "text-light": {
+   "score": 82.07,
+   "widget": 81.74,
+   "chrome": 71.25,
+   "chrome_detail": {
+    "ssim": 0.6292,
+    "height_ratio": 1.0,
+    "color": 0.536,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 83.17,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     480,
+     352
+    ],
+    "test": [
+     480,
+     352
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Name:",
+     "matched": true,
+     "ssim": 0.7798,
+     "ink_iou": 0.8845,
+     "color": 0.5703,
+     "score": 76.41,
+     "rect": [
+      14,
+      54,
+      126,
+      86
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "",
+     "matched": true,
+     "ssim": 0.878,
+     "ink_iou": 0.9318,
+     "color": 0.7594,
+     "score": 86.72,
+     "rect": [
+      124,
+      52,
+      456,
+      88
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "City:",
+     "matched": true,
+     "ssim": 0.7545,
+     "ink_iou": 0.963,
+     "color": 0.5895,
+     "score": 78.62,
+     "rect": [
+      14,
+      94,
+      126,
+      126
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Cupertino",
+     "matched": true,
+     "ssim": 0.8862,
+     "ink_iou": 1.0,
+     "color": 0.7569,
+     "score": 89.37,
+     "rect": [
+      124,
+      92,
+      456,
+      128
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Disabled:",
+     "matched": true,
+     "ssim": 0.8625,
+     "ink_iou": 0.8926,
+     "color": 0.681,
+     "score": 82.76,
+     "rect": [
+      14,
+      134,
+      126,
+      166
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Not editable",
+     "matched": true,
+     "ssim": 0.4455,
+     "ink_iou": 0.9722,
+     "color": 0.7539,
+     "score": 70.69,
+     "rect": [
+      124,
+      132,
+      456,
+      168
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Password:",
+     "matched": true,
+     "ssim": 0.5347,
+     "ink_iou": 0.8824,
+     "color": 0.3355,
+     "score": 60.66,
+     "rect": [
+      14,
+      174,
+      126,
+      206
+     ]
+    },
+    {
+     "class": "NSSecureTextField",
+     "text": "secret",
+     "matched": true,
+     "ssim": 0.838,
+     "ink_iou": 0.736,
+     "color": 0.6657,
+     "score": 75.92,
+     "rect": [
+      124,
+      172,
+      456,
+      208
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bordered:",
+     "matched": true,
+     "ssim": 0.9161,
+     "ink_iou": 0.9091,
+     "color": 0.7498,
+     "score": 87.21,
+     "rect": [
+      14,
+      214,
+      126,
+      246
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Square border",
+     "matched": true,
+     "ssim": 0.97,
+     "ink_iou": 1.0,
+     "color": 0.9248,
+     "score": 96.92,
+     "rect": [
+      124,
+      212,
+      456,
+      248
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Large:",
+     "matched": true,
+     "ssim": 0.939,
+     "ink_iou": 1.0,
+     "color": 0.7659,
+     "score": 91.71,
+     "rect": [
+      14,
+      262,
+      126,
+      294
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Large 17 pt text",
+     "matched": true,
+     "ssim": 0.8456,
+     "ink_iou": 0.9295,
+     "color": 0.7034,
+     "score": 83.94,
+     "rect": [
+      124,
+      258,
+      456,
+      302
+     ]
+    }
+   ]
+  },
+  "toggles-dark": {
+   "score": 88.78,
+   "widget": 86.19,
+   "chrome": 87.64,
+   "chrome_detail": {
+    "ssim": 0.8041,
+    "height_ratio": 1.0,
+    "color": 0.8491,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 87.24,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     480,
+     372
+    ],
+    "test": [
+     480,
+     372
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSButton",
+     "text": "Checkbox on",
+     "matched": true,
+     "ssim": 0.9122,
+     "ink_iou": 1.0,
+     "color": 0.7881,
+     "score": 91.19,
+     "rect": [
+      14,
+      50,
+      226,
+      82
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Checkbox off",
+     "matched": true,
+     "ssim": 0.8921,
+     "ink_iou": 0.9904,
+     "color": 0.7961,
+     "score": 90.25,
+     "rect": [
+      14,
+      76,
+      226,
+      108
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Checkbox mixed",
+     "matched": true,
+     "ssim": 0.9246,
+     "ink_iou": 1.0,
+     "color": 0.8101,
+     "score": 92.24,
+     "rect": [
+      14,
+      102,
+      226,
+      134
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Checkbox disabled",
+     "matched": true,
+     "ssim": 0.9073,
+     "ink_iou": 1.0,
+     "color": 0.9048,
+     "score": 93.91,
+     "rect": [
+      14,
+      128,
+      226,
+      160
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Radio selected",
+     "matched": true,
+     "ssim": 0.7283,
+     "ink_iou": 0.973,
+     "color": 0.6135,
+     "score": 78.52,
+     "rect": [
+      244,
+      50,
+      456,
+      82
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Radio unselected",
+     "matched": true,
+     "ssim": 0.8325,
+     "ink_iou": 0.8627,
+     "color": 0.7179,
+     "score": 81.44,
+     "rect": [
+      244,
+      76,
+      456,
+      108
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Radio disabled",
+     "matched": true,
+     "ssim": 0.83,
+     "ink_iou": 0.9885,
+     "color": 0.8741,
+     "score": 89.65,
+     "rect": [
+      244,
+      102,
+      456,
+      134
+     ]
+    },
+    {
+     "class": "NSPopUpButton",
+     "text": "Pop-up item",
+     "matched": true,
+     "ssim": 0.769,
+     "ink_iou": 0.9811,
+     "color": 0.7041,
+     "score": 82.7,
+     "rect": [
+      12,
+      174,
+      204,
+      212
+     ]
+    },
+    {
+     "class": "NSPopUpButton",
+     "text": "Pull-down",
+     "matched": true,
+     "ssim": 0.8362,
+     "ink_iou": 0.8919,
+     "color": 0.7536,
+     "score": 83.51,
+     "rect": [
+      242,
+      174,
+      434,
+      212
+     ]
+    },
+    {
+     "class": "NSSlider",
+     "text": "30",
+     "matched": true,
+     "ssim": 0.8603,
+     "ink_iou": 0.8,
+     "color": 0.8268,
+     "score": 83.08,
+     "rect": [
+      14,
+      226,
+      226,
+      262
+     ]
+    },
+    {
+     "class": "NSSlider",
+     "text": "70",
+     "matched": true,
+     "ssim": 0.8617,
+     "ink_iou": 0.8,
+     "color": 0.7788,
+     "score": 81.94,
+     "rect": [
+      244,
+      226,
+      456,
+      270
+     ]
+    },
+    {
+     "class": "NSProgressIndicator",
+     "text": "",
+     "matched": true,
+     "ssim": 0.9987,
+     "ink_iou": 0.6014,
+     "color": 0.9941,
+     "score": 85.85,
+     "rect": [
+      14,
+      286,
+      456,
+      318
+     ]
+    }
+   ]
+  },
+  "toggles-light": {
+   "score": 85.95,
+   "widget": 87.35,
+   "chrome": 74.61,
+   "chrome_detail": {
+    "ssim": 0.6746,
+    "height_ratio": 1.0,
+    "color": 0.5876,
+    "ref_h": 32,
+    "test_h": 32
+   },
+   "window_ssim": 86.57,
+   "background": 100.0,
+   "background_dE": 0.0,
+   "frame": {
+    "ref": [
+     480,
+     372
+    ],
+    "test": [
+     480,
+     372
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSButton",
+     "text": "Checkbox on",
+     "matched": true,
+     "ssim": 0.92,
+     "ink_iou": 0.9901,
+     "color": 0.7827,
+     "score": 91.02,
+     "rect": [
+      14,
+      50,
+      226,
+      82
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Checkbox off",
+     "matched": true,
+     "ssim": 0.8646,
+     "ink_iou": 0.9878,
+     "color": 0.7281,
+     "score": 87.36,
+     "rect": [
+      14,
+      76,
+      226,
+      108
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Checkbox mixed",
+     "matched": true,
+     "ssim": 0.9337,
+     "ink_iou": 1.0,
+     "color": 0.8139,
+     "score": 92.7,
+     "rect": [
+      14,
+      102,
+      226,
+      134
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Checkbox disabled",
+     "matched": true,
+     "ssim": 0.9134,
+     "ink_iou": 1.0,
+     "color": 0.917,
+     "score": 94.46,
+     "rect": [
+      14,
+      128,
+      226,
+      160
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Radio selected",
+     "matched": true,
+     "ssim": 0.7254,
+     "ink_iou": 0.973,
+     "color": 0.5971,
+     "score": 78.0,
+     "rect": [
+      244,
+      50,
+      456,
+      82
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Radio unselected",
+     "matched": true,
+     "ssim": 0.7921,
+     "ink_iou": 0.9806,
+     "color": 0.6459,
+     "score": 82.15,
+     "rect": [
+      244,
+      76,
+      456,
+      108
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Radio disabled",
+     "matched": true,
+     "ssim": 0.8141,
+     "ink_iou": 0.9885,
+     "color": 0.8804,
+     "score": 89.17,
+     "rect": [
+      244,
+      102,
+      456,
+      134
+     ]
+    },
+    {
+     "class": "NSPopUpButton",
+     "text": "Pop-up item",
+     "matched": true,
+     "ssim": 0.7627,
+     "ink_iou": 0.9176,
+     "color": 0.6584,
+     "score": 79.09,
+     "rect": [
+      12,
+      174,
+      204,
+      212
+     ]
+    },
+    {
+     "class": "NSPopUpButton",
+     "text": "Pull-down",
+     "matched": true,
+     "ssim": 0.8303,
+     "ink_iou": 0.8976,
+     "color": 0.7238,
+     "score": 82.72,
+     "rect": [
+      242,
+      174,
+      434,
+      212
+     ]
+    },
+    {
+     "class": "NSSlider",
+     "text": "30",
+     "matched": true,
+     "ssim": 0.8966,
+     "ink_iou": 0.8571,
+     "color": 0.7249,
+     "score": 83.99,
+     "rect": [
+      14,
+      226,
+      226,
+      262
+     ]
+    },
+    {
+     "class": "NSSlider",
+     "text": "70",
+     "matched": true,
+     "ssim": 0.9138,
+     "ink_iou": 0.9167,
+     "color": 0.7648,
+     "score": 87.76,
+     "rect": [
+      244,
+      226,
+      456,
+      270
+     ]
+    },
+    {
+     "class": "NSProgressIndicator",
+     "text": "",
+     "matched": true,
+     "ssim": 0.9983,
+     "ink_iou": 1.0,
+     "color": 0.9939,
+     "score": 99.78,
+     "rect": [
+      14,
+      286,
+      456,
+      318
+     ]
+    }
+   ]
+  }
+ }
+}

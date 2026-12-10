@@ -27,20 +27,36 @@ APPS=(
   "text=$HERE/apps/gallery_text.m"
   "toggles=$HERE/apps/gallery_toggles.m"
   "fonts=$HERE/apps/gallery_fonts.m"
+  "table=$HERE/apps/gallery_table.m"
+  "tabs=$HERE/apps/gallery_tabs.m"
+  "scroll=$HERE/apps/gallery_scroll.m"
+  "alert=$HERE/apps/gallery_alert.m"
+  "editing=$HERE/apps/gallery_editing.m"
+  "heldout_prefs=$HERE/apps/heldout_prefs.m"
+  "heldout_list=$HERE/apps/heldout_list.m"
 )
+# FIDELITY_APPS="a b" limits the run to those names.
 APPEARANCES=${FIDELITY_APPEARANCES:-"light dark"}
 
 for entry in "${APPS[@]}"; do
   name=${entry%%=*}; src=${entry#*=}
+  if [[ -n "${FIDELITY_APPS:-}" && " $FIDELITY_APPS " != *" $name "* ]]; then continue; fi
+  pick=""; [[ $name == alert ]] && pick=any
+  render=cache; [[ $name == table || $name == scroll || $name == heldout_list ]] && render=hybrid
   bin="$BUILD/$name"
   clang -fobjc-arc -O0 -w -DFIDELITY_NATIVE_RENDER -I"$HERE/apps" -framework AppKit \
     -o "$bin" "$src" "$HERE/harness/fidelity_capture.m"
   for ap in $APPEARANCES; do
     base="$OUT/$name-$ap"
-    rm -f "$base.png" "$base.json"
     # appkit_window quits by itself after MACBOX_HOLD_SECONDS; keep it alive past the capture.
-    FIDELITY_OUT="$base" FIDELITY_EXIT=1 FIDELITY_APPEARANCE="$ap" MACBOX_HOLD_SECONDS=30 \
+    # Retry until the window rendered as key (activation of a CLI-launched app can lose a race).
+    for try in 1 2 3 4; do
+    rm -f "$base.png" "$base.json"
+    FIDELITY_RENDER=$render FIDELITY_PICK=$pick FIDELITY_OUT="$base" FIDELITY_EXIT=1 FIDELITY_APPEARANCE="$ap" MACBOX_HOLD_SECONDS=30 \
       perl -e 'alarm shift; exec @ARGV' 30 "$bin" >"$BUILD/$name-$ap.log" 2>&1 || true
+    grep -q '"key":1' "$base.json" 2>/dev/null && break
+    [[ $name == alert ]] && break   # the alert panel is never the key *titled* window
+    done
     if [[ -f "$base.png" ]]; then
       echo "ok   $name-$ap $(sips -g pixelWidth -g pixelHeight "$base.png" 2>/dev/null | awk '/pixel/{printf "%s ", $2}')"
     else

@@ -1,0 +1,21 @@
+Validation layer requested but not available. Ignoring...
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+did finish launching
+window shown
+visible=1 subviews=2 title=macbox AppKit test
+screen ok=1
+button clicked: label=Button clicked
+2026-12-10 18:07:11.118 appkit_window[30:3e9] MapNotify
+2026-12-10 18:07:11.120 appkit_window[30:3e9] VisibilityNotify
+2026-12-10 18:07:12.043 appkit_window[30:3e9] EnterNotify
+2026-12-10 18:07:14.062 appkit_window[30:3e9] MapNotify
+2026-12-10 18:07:14.064 appkit_window[30:3e9] VisibilityNotify
+2026-12-10 18:07:14.065 appkit_window[30:3e9] VisibilityNotify
+2026-12-10 18:07:14.068 appkit_window[30:3e9] LeaveNotify
+2026-12-10 18:07:14.070 appkit_window[30:3e9] EnterNotify
+2026-12-10 18:07:15.189 appkit_window[30:3e9] UnmapNotify
+2026-12-10 18:07:15.191 appkit_window[30:3e9] VisibilityNotify
+2026-12-10 18:07:15.194 appkit_window[30:3e9] LeaveNotify
+2026-12-10 18:07:15.196 appkit_window[30:3e9] EnterNotify
+will terminate

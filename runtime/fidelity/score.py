@@ -292,10 +292,18 @@ def main():
     ap.add_argument("--json", help="write full results here")
     ap.add_argument("--label", default="test")
     ap.add_argument("--anchors", action="store_true", help="also score ref-vs-ref and blank-window anchors")
+    ap.add_argument("--apps", help="comma-separated app names to score (default: all in both dirs)")
+    ap.add_argument("--exclude", help="comma-separated app names to leave out")
     a = ap.parse_args()
 
     names = sorted(f[:-5] for f in os.listdir(a.ref) if f.endswith(".json")
                    and os.path.exists(os.path.join(a.test, f)) and os.path.exists(os.path.join(a.test, f[:-5] + ".png")))
+    if a.apps:
+        keep = set(a.apps.split(","))
+        names = [n for n in names if n.rsplit("-", 1)[0] in keep]
+    if a.exclude:
+        drop = set(a.exclude.split(","))
+        names = [n for n in names if n.rsplit("-", 1)[0] not in drop]
     if not names:
         sys.exit("no common <app>-<appearance> captures")
     if a.out:

@@ -1,0 +1,14 @@
+Validation layer requested but not available. Ignoring...
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+window shown
+2026-12-10 18:07:31.204 behavior_notes[155:3e9] -[NSApplication activateIgnoringOtherApps:] unimplemented in /home/runner/work/darling/darling/src/external/cocotron/AppKit/NSApplication.m at 929
+2026-12-10 18:07:31.209 behavior_notes[155:3e9] MapNotify
+2026-12-10 18:07:31.211 behavior_notes[155:3e9] VisibilityNotify
+CLICK button count=1
+ADD n1
+CLICK button count=1
+ADD n2
+CLICK button count=1
+ADD n3
+RESULT notes=3 expected=3 field_text="" field_editing=1

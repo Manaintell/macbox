@@ -32,7 +32,8 @@ log() { printf '[appkit-theme] %s\n' "$*" >&2; }
 
 build() {
   mkdir -p "$B/Contents/MacOS"
-  "$REPO/runtime/scripts/mac-cc" -fobjc-arc -O2 -w -bundle \
+  # MACBOX_NO_COMPAT: the theme must not carry runtime/sdk's compat classes (apps link them)
+  MACBOX_NO_COMPAT=1 "$REPO/runtime/scripts/mac-cc" -fobjc-arc -O2 -w -bundle \
     -framework AppKit -framework Foundation \
     -o "$B/Contents/MacOS/MacboxTheme" "$HERE/theme/MacboxTheme.m"
   cat >"$B/Contents/Info.plist" <<'EOF'
