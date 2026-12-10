@@ -90,8 +90,11 @@ pub const HOST_RESERVE_MB: u64 = 1024;
 const MIB: u64 = 1024 * 1024;
 
 /// What `/dev/kvm` offers vphone.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "state", rename_all = "snake_case")]
+///
+/// Serialized as `{"state": "absent" | "not_accessible" | "present_unpatched" | "vphone_ready"}`
+/// plus `reason` (not_accessible) or `fast_version` (vphone_ready). Hand-written: serde's
+/// internally tagged derive cannot serialize the `NotAccessible(String)` newtype variant.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KvmStatus {
     /// No `/dev/kvm` (not Linux, no KVM module, or a VM without nested virtualization).
     Absent,
@@ -106,6 +109,29 @@ pub enum KvmStatus {
         /// `KVM_CHECK_EXTENSION(KVM_CAP_ARM_APPLE_FAST)`.
         fast_version: u32,
     },
+}
+
+impl Serialize for KvmStatus {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut m = serializer.serialize_map(None)?;
+        match self {
+            KvmStatus::Absent => m.serialize_entry("state", "absent")?,
+            KvmStatus::NotAccessible(reason) => {
+                m.serialize_entry("state", "not_accessible")?;
+                m.serialize_entry("reason", reason)?;
+            }
+            KvmStatus::PresentUnpatched => m.serialize_entry("state", "present_unpatched")?,
+            KvmStatus::VphoneReady { fast_version } => {
+                m.serialize_entry("state", "vphone_ready")?;
+                m.serialize_entry("fast_version", fast_version)?;
+            }
+        }
+        m.end()
+    }
 }
 
 /// Facts about the host relevant to running a vphone VM.
@@ -784,6 +810,28 @@ fn probe_kvm(_notes: &mut Vec<String>) -> KvmStatus {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn kvm_status_serializes_every_variant() {
+        let j = |k: KvmStatus| serde_json::to_value(k).expect("KvmStatus serializes");
+        assert_eq!(j(KvmStatus::Absent), serde_json::json!({"state": "absent"}));
+        assert_eq!(
+            j(KvmStatus::NotAccessible("EACCES".into())),
+            serde_json::json!({"state": "not_accessible", "reason": "EACCES"})
+        );
+        assert_eq!(
+            j(KvmStatus::PresentUnpatched),
+            serde_json::json!({"state": "present_unpatched"})
+        );
+        assert_eq!(
+            j(KvmStatus::VphoneReady { fast_version: 2 }),
+            serde_json::json!({"state": "vphone_ready", "fast_version": 2})
+        );
+        // The whole HostCaps too (doctor --json prints it), on a host without /dev/kvm access.
+        let mut caps = m1();
+        caps.dev_kvm = KvmStatus::NotAccessible("EACCES".into());
+        serde_json::to_string(&caps).expect("HostCaps serializes");
+    }
 
     const MEMINFO: &str = "MemTotal:       16318412 kB\n\
 MemFree:         1234567 kB\n\
