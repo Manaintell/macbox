@@ -1,0 +1,234 @@
+# Release pipeline, triggered by pushing a tag `v*` (e.g. v0.2.0, v0.2.0-rc.1).
+#
+#   binaries        macbox + macboxd for x86_64-unknown-linux-gnu (ubuntu-24.04),
+#                   aarch64-unknown-linux-gnu (ubuntu-24.04-arm, native) and aarch64-apple-darwin
+#                   (macos-15); one tar.gz + .sha256 per target (scripts/ci/package-release.sh)
+#   github-release  SHA256SUMS over all archives, GitHub Release with the archives attached
+#                   (tags containing '-' are marked as pre-releases)
+#   image           docker/Dockerfile built NATIVELY per arch (amd64 on ubuntu-24.04, arm64 on
+#                   ubuntu-24.04-arm), policy-checked (scripts/ci/check-image-policy.sh), then
+#                   pushed by digest to ghcr.io/<owner>/<repo>
+#   image-manifest  merges the two digests into one multi-arch tag set with
+#                   `docker buildx imagetools create`
+#
+# Apple policy: the public image is built WITHOUT any build context other than the repository
+# (never `--build-context sdk=...`), and check-image-policy.sh fails the release if an Apple
+# artifact or an Apple-SDK marker is present. Release archives contain only macbox binaries.
+#
+# Linux binaries are built on Ubuntu 24.04 and need glibc >= 2.39 at run time.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  binaries:
+    name: binaries (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-24.04
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+          - target: aarch64-apple-darwin
+            os: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-${{ matrix.target }}
+      - name: Build
+        run: |
+          # Recorded in `macbox bench` reports (macbox-bench reads it with option_env!).
+          MACBOX_GIT_SHA="$(git rev-parse --short=12 HEAD)"
+          export MACBOX_GIT_SHA
+          cargo build --release --locked --target "${{ matrix.target }}" --bin macbox --bin macboxd
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          "target/${{ matrix.target }}/release/macbox" --version
+          "target/${{ matrix.target }}/release/macboxd" --help >/dev/null
+      - name: Package
+        run: scripts/ci/package-release.sh "${{ matrix.target }}" "${GITHUB_REF_NAME}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  github-release:
+    name: GitHub Release
+    needs: [binaries, image-manifest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: SHA256SUMS
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          sha256sum -c ./*.sha256
+          cat ./*.sha256 | sort -k2 > SHA256SUMS
+          rm -f ./*.sha256
+          cat SHA256SUMS
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          flags=(--verify-tag --generate-notes --title "${GITHUB_REF_NAME}")
+          case "${GITHUB_REF_NAME}" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "${GITHUB_REF_NAME}" "${flags[@]}" dist/*
+
+  image:
+    name: image (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux/amd64
+            os: ubuntu-24.04
+          - platform: linux/arm64
+            os: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image name (lower case, as OCI requires)
+        run: |
+          set -euo pipefail
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          p="${{ matrix.platform }}"
+          echo "PLATFORM_PAIR=${p//\//-}" >> "$GITHUB_ENV"
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          labels: |
+            org.opencontainers.image.title=macbox-sandbox
+            org.opencontainers.image.description=Linux sandbox for building iOS/macOS apps and driving them with macbox. Contains no Apple software.
+            org.opencontainers.image.licenses=MIT OR Apache-2.0
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # 1. Build and load locally so the policy check inspects exactly what will be pushed.
+      - name: Build (load)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          load: true
+          push: false
+          tags: macbox-sandbox:release-check
+          cache-from: type=gha,scope=image-${{ env.PLATFORM_PAIR }}
+          cache-to: type=gha,mode=max,scope=image-${{ env.PLATFORM_PAIR }}
+      - name: Image policy (no Apple files) and smoke checks
+        run: scripts/ci/check-image-policy.sh macbox-sandbox:release-check
+      # 2. Same inputs, fully cached: push by digest only (tags are added in image-manifest).
+      - name: Push by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=image-${{ env.PLATFORM_PAIR }}
+      - name: Export digest
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/digests"
+          digest="${{ steps.build.outputs.digest }}"
+          case "$digest" in sha256:*) ;; *) echo "::error::unexpected digest '$digest'"; exit 1 ;; esac
+          touch "${RUNNER_TEMP}/digests/${digest#sha256:}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ env.PLATFORM_PAIR }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  image-manifest:
+    name: image (multi-arch manifest)
+    needs: [image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digests-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          # v1.2.3 -> 1.2.3, 1.2 (not for pre-releases), latest (not for pre-releases)
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Create the manifest list
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          DOCKER_METADATA_OUTPUT_JSON: ${{ steps.meta.outputs.json }}
+        run: |
+          set -euo pipefail
+          count="$(find . -maxdepth 1 -type f | wc -l)"
+          [ "$count" -eq 2 ] || { echo "::error::expected 2 digests, found $count"; exit 1; }
+          mapfile -t tags < <(jq -r '.tags[] | "-t", .' <<<"$DOCKER_METADATA_OUTPUT_JSON")
+          [ "${#tags[@]}" -gt 0 ] || { echo "::error::no tags computed"; exit 1; }
+          refs=()
+          for f in *; do refs+=("${IMAGE}@sha256:${f}"); done
+          docker buildx imagetools create "${tags[@]}" "${refs[@]}"
+      - name: Inspect
+        run: docker buildx imagetools inspect "${IMAGE}:${{ steps.meta.outputs.version }}"

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  LaunchAgent (NOT a LaunchDaemon): Accessibility, CGEvent input and ScreenCaptureKit need
+  the logged-in user's GUI (Aqua) session, and Virtualization needs that user's unlocked
+  login keychain. Install to ~/Library/LaunchAgents/ of the auto-login user:
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.macbox.host.plist
+  Replace /Users/macbox with the real home directory.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>dev.macbox.host</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/libexec/macbox-host</string>
+		<string>--listen</string>
+		<string>127.0.0.1:7420</string>
+		<string>--token-file</string>
+		<string>/Users/macbox/.config/macbox-host/token</string>
+		<string>--data-dir</string>
+		<string>/Users/macbox/Library/Application Support/macbox-host</string>
+	</array>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>ExitTimeOut</key>
+	<integer>60</integer>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StandardErrorPath</key>
+	<string>/Users/macbox/Library/Logs/macbox-host.log</string>
+	<key>StandardOutPath</key>
+	<string>/Users/macbox/Library/Logs/macbox-host.out.log</string>
+</dict>
+</plist>

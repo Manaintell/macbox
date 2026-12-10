@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>macbox screen</title>
+<style>
+  :root { color-scheme: light dark; font: 14px/1.4 system-ui, -apple-system, sans-serif; }
+  body { margin: 0; display: flex; flex-direction: column; height: 100vh; }
+  header, form { display: flex; gap: 8px; align-items: center; padding: 8px 12px; flex-wrap: wrap; }
+  header { border-bottom: 1px solid #8884; }
+  #status { flex: 1 1 auto; min-width: 12em; font-variant-numeric: tabular-nums; }
+  #status.bad { color: #c33; }
+  main { flex: 1 1 auto; display: flex; justify-content: center; align-items: center; overflow: hidden; background: #111; }
+  canvas { max-width: 100%; max-height: 100%; cursor: crosshair; touch-action: none; image-rendering: auto; }
+  #scale { width: 5em; }
+  #text { flex: 1 1 auto; min-width: 10em; }
+  #log { margin: 0; padding: 4px 12px; max-height: 6em; overflow: auto; font: 12px ui-monospace, monospace; border-top: 1px solid #8884; }
+</style>
+</head>
+<body>
+<header>
+  <span id="status">connecting...</span>
+  <label title="Screenshot pixels per device point (3 for most iPhones, 2 for iPad / Retina Mac)">scale
+    <input id="scale" type="number" min="0.1" max="10" step="0.5" value="1"></label>
+  <button type="button" data-button="home">Home</button>
+  <button type="button" data-button="power">Power</button>
+  <button type="button" data-button="volume-up">Vol +</button>
+  <button type="button" data-button="volume-down">Vol -</button>
+</header>
+<main><canvas id="screen" width="0" height="0" aria-label="device screen; click to tap, drag to swipe"></canvas></main>
+<form id="textform">
+  <input id="text" maxlength="4096" placeholder="Type into the focused field" autocomplete="off">
+  <button type="submit">Send text</button>
+</form>
+<pre id="log"></pre>
+<script>
+(() => {
+  'use strict';
+  const statusEl = document.getElementById('status');
+  const logEl = document.getElementById('log');
+  const canvas = document.getElementById('screen');
+  const ctx = canvas.getContext('2d');
+  const scaleInput = document.getElementById('scale');
+  const textInput = document.getElementById('text');
+
+  const params = new URLSearchParams(location.search);
+  const qs = parseFloat(params.get('scale'));
+  if (Number.isFinite(qs) && qs > 0) scaleInput.value = String(qs);
+
+  // Resolve "ws" relative to the page so the viewer works when the router is nested.
+  const base = location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';
+  const wsUrl = (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + base + 'ws';
+
+  let ws = null, retryMs = 1000, seq = 0, frames = 0, fps = 0, lastFpsAt = performance.now();
+  let pending = null, decoding = false, sentAt = [];
+
+  function log(line) {
+    const lines = (logEl.textContent ? logEl.textContent.split('\n') : []);
+    lines.push(new Date().toLocaleTimeString() + '  ' + line);
+    logEl.textContent = lines.slice(-30).join('\n');
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+  function setStatus(text, bad) { statusEl.textContent = text; statusEl.classList.toggle('bad', !!bad); }
+  function scale() { const s = parseFloat(scaleInput.value); return Number.isFinite(s) && s > 0 ? s : 1; }
+
+  function drawNext() {
+    if (!pending) { decoding = false; return; }
+    decoding = true;
+    const job = pending; pending = null;
+    const url = URL.createObjectURL(job.blob);
+    const img = new Image();
+    img.onload = () => {
+      // Size from the decoded image: header width/height may be 0 if the backend could not parse them.
+      if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
+        canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+      }
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      seq = job.seq; frames++;
+      drawNext();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); log('could not decode frame ' + job.seq); drawNext(); };
+    img.src = url;
+  }
+
+  function onFrame(buf) {
+    if (buf.byteLength < 16) return;
+    const dv = new DataView(buf);
+    const s = Number(dv.getBigUint64(0));
+    const bytes = new Uint8Array(buf, 16);
+    const type = bytes[0] === 0x89 ? 'image/png' : 'image/jpeg';
+    pending = { blob: new Blob([bytes], { type }), seq: s }; // drop any undecoded older frame
+    if (!decoding) drawNext();
+  }
+
+  function connect() {
+    setStatus('connecting...');
+    ws = new WebSocket(wsUrl);
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => { setStatus('connected, waiting for first frame'); };
+    ws.onmessage = (ev) => {
+      if (typeof ev.data === 'string') {
+        let r; try { r = JSON.parse(ev.data); } catch (e) { log('bad reply: ' + ev.data); return; }
+        const what = sentAt.shift() || 'input';
+        log(r.ok ? what + ': ok' : what + ': ' + (r.error || 'failed'));
+        return;
+      }
+      retryMs = 1000; // reset backoff only once frames flow (a fatal backend closes right after open)
+      onFrame(ev.data);
+    };
+    ws.onclose = (ev) => {
+      sentAt = [];
+      const why = ev.reason ? ' (' + ev.reason + ')' : '';
+      setStatus('disconnected ' + ev.code + why + '; retrying in ' + Math.round(retryMs / 1000) + 's', true);
+      if (ev.reason) log('closed ' + ev.code + why);
+      setTimeout(connect, retryMs);
+      retryMs = Math.min(retryMs * 2, 15000);
+    };
+  }
+
+  function send(obj) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) { log('not connected; dropped ' + obj.type); return; }
+    sentAt.push(obj.type);
+    ws.send(JSON.stringify(obj));
+  }
+
+  setInterval(() => {
+    const now = performance.now();
+    fps = frames * 1000 / (now - lastFpsAt); frames = 0; lastFpsAt = now;
+    if (ws && ws.readyState === WebSocket.OPEN && canvas.width) {
+      setStatus('frame ' + seq + '  ' + canvas.width + 'x' + canvas.height + 'px  ' + fps.toFixed(1) + ' fps');
+    }
+  }, 1000);
+
+  // Canvas pixel -> device point: CSS position scaled to the image's pixel size, divided by `scale`.
+  function toPoint(ev) {
+    const r = canvas.getBoundingClientRect();
+    if (!canvas.width || !r.width || !r.height) return null;
+    const px = (ev.clientX - r.left) * canvas.width / r.width;
+    const py = (ev.clientY - r.top) * canvas.height / r.height;
+    const s = scale();
+    const round = (v) => Math.round(Math.max(0, v) * 10) / 10;
+    return { x: round(px / s), y: round(py / s), cx: ev.clientX, cy: ev.clientY };
+  }
+
+  let down = null;
+  canvas.addEventListener('pointerdown', (ev) => {
+    const p = toPoint(ev); if (!p) return;
+    down = { p, t: performance.now() };
+    canvas.setPointerCapture(ev.pointerId);
+    ev.preventDefault();
+  });
+  canvas.addEventListener('pointerup', (ev) => {
+    if (!down) return;
+    const p = toPoint(ev); const start = down; down = null;
+    if (!p) return;
+    const moved = Math.hypot(p.cx - start.p.cx, p.cy - start.p.cy);
+    if (moved < 8) {
+      send({ type: 'tap', x: start.p.x, y: start.p.y });
+    } else {
+      const duration = Math.min(10, Math.max(0.05, (performance.now() - start.t) / 1000));
+      send({ type: 'swipe', x1: start.p.x, y1: start.p.y, x2: p.x, y2: p.y, duration: Math.round(duration * 100) / 100 });
+    }
+  });
+  canvas.addEventListener('pointercancel', () => { down = null; });
+
+  document.querySelectorAll('[data-button]').forEach((b) => {
+    b.addEventListener('click', () => send({ type: 'button', name: b.dataset.button }));
+  });
+  document.getElementById('textform').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const text = textInput.value;
+    if (!text) return;
+    send({ type: 'text', text });
+    textInput.value = '';
+  });
+
+  connect();
+})();
+</script>
+</body>
+</html>

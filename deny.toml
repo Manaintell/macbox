@@ -1,0 +1,67 @@
+# cargo-deny configuration (https://embarkstudios.github.io/cargo-deny/), run by the `cargo-deny`
+# job in .github/workflows/ci.yml:  cargo deny --all-features check advisories bans licenses sources
+#
+# The licence allowlist was built from `cargo metadata` on the workspace lockfile (2026-12-10),
+# not from memory. Notable dependencies:
+#   rmcp / rmcp-macros 3.x  Apache-2.0      (MCP server, crates/macbox-mcp)
+#   axum / axum-core 0.8    MIT             (macboxd HTTP API, crates/macbox-server)
+#   ring 0.17               Apache-2.0 AND ISC
+#   webpki-roots 1.x        CDLA-Permissive-2.0 (Mozilla CA bundle data, via reqwest/rustls)
+#   icu_* / unicode-ident   Unicode-3.0
+#   encoding_rs             (Apache-2.0 OR MIT) AND BSD-3-Clause
+# macbox itself is MIT OR Apache-2.0. Copyleft licences (GPL/AGPL/LGPL-only) are NOT allowed:
+# GPL tools (osxcross, QEMU) are only ever run as separate processes, never linked
+# (docs/ARCHITECTURE.md). MPL-2.0 is allowed (file-level copyleft; rcodesign is MPL-2.0 but is
+# a separate binary, not a dependency).
+
+[graph]
+all-features = true
+
+[output]
+feature-depth = 1
+
+[advisories]
+version = 2
+yanked = "deny"
+# Add RUSTSEC ids here only with a comment explaining why the advisory does not apply.
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "MPL-2.0",
+    "Zlib",
+    "BSL-1.0",
+    "Unlicense",
+    "CDLA-Permissive-2.0",
+]
+
+[licenses.private]
+# Workspace crates are not published; they are still checked against `allow` above.
+ignore = false
+
+[bans]
+# Duplicate versions are common (windows-sys, tokio-tungstenite during upgrades): report, do not fail.
+multiple-versions = "warn"
+# Workspace path dependencies (macbox-* = { path = ... }) have no version requirement, and
+# cargo-deny exempts them via allow-wildcard-paths only for private crates (`publish = false`),
+# which the crate manifests do not set yet. Until they do, report wildcards instead of failing.
+wildcards = "warn"
+allow-wildcard-paths = true
+highlight = "all"
+deny = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

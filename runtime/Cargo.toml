@@ -1,0 +1,32 @@
+# macbox native runtime: runs Darwin (iOS/macOS) app binaries as ordinary Linux processes.
+# Separate workspace from the main macbox workspace on purpose (license separation, unsafe code isolation).
+[workspace]
+resolver = "2"
+members = [
+    "crates/macho",
+    "crates/loader",
+    "crates/libsystem",
+    "crates/objc",
+    "crates/compositor",
+    "crates/cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED-TBD"
+publish = false
+
+[workspace.dependencies]
+mrt-macho = { path = "crates/macho" }
+mrt-loader = { path = "crates/loader" }
+mrt-libsystem = { path = "crates/libsystem" }
+mrt-objc = { path = "crates/objc" }
+mrt-compositor = { path = "crates/compositor" }
+thiserror = "2"
+libc = "0.2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1"
+cc = "1"
+png = "0.17"

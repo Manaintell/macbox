@@ -1,0 +1,24 @@
+[package]
+name = "macbox-vphone"
+publish = false
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "macbox DeviceBackend for iOS running under vphone-linux QEMU (vphoned over vsock, QMP)"
+
+[dependencies]
+macbox-core.workspace = true
+macbox-wda.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+urlencoding.workspace = true
+libc = "0.2"
+# config.plist (XML or binary) romImages, read like run-vphone.sh:34-35 does with plistlib.
+plist = "1"
+
+[dev-dependencies]
+tempfile.workspace = true

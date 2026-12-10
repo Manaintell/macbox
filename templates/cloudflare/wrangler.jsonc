@@ -1,0 +1,34 @@
+// Cloudflare Worker + Sandbox container for macbox.
+// Shape from the Sandbox SDK "Get Started" page (containers / durable_objects / migrations) and
+// the containers limits page (instance types). Read 2026-12-10; check the current docs.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "macbox-sandbox",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "containers": [
+    {
+      "class_name": "Sandbox",
+      "image": "./Dockerfile",
+      // Largest predefined type: 4 vCPU, 12 GiB RAM, 20 GB disk. The macbox image must fit in
+      // the instance disk (image size <= disk), so keep WITH_VPHONE=0 for this template.
+      "instance_type": "standard-4",
+      "max_instances": 5
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "class_name": "Sandbox",
+        "name": "Sandbox"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "new_sqlite_classes": ["Sandbox"],
+      "tag": "v1"
+    }
+  ]
+}

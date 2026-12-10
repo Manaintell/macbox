@@ -1,0 +1,18 @@
+[package]
+name = "hello-mac-rs"
+version = "0.1.0"
+edition = "2021"
+description = "Tiny Rust binary for macbox's CargoMacos build path (osxcross + aarch64-apple-darwin)."
+license = "MIT OR Apache-2.0"
+publish = false
+
+# An empty [workspace] table makes this crate its own workspace root, so it is NOT a member of
+# the macbox workspace one directory up and `cargo build` here never touches it.
+[workspace]
+
+[[bin]]
+name = "hello-mac-rs"
+path = "src/main.rs"
+
+[profile.release]
+strip = true
