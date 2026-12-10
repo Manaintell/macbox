@@ -345,6 +345,9 @@ pub struct ViewArgs {
     /// Launch this bundle id before serving (electron: launched automatically after --install).
     #[arg(long, value_name = "ID")]
     pub launch: Option<String>,
+    /// Tokens and iframe embedding (`/embed`, docs/EMBED.md).
+    #[command(flatten)]
+    pub embed: crate::view::EmbedArgs,
 }
 
 /// `macbox serve`.

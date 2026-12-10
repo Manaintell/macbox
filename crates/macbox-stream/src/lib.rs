@@ -9,10 +9,12 @@
 //!   The interval adapts: unchanged frames (same content hash) and errors double it up to
 //!   `max_interval`; a changed frame or an input event resets it to `min_interval`. Each capture
 //!   is bounded by [`DEFAULT_SCREENSHOT_TIMEOUT`].
-//! - [`router`] serves `GET /` (embedded HTML viewer), `GET /frame`, `GET /mjpeg` and `GET /ws`.
+//! - [`router`] serves `GET /` (embedded HTML viewer), `GET /embed` (full-bleed viewer for
+//!   `<iframe>`s, see docs/EMBED.md), `GET /frame`, `GET /mjpeg` and `GET /ws`.
 //!   It has no authentication or browser protections: mount it behind your own auth, or use
 //!   [`guarded_router`] (Origin and loopback-Host checks against cross-site WebSocket
-//!   hijacking and DNS rebinding) when serving it directly.
+//!   hijacking and DNS rebinding) when serving it directly, or [`secured_router`] (adds
+//!   tokens, embedding origins and view-only access, [`EmbedConfig`]) for the internet.
 //!
 //! Frames are whatever the backend produces (vphoned: JPEG; WDA/simctl: PNG). No transcoding is
 //! done; `/mjpeg` emits PNG parts for PNG backends, whose browser support varies and is untested (see
@@ -27,13 +29,18 @@
 //! - the server pings every [`WS_PING_INTERVAL`] and closes idle peers after [`WS_IDLE_TIMEOUT`];
 //!   it closes with code 1011 once capture is fatal (see [`FAILURES_BEFORE_FATAL`]).
 
+mod embed;
 mod http;
 mod hub;
 mod input;
 
+pub use embed::{
+    validate_token, EmbedConfig, EmbedOrigins, DEFAULT_INPUT_BURST, DEFAULT_INPUT_RATE, MAX_FPS,
+    MAX_TOKEN_LEN, MIN_TOKEN_LEN,
+};
 pub use http::{
-    guarded_router, router, ViewerGuard, INPUT_TIMEOUT, MAX_WS_MESSAGE, MJPEG_BOUNDARY,
-    WS_IDLE_TIMEOUT, WS_PING_INTERVAL, WS_SEND_TIMEOUT,
+    guarded_router, router, secured_router, ViewerGuard, INPUT_TIMEOUT, MAX_WS_MESSAGE,
+    MJPEG_BOUNDARY, WS_IDLE_TIMEOUT, WS_PING_INTERVAL, WS_SEND_TIMEOUT,
 };
 pub use hub::{
     Frame, StreamConfig, StreamHealth, StreamHub, DEFAULT_SCREENSHOT_TIMEOUT,

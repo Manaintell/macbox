@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>macbox live screen</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+  #screen { position: absolute; left: 0; top: 0; width: 0; height: 0; outline: none; touch-action: none; image-rendering: auto; }
+  #screen.crisp { image-rendering: pixelated; }
+  #screen.interactive { cursor: default; }
+  #badge { position: absolute; top: 8px; right: 8px; padding: 3px 8px; border-radius: 10px;
+    font: 11px/1.4 system-ui, -apple-system, sans-serif; color: #fff; background: rgba(0,0,0,.55);
+    pointer-events: none; opacity: 0; transition: opacity .3s; }
+  #badge.on { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="0" height="0" tabindex="0" aria-label="live device screen"></canvas>
+<div id="badge" role="status" aria-live="polite"></div>
+<script>
+(() => {
+  'use strict';
+  const canvas = document.getElementById('screen');
+  const ctx = canvas.getContext('2d');
+  const badge = document.getElementById('badge');
+  const params = new URLSearchParams(location.search);
+  const interactive = params.get('interactive') !== '0';
+  const fit = params.get('fit') === 'cover' ? 'cover' : 'contain';
+  const qs = parseFloat(params.get('scale'));
+  const scale = Number.isFinite(qs) && qs > 0 ? qs : 1; // screenshot pixels per device point
+  const token = params.get('token');
+  const fps = parseFloat(params.get('fps'));
+
+  // Sibling "ws" of this page, so the page works when the router is nested under a prefix.
+  const base = location.pathname.replace(/[^/]*$/, '');
+  const q = new URLSearchParams();
+  if (token) q.set('token', token);
+  if (Number.isFinite(fps) && fps > 0) q.set('fps', String(fps));
+  const wsUrl = (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + base + 'ws' +
+    (q.toString() ? '?' + q.toString() : '');
+
+  let ws = null, retryMs = 1000, pending = null, decoding = false, gotFrame = false;
+  let lastReady = '';
+
+  function setBadge(text) { badge.textContent = text || ''; badge.classList.toggle('on', !!text); }
+
+  // Fit the canvas (image pixels) into the window: contain = letterbox, cover = crop.
+  function layout() {
+    const w = canvas.width, h = canvas.height;
+    if (!w || !h) return;
+    const W = window.innerWidth, H = window.innerHeight;
+    const s = fit === 'cover' ? Math.max(W / w, H / h) : Math.min(W / w, H / h);
+    const cw = w * s, ch = h * s;
+    canvas.style.width = cw + 'px';
+    canvas.style.height = ch + 'px';
+    canvas.style.left = ((W - cw) / 2) + 'px';
+    canvas.style.top = ((H - ch) / 2) + 'px';
+    // Nearest-neighbour only when blowing pixels up a lot; smooth otherwise.
+    canvas.classList.toggle('crisp', s * (window.devicePixelRatio || 1) >= 2);
+  }
+  window.addEventListener('resize', layout);
+
+  function post(msg) {
+    if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*');
+  }
+  function announce() {
+    const width = Math.round(canvas.width / scale * 10) / 10;
+    const height = Math.round(canvas.height / scale * 10) / 10;
+    const key = width + 'x' + height;
+    if (key === lastReady) return;
+    lastReady = key;
+    post({ type: 'macbox:ready', width, height, interactive });
+  }
+
+  function drawNext() {
+    if (!pending) { decoding = false; return; }
+    decoding = true;
+    const job = pending; pending = null;
+    const url = URL.createObjectURL(job);
+    const img = new Image();
+    img.onload = () => {
+      if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
+        canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+        layout();
+      }
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      if (!gotFrame) { gotFrame = true; setBadge(''); }
+      announce();
+      drawNext();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); drawNext(); };
+    img.src = url;
+  }
+
+  function onFrame(buf) {
+    if (buf.byteLength < 16) return;
+    const bytes = new Uint8Array(buf, 16);
+    pending = new Blob([bytes], { type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg' });
+    if (!decoding) drawNext();
+  }
+
+  function connect() {
+    if (!gotFrame) setBadge('connecting…');
+    ws = new WebSocket(wsUrl);
+    ws.binaryType = 'arraybuffer';
+    ws.onmessage = (ev) => {
+      if (typeof ev.data === 'string') {
+        try { const r = JSON.parse(ev.data); if (!r.ok) console.debug('macbox input:', r.error); } catch (e) { /* ignore */ }
+        return;
+      }
+      if (retryMs !== 1000) { retryMs = 1000; setBadge(''); }
+      onFrame(ev.data);
+    };
+    ws.onclose = () => {
+      setBadge('reconnecting…');
+      post({ type: 'macbox:disconnected' });
+      setTimeout(connect, retryMs);
+      retryMs = Math.min(retryMs * 2, 15000);
+    };
+  }
+
+  function send(obj) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    ws.send(JSON.stringify(obj));
+    return true;
+  }
+
+  // Client position -> device point. getBoundingClientRect covers letterbox and crop offsets.
+  function toPoint(clientX, clientY, clamp) {
+    const r = canvas.getBoundingClientRect();
+    if (!canvas.width || !r.width || !r.height) return null;
+    let px = (clientX - r.left) * canvas.width / r.width;
+    let py = (clientY - r.top) * canvas.height / r.height;
+    if (clamp) {
+      px = Math.min(Math.max(px, 0), canvas.width - 1);
+      py = Math.min(Math.max(py, 0), canvas.height - 1);
+    } else if (px < 0 || py < 0 || px >= canvas.width || py >= canvas.height) {
+      return null;
+    }
+    const round = (v) => Math.round(v * 10) / 10;
+    return { x: round(px / scale), y: round(py / scale), cx: clientX, cy: clientY };
+  }
+
+  if (interactive) {
+    canvas.classList.add('interactive');
+    canvas.setAttribute('aria-label', 'live device screen; click to focus, then click, drag, scroll and type');
+
+    let down = null;
+    canvas.addEventListener('pointerdown', (ev) => {
+      canvas.focus({ preventScroll: true });
+      if (ev.button !== 0) return;
+      const p = toPoint(ev.clientX, ev.clientY, false); if (!p) return;
+      down = { p, t: performance.now() };
+      canvas.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+    });
+    canvas.addEventListener('pointerup', (ev) => {
+      if (!down) return;
+      const start = down; down = null;
+      const p = toPoint(ev.clientX, ev.clientY, true); if (!p) return;
+      flushText();
+      if (Math.hypot(p.cx - start.p.cx, p.cy - start.p.cy) < 6) {
+        send({ type: 'tap', x: start.p.x, y: start.p.y });
+      } else {
+        const d = Math.min(10, Math.max(0.05, (performance.now() - start.t) / 1000));
+        send({ type: 'swipe', x1: start.p.x, y1: start.p.y, x2: p.x, y2: p.y, duration: Math.round(d * 100) / 100 });
+      }
+    });
+    canvas.addEventListener('pointercancel', () => { down = null; });
+    canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+
+    // Wheel: there is no scroll event, so a scroll becomes a swipe (touch semantics: content
+    // follows the finger). Accumulated and sent once the wheel pauses.
+    let wheel = null;
+    canvas.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      const p = toPoint(ev.clientX, ev.clientY, false); if (!p) return;
+      const unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? window.innerHeight : 1;
+      if (!wheel) wheel = { p, dx: 0, dy: 0, timer: 0 };
+      wheel.dx += ev.deltaX * unit; wheel.dy += ev.deltaY * unit;
+      clearTimeout(wheel.timer);
+      wheel.timer = setTimeout(() => {
+        const w = wheel; wheel = null;
+        const r = canvas.getBoundingClientRect();
+        const k = canvas.width / r.width / scale; // CSS px -> device points
+        const maxX = canvas.width / scale - 1, maxY = canvas.height / scale - 1;
+        const clamp = (v, m) => Math.round(Math.min(Math.max(v, 0), m) * 10) / 10;
+        const x2 = clamp(w.p.x - w.dx * k, maxX), y2 = clamp(w.p.y - w.dy * k, maxY);
+        if (Math.hypot(x2 - w.p.x, y2 - w.p.y) < 1) return;
+        flushText();
+        send({ type: 'swipe', x1: w.p.x, y1: w.p.y, x2, y2, duration: 0.2 });
+      }, 120);
+    }, { passive: false });
+
+    // Keyboard (canvas has focus after a click): printable keys are batched into "text";
+    // editing and navigation keys become "button" events with the backend's key names.
+    const KEYS = { Enter: 'return', Backspace: 'backspace', Tab: 'tab', Escape: 'escape', Delete: 'delete',
+      ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', PageUp: 'page-up', PageDown: 'page-down' };
+    let textBuf = '', textTimer = 0;
+    function flushText() {
+      clearTimeout(textTimer); textTimer = 0;
+      if (!textBuf) return;
+      const t = textBuf; textBuf = '';
+      send({ type: 'text', text: t });
+    }
+    canvas.addEventListener('keydown', (ev) => {
+      if (ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (ev.key.length === 1) {
+        textBuf += ev.key;
+        if (textBuf.length >= 512) flushText();
+        else if (!textTimer) textTimer = setTimeout(flushText, 60);
+        ev.preventDefault();
+      } else if (KEYS[ev.key]) {
+        flushText();
+        send({ type: 'button', name: KEYS[ev.key] });
+        ev.preventDefault();
+      }
+    });
+    canvas.addEventListener('paste', (ev) => {
+      const t = ev.clipboardData && ev.clipboardData.getData('text/plain');
+      if (t) { flushText(); send({ type: 'text', text: t.slice(0, 4096) }); }
+      ev.preventDefault();
+    });
+  }
+
+  // The parent page may tap in device points (same units as macbox:ready's width/height).
+  window.addEventListener('message', (ev) => {
+    if (ev.source !== window.parent || window.parent === window) return;
+    const m = ev.data;
+    if (!m || typeof m !== 'object' || m.type !== 'macbox:tap' || !interactive) return;
+    const x = Number(m.x), y = Number(m.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0) return;
+    send({ type: 'tap', x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+  });
+
+  connect();
+})();
+</script>
+</body>
+</html>

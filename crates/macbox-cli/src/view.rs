@@ -8,6 +8,10 @@
 //! rebinding) get 403. `--allow-remote` drops the loopback-Host rule (a proxy or tunnel serves
 //! it under another name), but the Origin rule stays: the proxy must forward the browser's
 //! `Host` header unchanged (nginx: `proxy_set_header Host $host;`).
+//!
+//! With `--token` (or `MACBOX_VIEW_TOKEN`) every route needs the token and non-loopback
+//! addresses are allowed without `--allow-remote`; `--embed-origins` lists the sites that may
+//! put `/embed` in an `<iframe>` (docs/EMBED.md). This uses [`macbox_stream::secured_router`].
 
 use std::io::Write as _;
 use std::net::SocketAddr;
@@ -21,10 +25,60 @@ use serde_json::json;
 use crate::cli::ViewArgs;
 use crate::commands::{infer_platform_opt, Outcome};
 
-/// Refuse a non-loopback address unless explicitly allowed: `/ws` accepts device input.
-pub fn check_listen(addr: SocketAddr, allow_remote: bool) -> Result<(), Error> {
-    if addr.ip().is_loopback() || allow_remote {
-        if !addr.ip().is_loopback() {
+/// `macbox view` options for tokens and iframe embedding (flattened into `ViewArgs`).
+#[derive(Debug, Clone, Default, clap::Args)]
+pub struct EmbedArgs {
+    /// Require this token (16+ URL-safe characters) on every request, as `?token=` or
+    /// `Authorization: Bearer`. Allows a non-loopback --listen without --allow-remote.
+    #[arg(
+        long,
+        env = "MACBOX_VIEW_TOKEN",
+        hide_env_values = true,
+        value_name = "TOKEN"
+    )]
+    pub token: Option<String>,
+    /// A second, view-only token: frames yes, input events refused by the server.
+    #[arg(
+        long,
+        env = "MACBOX_VIEW_ONLY_TOKEN",
+        hide_env_values = true,
+        value_name = "TOKEN"
+    )]
+    pub view_token: Option<String>,
+    /// Sites allowed to embed `/embed` in an iframe (CSP frame-ancestors) and to open `/ws`:
+    /// comma-separated `https://host[:port]`, or `*` for any site (needs --token).
+    #[arg(long, value_name = "ORIGINS")]
+    pub embed_origins: Option<String>,
+}
+
+impl EmbedArgs {
+    /// The stream-side configuration; validates tokens and origins.
+    pub fn config(&self) -> Result<macbox_stream::EmbedConfig, Error> {
+        let origins =
+            macbox_stream::EmbedOrigins::parse(self.embed_origins.as_deref().unwrap_or(""))
+                .map_err(|e| Error::Config(format!("--embed-origins: {e}")))?;
+        let cfg = macbox_stream::EmbedConfig {
+            token: self.token.clone().filter(|t| !t.is_empty()),
+            view_token: self.view_token.clone().filter(|t| !t.is_empty()),
+            origins,
+            ..Default::default()
+        };
+        cfg.validate()
+            .map_err(|e| Error::Config(format!("--token/--view-token: {e}")))?;
+        if cfg.origins == macbox_stream::EmbedOrigins::Any && !cfg.requires_token() {
+            return Err(Error::Config(
+                "--embed-origins '*' lets any web site drive the device; it needs --token".into(),
+            ));
+        }
+        Ok(cfg)
+    }
+}
+
+/// Refuse a non-loopback address unless explicitly allowed or token-protected: `/ws` accepts
+/// device input.
+pub fn check_listen(addr: SocketAddr, allow_remote: bool, has_token: bool) -> Result<(), Error> {
+    if addr.ip().is_loopback() || allow_remote || has_token {
+        if !addr.ip().is_loopback() && !has_token {
             tracing::warn!(
                 %addr,
                 "the viewer has no authentication and accepts device input; anyone who can reach this address controls the device"
@@ -36,7 +90,7 @@ pub fn check_listen(addr: SocketAddr, allow_remote: bool) -> Result<(), Error> {
         "refusing to serve the viewer on {addr}: it has no authentication and accepts device input. \
          Use a loopback address (127.0.0.1) or pass --allow-remote behind an authenticating proxy \
          that forwards the original Host header (browser requests whose Origin does not match \
-         Host are refused) \
+         Host are refused), or set --token \
          (or use `macbox serve`, which has tokens)"
     )))
 }
@@ -74,7 +128,9 @@ pub async fn view(
     args: &ViewArgs,
     json_out: bool,
 ) -> anyhow::Result<Outcome> {
-    check_listen(args.listen, args.allow_remote)?;
+    let embed = args.embed.config()?;
+    let has_token = embed.requires_token();
+    check_listen(args.listen, args.allow_remote, has_token)?;
     prepare(backend.as_ref(), args).await?;
     let name = backend.name().to_string();
     let hub = Arc::new(StreamHub::new(backend, StreamConfig::default()));
@@ -82,10 +138,13 @@ pub async fn view(
     // the device through /ws) and, on loopback, DNS-rebound Host names.
     // `--allow-remote` means "reachable through something else" (a proxy or tunnel), whose
     // public Host name is then legitimately not a loopback name.
+    // A token also defeats DNS rebinding (the attacker cannot know it), so with one the
+    // loopback-Host rule is dropped and a proxy/tunnel may serve it under any name.
     let guard = macbox_stream::ViewerGuard {
-        loopback_host_only: args.listen.ip().is_loopback() && !args.allow_remote,
+        loopback_host_only: args.listen.ip().is_loopback() && !args.allow_remote && !has_token,
     };
-    let app = macbox_stream::guarded_router(hub, guard);
+    let app = macbox_stream::secured_router(hub, guard, embed)
+        .map_err(|e| Error::Config(format!("viewer: {e}")))?;
     let listener = tokio::net::TcpListener::bind(args.listen)
         .await
         .map_err(|e| {
@@ -93,6 +152,12 @@ pub async fn view(
         })?;
     let addr = listener.local_addr().map_err(Error::Io)?;
     let url = format!("http://{addr}/");
+    // The token itself is never printed.
+    let embed_url = if has_token {
+        format!("http://{addr}/embed?token=<TOKEN>")
+    } else {
+        format!("http://{addr}/embed")
+    };
     {
         // Printed now (the command only returns at shutdown), so scripts can read the URL.
         let mut out = std::io::stdout().lock();
@@ -100,10 +165,14 @@ pub async fn view(
             let _ = writeln!(
                 out,
                 "{}",
-                json!({"url": url, "backend": name, "listen": addr})
+                json!({"url": url, "embed_url": embed_url, "backend": name, "listen": addr, "token_required": has_token})
             );
         } else {
             let _ = writeln!(out, "viewing {name} at {url} (Ctrl-C to stop)");
+            let _ = writeln!(
+                out,
+                "embed: <iframe src=\"{embed_url}\" style=\"border:0;width:100%;aspect-ratio:16/10\"></iframe>"
+            );
         }
         let _ = out.flush();
     }
@@ -171,10 +240,83 @@ mod tests {
         let lo: SocketAddr = "127.0.0.1:7701".parse().unwrap();
         let lo6: SocketAddr = "[::1]:7701".parse().unwrap();
         let any: SocketAddr = "0.0.0.0:7701".parse().unwrap();
-        assert!(check_listen(lo, false).is_ok());
-        assert!(check_listen(lo6, false).is_ok());
-        assert!(matches!(check_listen(any, false), Err(Error::Config(_))));
-        assert!(check_listen(any, true).is_ok());
+        assert!(check_listen(lo, false, false).is_ok());
+        assert!(check_listen(lo6, false, false).is_ok());
+        assert!(matches!(
+            check_listen(any, false, false),
+            Err(Error::Config(_))
+        ));
+        assert!(check_listen(any, true, false).is_ok());
+        assert!(check_listen(any, false, true).is_ok());
+    }
+
+    #[test]
+    fn embed_flags_parse() {
+        use clap::Parser as _;
+        #[derive(clap::Parser)]
+        struct W {
+            #[command(flatten)]
+            e: EmbedArgs,
+        }
+        let w = W::try_parse_from([
+            "x",
+            "--token",
+            "0123456789abcdef0123",
+            "--view-token",
+            "view-0123456789abcdef",
+            "--embed-origins",
+            "*",
+        ])
+        .unwrap();
+        assert_eq!(w.e.token.as_deref(), Some("0123456789abcdef0123"));
+        assert_eq!(w.e.view_token.as_deref(), Some("view-0123456789abcdef"));
+        let cfg = w.e.config().unwrap();
+        assert_eq!(cfg.origins, macbox_stream::EmbedOrigins::Any);
+        let w = W::try_parse_from(["x", "--embed-origins", "https://a.com,https://b.com:8443"])
+            .unwrap();
+        assert_eq!(
+            w.e.config().unwrap().origins,
+            macbox_stream::EmbedOrigins::List(vec![
+                "https://a.com".into(),
+                "https://b.com:8443".into()
+            ])
+        );
+    }
+
+    #[test]
+    fn embed_args_validate() {
+        let ok = EmbedArgs {
+            token: Some("0123456789abcdef0123".into()),
+            view_token: None,
+            embed_origins: Some("*".into()),
+        };
+        let cfg = ok.config().unwrap();
+        assert!(cfg.requires_token());
+        assert_eq!(cfg.origins, macbox_stream::EmbedOrigins::Any);
+        // '*' without a token is refused.
+        let open = EmbedArgs {
+            embed_origins: Some("*".into()),
+            ..Default::default()
+        };
+        assert!(open.config().is_err());
+        // A list without a token is fine (trusted sites, loopback).
+        let list = EmbedArgs {
+            embed_origins: Some("https://a.com,https://b.com".into()),
+            ..Default::default()
+        };
+        assert!(!list.config().unwrap().requires_token());
+        for bad in [
+            EmbedArgs {
+                token: Some("short".into()),
+                ..Default::default()
+            },
+            EmbedArgs {
+                embed_origins: Some("https://a.com; script-src *".into()),
+                ..Default::default()
+            },
+        ] {
+            assert!(matches!(bad.config(), Err(Error::Config(_))));
+        }
     }
 
     /// Serves a fixed 1x1 PNG-ish frame forever.

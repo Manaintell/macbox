@@ -50,7 +50,9 @@
 
   // Resolve "ws" relative to the page so the viewer works when the router is nested.
   const base = location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';
-  const wsUrl = (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + base + 'ws';
+  const token = params.get('token');
+  const wsUrl = (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + base + 'ws' +
+    (token ? '?token=' + encodeURIComponent(token) : '');
 
   let ws = null, retryMs = 1000, seq = 0, frames = 0, fps = 0, lastFpsAt = performance.now();
   let pending = null, decoding = false, sentAt = [];

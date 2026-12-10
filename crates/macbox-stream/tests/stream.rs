@@ -11,7 +11,10 @@ use macbox_core::{
     Artifact, BackendStatus, DeviceBackend, Error, ImageFormat, LogLine, LogQuery, Platform, Point,
     Result, Screenshot, Swipe, UiNode,
 };
-use macbox_stream::{router, InputReply, StreamConfig, StreamHub};
+use macbox_stream::{
+    router, secured_router, EmbedConfig, EmbedOrigins, InputReply, StreamConfig, StreamHub,
+    ViewerGuard,
+};
 use tokio_tungstenite::tungstenite::Message;
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(20);
@@ -843,4 +846,368 @@ async fn guarded_viewer_refuses_cross_site_ws_and_rebound_host() {
         );
     })
     .await;
+}
+
+// ------------------------------------------------------------------------- secured_router (embed)
+
+const TOKEN: &str = "full-token-0123456789abcdef";
+const VIEW_TOKEN: &str = "view-token-0123456789abcdef";
+
+async fn serve_secured(hub: Arc<StreamHub>, cfg: EmbedConfig) -> SocketAddr {
+    let app = secured_router(
+        hub,
+        ViewerGuard {
+            loopback_host_only: true,
+        },
+        cfg,
+    )
+    .expect("valid config");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    addr
+}
+
+fn embed_cfg() -> EmbedConfig {
+    EmbedConfig {
+        token: Some(TOKEN.into()),
+        view_token: Some(VIEW_TOKEN.into()),
+        origins: EmbedOrigins::parse("https://parent.example, http://localhost:3000").unwrap(),
+        ..Default::default()
+    }
+}
+
+async fn ws_connect_req(
+    url: &str,
+    headers: &[(&str, &str)],
+) -> std::result::Result<Ws, tokio_tungstenite::tungstenite::Error> {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    let mut req = url.into_client_request().unwrap();
+    for (k, v) in headers {
+        req.headers_mut().insert(
+            tokio_tungstenite::tungstenite::http::HeaderName::from_bytes(k.as_bytes()).unwrap(),
+            v.parse().unwrap(),
+        );
+    }
+    tokio_tungstenite::connect_async(req)
+        .await
+        .map(|(ws, _)| ws)
+}
+
+fn ws_status(r: std::result::Result<Ws, tokio_tungstenite::tungstenite::Error>) -> u16 {
+    match r {
+        Err(tokio_tungstenite::tungstenite::Error::Http(resp)) => resp.status().as_u16(),
+        Err(e) => panic!("unexpected error {e}"),
+        Ok(_) => 101,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn embed_page_headers_allow_only_configured_ancestors() {
+    within(async {
+        let fake = Fake::new(Mode::ChangingPng);
+        let addr = serve_secured(hub_with(&fake, fast_cfg()), embed_cfg()).await;
+        let c = client();
+        let r = c
+            .get(format!("http://{addr}/embed?token={TOKEN}&interactive=0"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 200);
+        let h = r.headers().clone();
+        let csp = h["content-security-policy"].to_str().unwrap().to_string();
+        assert!(
+            csp.ends_with("frame-ancestors 'self' https://parent.example http://localhost:3000"),
+            "{csp}"
+        );
+        assert!(
+            h.get("x-frame-options").is_none(),
+            "/embed must be frameable"
+        );
+        assert_eq!(h["referrer-policy"], "no-referrer");
+        assert_eq!(h["cache-control"], "no-store");
+        let body = r.text().await.unwrap();
+        assert!(body.contains("<canvas") && body.contains("macbox:ready"));
+
+        // The full viewer is never frameable.
+        let r = c
+            .get(format!("http://{addr}/"))
+            .bearer_auth(TOKEN)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 200);
+        assert_eq!(r.headers()["x-frame-options"], "DENY");
+        assert!(r.headers()["content-security-policy"]
+            .to_str()
+            .unwrap()
+            .contains("frame-ancestors 'none'"));
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn plain_router_embed_is_same_origin_framing_only() {
+    within(async {
+        let fake = Fake::new(Mode::ChangingPng);
+        let addr = serve(hub_with(&fake, fast_cfg())).await;
+        let r = client()
+            .get(format!("http://{addr}/embed"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 200);
+        assert!(r.headers()["content-security-policy"]
+            .to_str()
+            .unwrap()
+            .ends_with("frame-ancestors 'self'"));
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn token_required_on_every_route() {
+    within(async {
+        let fake = Fake::new(Mode::ChangingPng);
+        let addr = serve_secured(hub_with(&fake, fast_cfg()), embed_cfg()).await;
+        let c = client();
+        for path in ["/", "/embed", "/frame", "/mjpeg", "/ws"] {
+            for suffix in [
+                String::new(),
+                "?token=wrong-token-0123456789abcdef".to_string(),
+                format!("?token={}", &TOKEN[..TOKEN.len() - 1]),
+                "?token=".to_string(),
+            ] {
+                let r = c
+                    .get(format!("http://{addr}{path}{suffix}"))
+                    .send()
+                    .await
+                    .unwrap();
+                assert_eq!(r.status(), 401, "{path}{suffix}");
+                assert_eq!(r.headers()["www-authenticate"], "Bearer");
+                let body = r.text().await.unwrap();
+                assert!(!body.contains(TOKEN));
+            }
+            let r = c
+                .get(format!("http://{addr}{path}"))
+                .header("authorization", "Bearer nope-nope-nope-nope-nope")
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(r.status(), 401, "{path} bad bearer");
+        }
+        // Query token and bearer header both work.
+        let r = c
+            .get(format!("http://{addr}/frame?token={TOKEN}"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 200);
+        let r = c
+            .get(format!("http://{addr}/frame"))
+            .bearer_auth(VIEW_TOKEN)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 200);
+        assert_eq!(
+            ws_status(ws_connect_req(&format!("ws://{addr}/ws"), &[]).await),
+            401
+        );
+        assert_eq!(
+            ws_status(ws_connect_req(&format!("ws://{addr}/ws?token=x"), &[]).await),
+            401
+        );
+        let mut ws = ws_connect_req(&format!("ws://{addr}/ws?token={TOKEN}"), &[])
+            .await
+            .unwrap();
+        assert!(!next_binary(&mut ws).await.is_empty());
+        let auth = format!("Bearer {TOKEN}");
+        let mut ws = ws_connect_req(&format!("ws://{addr}/ws"), &[("authorization", &auth)])
+            .await
+            .unwrap();
+        assert!(!next_binary(&mut ws).await.is_empty());
+        assert!(fake.calls().is_empty());
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ws_origin_accepts_self_and_embed_origins_only() {
+    within(async {
+        let fake = Fake::new(Mode::ChangingPng);
+        let addr = serve_secured(hub_with(&fake, fast_cfg()), embed_cfg()).await;
+        let url = format!("ws://{addr}/ws?token={TOKEN}");
+        let own = format!("http://{addr}");
+        for ok in [
+            own.as_str(),
+            "https://parent.example",
+            "http://localhost:3000",
+        ] {
+            let mut ws = ws_connect_req(&url, &[("origin", ok)])
+                .await
+                .unwrap_or_else(|e| panic!("{ok} refused: {e}"));
+            assert!(!next_binary(&mut ws).await.is_empty());
+        }
+        for bad in [
+            "https://evil.example",
+            "http://parent.example",
+            "https://parent.example.evil",
+            "null",
+        ] {
+            assert_eq!(
+                ws_status(ws_connect_req(&url, &[("origin", bad)]).await),
+                403,
+                "{bad}"
+            );
+        }
+        // With '*', any origin may connect (the token still applies).
+        let any = EmbedConfig {
+            token: Some(TOKEN.into()),
+            origins: EmbedOrigins::Any,
+            ..Default::default()
+        };
+        let addr2 = serve_secured(hub_with(&fake, fast_cfg()), any).await;
+        let mut ws = ws_connect_req(
+            &format!("ws://{addr2}/ws?token={TOKEN}"),
+            &[("origin", "https://evil.example")],
+        )
+        .await
+        .unwrap();
+        assert!(!next_binary(&mut ws).await.is_empty());
+        assert_eq!(
+            ws_status(
+                ws_connect_req(
+                    &format!("ws://{addr2}/ws"),
+                    &[("origin", "https://evil.example")]
+                )
+                .await
+            ),
+            401
+        );
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn view_only_token_gets_frames_but_no_input() {
+    within(async {
+        let fake = Fake::new(Mode::ChangingPng);
+        let addr = serve_secured(hub_with(&fake, fast_cfg()), embed_cfg()).await;
+        let mut ws = ws_connect_req(&format!("ws://{addr}/ws?token={VIEW_TOKEN}"), &[])
+            .await
+            .unwrap();
+        assert!(!next_binary(&mut ws).await.is_empty());
+        for ev in [
+            r#"{"type":"tap","x":1,"y":2}"#,
+            r#"{"type":"text","text":"x"}"#,
+        ] {
+            ws.send(Message::Text(ev.into())).await.unwrap();
+            let r = next_reply(&mut ws).await;
+            assert!(!r.ok);
+            assert!(r.error.unwrap().contains("view-only"));
+        }
+        assert!(fake.calls().is_empty());
+        // The full token on the same server can tap.
+        let mut ws = ws_connect_req(&format!("ws://{addr}/ws?token={TOKEN}"), &[])
+            .await
+            .unwrap();
+        ws.send(Message::Text(r#"{"type":"tap","x":1,"y":2}"#.into()))
+            .await
+            .unwrap();
+        assert!(next_reply(&mut ws).await.ok);
+        assert_eq!(fake.calls(), vec![Call::Tap(Point { x: 1.0, y: 2.0 })]);
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn input_is_rate_limited_per_connection() {
+    within(async {
+        let fake = Fake::new(Mode::ChangingPng);
+        let cfg = EmbedConfig {
+            token: Some(TOKEN.into()),
+            input_rate: 0.5,
+            input_burst: 3.0,
+            ..Default::default()
+        };
+        let addr = serve_secured(hub_with(&fake, fast_cfg()), cfg).await;
+        let mut ws = ws_connect_req(&format!("ws://{addr}/ws?token={TOKEN}"), &[])
+            .await
+            .unwrap();
+        for _ in 0..6 {
+            ws.send(Message::Text(r#"{"type":"tap","x":1,"y":2}"#.into()))
+                .await
+                .unwrap();
+        }
+        let mut oks = 0;
+        let mut limited = 0;
+        for _ in 0..6 {
+            let r = next_reply(&mut ws).await;
+            if r.ok {
+                oks += 1;
+            } else {
+                assert!(r.error.unwrap().contains("rate limited"));
+                limited += 1;
+            }
+        }
+        assert_eq!((oks, limited), (3, 3));
+        assert_eq!(fake.calls().len(), 3);
+        // A new connection has its own bucket.
+        let mut ws2 = ws_connect_req(&format!("ws://{addr}/ws?token={TOKEN}"), &[])
+            .await
+            .unwrap();
+        ws2.send(Message::Text(r#"{"type":"tap","x":1,"y":2}"#.into()))
+            .await
+            .unwrap();
+        assert!(next_reply(&mut ws2).await.ok);
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ws_fps_cap_limits_frame_rate() {
+    within(async {
+        let fake = Fake::new(Mode::ChangingPng);
+        let cfg = StreamConfig {
+            min_interval: Duration::from_millis(10),
+            max_interval: Duration::from_millis(10),
+            idle_stop_after: Duration::from_secs(5),
+        };
+        let addr = serve(hub_with(&fake, cfg)).await;
+        let count = |url: String| async move {
+            let (mut ws, _) = tokio_tungstenite::connect_async(url).await.unwrap();
+            let start = tokio::time::Instant::now();
+            let mut n = 0u32;
+            while start.elapsed() < Duration::from_millis(1500) {
+                match tokio::time::timeout(Duration::from_millis(200), ws.next()).await {
+                    Ok(Some(Ok(Message::Binary(_)))) => n += 1,
+                    Ok(Some(Ok(_))) | Err(_) => {}
+                    Ok(other) => panic!("unexpected {other:?}"),
+                }
+            }
+            n
+        };
+        let capped = count(format!("ws://{addr}/ws?fps=4")).await;
+        let free = count(format!("ws://{addr}/ws")).await;
+        assert!(
+            (3..=8).contains(&capped),
+            "fps=4 sent {capped} frames in 1.5 s"
+        );
+        assert!(free > capped * 2, "uncapped {free} vs capped {capped}");
+    })
+    .await;
+}
+
+#[test]
+fn secured_router_rejects_bad_config() {
+    let fake = Fake::new(Mode::Static);
+    let hub = hub_with(&fake, fast_cfg());
+    let bad = EmbedConfig {
+        token: Some("short".into()),
+        ..Default::default()
+    };
+    assert!(secured_router(hub, ViewerGuard::default(), bad).is_err());
 }
