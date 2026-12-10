@@ -22,7 +22,6 @@ members = [
 version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
-rust-version = "1.80"
 
 [workspace.dependencies]
 macbox-core = { path = "crates/macbox-core" }
@@ -61,7 +60,6 @@ axum = { version = "0.8", features = ["ws", "macros"] }
 tokio-tungstenite = "0.28"
 futures-util = "0.3"
 uuid = { version = "1", features = ["v4", "serde"] }
-tower-http = { version = "0.6", features = ["trace", "limit", "timeout", "request-id"] }
 libc = "0.2"
 
 # Keep build output small: agents and sandboxes have limited disk.

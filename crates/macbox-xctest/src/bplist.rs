@@ -404,8 +404,10 @@ impl<'a> Reader<'a> {
                 let bytes =
                     self.slice(start, len.checked_mul(2).ok_or_else(|| bad("overflow"))?)?;
                 let units: Vec<u16> = bytes
-                    .chunks_exact(2)
-                    .map(|c| u16::from_be_bytes([c[0], c[1]]))
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|c| u16::from_be_bytes(*c))
                     .collect();
                 Plist::String(String::from_utf16(&units).map_err(|_| bad("invalid UTF-16"))?)
             }
