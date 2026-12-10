@@ -1,0 +1,233 @@
+{
+  "_comment": "Apple font family names -> open substitutes, first = preferred. Source of truth for conf/20-macbox-apple-font-map.conf (gen-conf.py). 'why' is the justification; measured width errors are in ../README.md.",
+  "groups": [
+    {
+      "apple": [
+        "SF Pro",
+        "SF Pro Text",
+        "San Francisco",
+        ".AppleSystemUIFont",
+        ".SF NS",
+        ".SF NS Text",
+        ".SF UI",
+        ".SF UI Text",
+        "SF UI Text",
+        "SF Compact",
+        "SF Compact Text",
+        "system-ui",
+        "-apple-system",
+        "SFProText",
+        "SFPro",
+        "SFUIText"
+      ],
+      "subst": [
+        "Inter",
+        "Liberation Sans",
+        "DejaVu Sans"
+      ],
+      "why": "No metric clone of SF Pro exists. Inter is a neo-grotesque UI face of the same genre (large x-height, tabular figures, 9 weights). Measured same-engine (CoreText): Inter is +5.3% wider than SF Pro Text at 17 pt and +10.1% at 40 pt; Liberation Sans is closer in width (-1.2% / +3.3%) but looks like Arial, so it is the second choice."
+    },
+    {
+      "apple": [
+        "SF Pro Display",
+        ".SF NS Display",
+        ".SF UI Display",
+        "SF UI Display",
+        "SF Compact Display",
+        "SFProDisplay",
+        "SFUIDisplay"
+      ],
+      "subst": [
+        "Inter Display",
+        "Inter",
+        "Liberation Sans"
+      ],
+      "why": "SF Pro Display (the optical size used at 20 pt and up) -> Inter Display: measured +0.7% mean width error at 40 pt (Inter: +10.1%)."
+    },
+    {
+      "apple": [
+        "SF Pro Rounded",
+        "SF Compact Rounded",
+        ".AppleSystemUIFontRounded",
+        "SFProRounded"
+      ],
+      "subst": [
+        "Inter",
+        "Nunito"
+      ],
+      "why": "No rounded open face matches SF Pro Rounded's metrics: the look-alike Nunito measured +5.9% width and +15.8% line height through Darling's AppKit, Inter +6.3% width (17 pt) and +2.7% line height, so Inter is first."
+    },
+    {
+      "apple": [
+        "SF Mono",
+        ".AppleSystemUIFontMonospaced",
+        "SFMono"
+      ],
+      "subst": [
+        "DejaVu Sans Mono",
+        "JetBrains Mono",
+        "Liberation Mono"
+      ],
+      "why": "Monospace: only the advance matters for width. SF Mono's advance is 0.618 em; DejaVu Sans Mono, JetBrains Mono and Liberation Mono are 0.600-0.602 em (measured -2.9% width for all three). DejaVu Sans Mono is first because its line height matches (-1.2% through Darling's AppKit, JetBrains Mono +12.1%)."
+    },
+    {
+      "apple": [
+        "Menlo"
+      ],
+      "subst": [
+        "DejaVu Sans Mono",
+        "JetBrains Mono",
+        "Liberation Mono"
+      ],
+      "why": "Menlo is Apple's derivative of Bitstream Vera Sans Mono, which DejaVu Sans Mono also extends: same 1233/2048 em advance and near-identical shapes."
+    },
+    {
+      "apple": [
+        "Monaco"
+      ],
+      "subst": [
+        "JetBrains Mono",
+        "DejaVu Sans Mono",
+        "Liberation Mono"
+      ],
+      "why": "Monaco's advance is 0.600 em like JetBrains Mono (measured 0.0% width, -1.0% line height)."
+    },
+    {
+      "apple": [
+        "New York",
+        ".AppleSystemUIFontSerif",
+        "NewYork",
+        "New York Small",
+        "New York Medium",
+        "New York Large",
+        "New York Extra Large"
+      ],
+      "subst": [
+        "Gelasio",
+        "Liberation Serif"
+      ],
+      "why": "No clone of New York exists. Gelasio (Georgia metrics), a contemporary transitional serif: measured +2.9% mean width error (Liberation Serif -4.8%)."
+    },
+    {
+      "apple": [
+        "Times New Roman",
+        "Times",
+        "TimesNewRoman",
+        "TimesNewRomanPS",
+        "TimesNewRomanPSMT",
+        "Times-Roman"
+      ],
+      "subst": [
+        "Liberation Serif",
+        "Nimbus Roman",
+        "DejaVu Serif"
+      ],
+      "why": "Liberation Serif is metric-compatible with Times New Roman (same advance widths by design)."
+    },
+    {
+      "apple": [
+        "Georgia"
+      ],
+      "subst": [
+        "Gelasio",
+        "Liberation Serif"
+      ],
+      "why": "Gelasio is designed metric-compatible with Georgia (measured -0.1%)."
+    },
+    {
+      "apple": [
+        "Helvetica",
+        "Helvetica Neue",
+        "HelveticaNeue",
+        "Arial",
+        "ArialMT",
+        "Arial-BoldMT"
+      ],
+      "subst": [
+        "Liberation Sans",
+        "Nimbus Sans",
+        "DejaVu Sans"
+      ],
+      "why": "Liberation Sans is metric-compatible with Arial, and Arial with Helvetica (measured 0.0% width error for both; Helvetica Neue -0.5%). SIL OFL, unlike Nimbus Sans (AGPL with font exception), which stays as second choice."
+    },
+    {
+      "apple": [
+        "Courier New",
+        "Courier",
+        "CourierNewPS",
+        "CourierNewPSMT"
+      ],
+      "subst": [
+        "Liberation Mono",
+        "Nimbus Mono PS",
+        "DejaVu Sans Mono"
+      ],
+      "why": "Liberation Mono is metric-compatible with Courier New (0.6 em advance)."
+    },
+    {
+      "apple": [
+        "Avenir",
+        "Avenir Next",
+        "AvenirNext",
+        "Avenir Next Condensed"
+      ],
+      "subst": [
+        "Nunito Sans",
+        "Inter"
+      ],
+      "why": "Look-alike: Nunito Sans, a geometric-humanist sans (measured +2.3% vs Avenir, +0.5% vs Avenir Next); no metric clone exists."
+    },
+    {
+      "apple": [
+        "Apple Color Emoji",
+        "AppleColorEmoji"
+      ],
+      "subst": [
+        "Noto Emoji",
+        "Noto Color Emoji"
+      ],
+      "why": "Darling's AppKit renders outlines through FreeType and cannot scale colour-bitmap (CBDT) fonts such as Noto Color Emoji (logs 'FreeType font face is not scalable', zero width). Noto Emoji is the monochrome outline version of the same design, so emoji show (in one colour)."
+    },
+    {
+      "apple": [
+        "PingFang SC",
+        "PingFang TC",
+        "PingFang HK",
+        "PingFangSC",
+        "PingFangTC",
+        "PingFangHK",
+        "Hiragino Sans",
+        "HiraginoSans",
+        "Hiragino Kaku Gothic ProN",
+        "Hiragino Kaku Gothic StdN",
+        "Hiragino Sans GB",
+        "Heiti SC",
+        "Heiti TC",
+        "STHeiti",
+        "Apple SD Gothic Neo",
+        "Hiragino Mincho ProN",
+        "Songti SC"
+      ],
+      "subst": [
+        "Noto Sans CJK SC",
+        "Noto Sans CJK JP",
+        "Noto Sans CJK TC",
+        "Noto Sans CJK KR",
+        "Droid Sans Fallback"
+      ],
+      "why": "Noto Sans CJK (Source Han Sans) covers Simplified/Traditional Chinese, Japanese and Korean; ideographs are full-width (1 em) in all of these fonts, so CJK line widths match."
+    },
+    {
+      "apple": [
+        "Lucida Grande",
+        "Geneva",
+        "LucidaGrande"
+      ],
+      "subst": [
+        "Inter",
+        "DejaVu Sans"
+      ],
+      "why": "Old macOS UI faces (humanist, wide). Inter measured -2.9% vs Lucida Grande (Liberation Sans -8.9%)."
+    }
+  ]
+}

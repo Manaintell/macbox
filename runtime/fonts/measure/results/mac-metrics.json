@@ -1,0 +1,967 @@
+{
+  "apple" : {
+    "Apple Color Emoji" : {
+      "advance_sum" : [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        320,
+        240
+      ],
+      "ascent" : 40.000100000000003,
+      "available" : true,
+      "descent" : 12.500031250000001,
+      "family" : "Apple Color Emoji",
+      "leading" : 0,
+      "line_width" : [
+        1033.7109375,
+        755.83984375,
+        906.6796875,
+        666.11328125,
+        480,
+        557.60000000000002,
+        160,
+        240
+      ],
+      "ps" : "AppleColorEmoji",
+      "requested" : "AppleColorEmoji",
+      "size" : 40
+    },
+    "Arial" : {
+      "advance_sum" : [
+        802.6171875,
+        669.1796875,
+        529.3359375,
+        551.26953125,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 36.2109375,
+      "available" : true,
+      "descent" : 8.4765625,
+      "family" : "Arial",
+      "leading" : 1.30859375,
+      "line_width" : [
+        802.6171875,
+        669.1796875,
+        529.3359375,
+        550.546875,
+        480,
+        557.60000000000002,
+        160,
+        192.24609375
+      ],
+      "ps" : "ArialMT",
+      "requested" : "ArialMT",
+      "size" : 40
+    },
+    "Avenir" : {
+      "advance_sum" : [
+        812.72000000000003,
+        668.72000000000003,
+        521.16000000000008,
+        565.75999999999999,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 40,
+      "available" : true,
+      "descent" : 14.639892578125,
+      "family" : "Avenir",
+      "leading" : 0,
+      "line_width" : [
+        812,
+        668.72000000000003,
+        521.16000000000008,
+        566.00000000000023,
+        480,
+        557.60000000000002,
+        160,
+        192.24609375
+      ],
+      "ps" : "Avenir-Book",
+      "requested" : "Avenir-Book",
+      "size" : 40
+    },
+    "Avenir Next" : {
+      "advance_sum" : [
+        827.15999999999997,
+        680.04000000000008,
+        538.92000000000007,
+        574.5200000000001,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 40,
+      "available" : true,
+      "descent" : 14.639892578125,
+      "family" : "Avenir Next",
+      "leading" : 0,
+      "line_width" : [
+        825.4799999999999,
+        676.71999999999991,
+        538.91999999999985,
+        569.72000000000003,
+        480,
+        557.60000000000002,
+        160,
+        192.24609375
+      ],
+      "ps" : "AvenirNext-Regular",
+      "requested" : "AvenirNext-Regular",
+      "size" : 40
+    },
+    "Courier" : {
+      "advance_sum" : [
+        1056.171875,
+        912.1484375,
+        624.1015625,
+        744.12109375,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 30.15625,
+      "available" : true,
+      "descent" : 9.84375,
+      "family" : "Courier",
+      "leading" : 0,
+      "line_width" : [
+        1056.171875,
+        912.1484375,
+        624.1015625,
+        744.12109375,
+        480,
+        557.60000000000002,
+        160,
+        144.4921875
+      ],
+      "ps" : "Courier",
+      "requested" : "Courier",
+      "size" : 40
+    },
+    "Courier New" : {
+      "advance_sum" : [
+        1056.171875,
+        912.1484375,
+        624.1015625,
+        744.12109375,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 33.30078125,
+      "available" : true,
+      "descent" : 12.01171875,
+      "family" : "Courier New",
+      "leading" : 0,
+      "line_width" : [
+        1056.171875,
+        912.1484375,
+        624.1015625,
+        744.12109375,
+        480,
+        557.60000000000002,
+        160,
+        144.4921875
+      ],
+      "ps" : "CourierNewPSMT",
+      "requested" : "CourierNewPSMT",
+      "size" : 40
+    },
+    "Georgia" : {
+      "advance_sum" : [
+        797.8515625,
+        669.84375,
+        519.9609375,
+        574.16015625,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 36.6796875,
+      "available" : true,
+      "descent" : 8.76953125,
+      "family" : "Georgia",
+      "leading" : 0,
+      "line_width" : [
+        797.8515625,
+        669.84375,
+        519.9609375,
+        574.16015625,
+        480,
+        560,
+        160,
+        192.24609375
+      ],
+      "ps" : "Georgia",
+      "requested" : "Georgia",
+      "size" : 40
+    },
+    "Helvetica" : {
+      "advance_sum" : [
+        802.6171875,
+        669.1796875,
+        529.3359375,
+        551.26953125,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 30.80078125,
+      "available" : true,
+      "descent" : 9.19921875,
+      "family" : "Helvetica",
+      "leading" : 0,
+      "line_width" : [
+        802.6171875,
+        669.1796875,
+        529.3359375,
+        550.56640625,
+        480,
+        557.60000000000002,
+        160,
+        192.24609375
+      ],
+      "ps" : "Helvetica",
+      "requested" : "Helvetica",
+      "size" : 40
+    },
+    "Helvetica Neue" : {
+      "advance_sum" : [
+        814.16000000000008,
+        674.03999999999996,
+        527.7600000000001,
+        554.84000000000003,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 38.079833984375,
+      "available" : true,
+      "descent" : 8.5198974609375,
+      "family" : "Helvetica Neue",
+      "leading" : 1.1199951171875,
+      "line_width" : [
+        813.44000000000028,
+        674.04000000000019,
+        527.7600000000001,
+        552.56000000000006,
+        480,
+        557.60000000000002,
+        160,
+        192.24609375
+      ],
+      "ps" : "HelveticaNeue",
+      "requested" : "HelveticaNeue",
+      "size" : 40
+    },
+    "Hiragino Sans" : {
+      "advance_sum" : [
+        905.31999999999994,
+        747.48000000000013,
+        608.99999999999989,
+        612.67999999999984,
+        null,
+        560,
+        null,
+        null
+      ],
+      "ascent" : 35.200071334838867,
+      "available" : true,
+      "descent" : 4.8000097274780273,
+      "family" : "Hiragino Sans",
+      "leading" : 20.000040531158447,
+      "line_width" : [
+        905.32000000000005,
+        746.07999999999981,
+        609,
+        612.67999999999972,
+        480,
+        557.60000000000002,
+        160,
+        192.24609375
+      ],
+      "ps" : "HiraginoSans-W3",
+      "requested" : "HiraginoSans-W3",
+      "size" : 40
+    },
+    "Lucida Grande" : {
+      "advance_sum" : [
+        895.37109375,
+        721.77734375,
+        583.9453125,
+        602.59765625,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 38.671875,
+      "available" : true,
+      "descent" : 8.4375,
+      "family" : "Lucida Grande",
+      "leading" : 0,
+      "line_width" : [
+        895.37109375,
+        721.2890625,
+        583.9453125,
+        602.59765625,
+        480,
+        557.60000000000002,
+        160,
+        192.24609375
+      ],
+      "ps" : "LucidaGrande",
+      "requested" : "LucidaGrande",
+      "size" : 40
+    },
+    "Menlo" : {
+      "advance_sum" : [
+        1059.609375,
+        915.1171875,
+        626.1328125,
+        746.54296875,
+        null,
+        null,
+        null,
+        144.4921875
+      ],
+      "ascent" : 37.12890625,
+      "available" : true,
+      "descent" : 9.43359375,
+      "family" : "Menlo",
+      "leading" : 0,
+      "line_width" : [
+        1059.609375,
+        915.1171875,
+        626.1328125,
+        746.54296875,
+        480,
+        557.60000000000002,
+        160,
+        144.4921875
+      ],
+      "ps" : "Menlo-Regular",
+      "requested" : "Menlo-Regular",
+      "size" : 40
+    },
+    "Monaco" : {
+      "advance_sum" : [
+        1056.171875,
+        912.1484375,
+        624.1015625,
+        744.12109375,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 40,
+      "available" : true,
+      "descent" : 10,
+      "family" : "Monaco",
+      "leading" : 3.33984375,
+      "line_width" : [
+        1056.171875,
+        912.1484375,
+        624.1015625,
+        744.12109375,
+        480,
+        557.60000000000002,
+        160,
+        144.4921875
+      ],
+      "ps" : "Monaco",
+      "requested" : "Monaco",
+      "size" : 40
+    },
+    "New York" : {
+      "advance_sum" : [
+        797.58560180664062,
+        664.21590089797974,
+        486.46803140640259,
+        567.6232123374939,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 38.0859375,
+      "available" : true,
+      "descent" : 9.6484375,
+      "family" : ".AppleSystemUIFontSerif",
+      "leading" : 0,
+      "line_width" : [
+        789.91606950759888,
+        662.51699447631836,
+        485.14459371566772,
+        559.97915029525757,
+        480,
+        560,
+        180,
+        192.24609375
+      ],
+      "ps" : ".NewYork-Regular",
+      "requested" : "system design API",
+      "size" : 40
+    },
+    "PingFang SC" : {
+      "advance_sum" : [
+        849.89268310546868,
+        706.69260986328129,
+        545.12433349609375,
+        591.36848144531245,
+        480,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 42.39990234375,
+      "available" : true,
+      "descent" : 13.599853515625,
+      "family" : "PingFang SC",
+      "leading" : 0,
+      "line_width" : [
+        849.8926831054689,
+        706.69260986328152,
+        545.12433349609375,
+        591.36848144531245,
+        480,
+        557.60000000000002,
+        160,
+        192.24609375
+      ],
+      "ps" : "PingFangSC-Regular",
+      "requested" : "PingFangSC-Regular",
+      "size" : 40
+    },
+    "SF Mono" : {
+      "advance_sum" : [
+        1087.96875,
+        939.609375,
+        642.890625,
+        766.5234375,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 38.671875,
+      "available" : true,
+      "descent" : 8.4375,
+      "family" : ".AppleSystemUIFontMonospaced",
+      "leading" : 0,
+      "line_width" : [
+        1087.96875,
+        939.609375,
+        642.890625,
+        766.5234375,
+        453.83458646616549,
+        528.33188984393064,
+        180,
+        144.4921875
+      ],
+      "ps" : ".AppleSystemUIFontMonospaced-Regular",
+      "requested" : "system design API",
+      "size" : 40
+    },
+    "SF Pro" : {
+      "advance_sum" : [
+        765.25390625,
+        641.5625,
+        539.765625,
+        530.8984375,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 38.671875,
+      "available" : true,
+      "descent" : 8.4375,
+      "family" : ".AppleSystemUIFont",
+      "leading" : 0,
+      "line_width" : [
+        759.19921875,
+        640.78125,
+        538.7890625,
+        525.0390625,
+        453.83458646616549,
+        528.33188984393064,
+        180,
+        198.713480349723
+      ],
+      "ps" : ".SFNS-Regular",
+      "requested" : "system design API",
+      "size" : 40
+    },
+    "SF Pro (17pt)" : {
+      "advance_sum" : [
+        345.60302734375,
+        286.73388671875,
+        233.27685546875,
+        237.00390625,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 16.435546875,
+      "available" : true,
+      "descent" : 3.5859375,
+      "family" : ".AppleSystemUIFont",
+      "leading" : 0,
+      "line_width" : [
+        343.5693359375,
+        286.40185546875,
+        231.16015625,
+        235.88330078125,
+        202.21400778210122,
+        228.6667160711639,
+        92,
+        83.863873679882261
+      ],
+      "ps" : ".SFNS-Regular",
+      "requested" : "system design API",
+      "size" : 17
+    },
+    "SF Pro Rounded" : {
+      "advance_sum" : [
+        766.77734375,
+        641.19140625,
+        539.53125,
+        532.3046875,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 38.671875,
+      "available" : true,
+      "descent" : 8.4375,
+      "family" : ".AppleSystemUIFontRounded",
+      "leading" : 0,
+      "line_width" : [
+        763.06640625,
+        640.41015625,
+        538.5546875,
+        526.4453125,
+        453.83458646616549,
+        528.33188984393064,
+        180,
+        198.713480349723
+      ],
+      "ps" : ".AppleSystemUIFontRounded-Regular",
+      "requested" : "system design API",
+      "size" : 40
+    },
+    "Times" : {
+      "advance_sum" : [
+        740.9375,
+        616.5234375,
+        479.9609375,
+        538.80859375,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 30,
+      "available" : true,
+      "descent" : 10,
+      "family" : "Times",
+      "leading" : 0,
+      "line_width" : [
+        740.9375,
+        614.3359375,
+        479.9609375,
+        532.63671875,
+        480,
+        560,
+        160,
+        192.24609375
+      ],
+      "ps" : "Times-Roman",
+      "requested" : "Times-Roman",
+      "size" : 40
+    },
+    "Times New Roman" : {
+      "advance_sum" : [
+        740.9375,
+        616.5234375,
+        479.9609375,
+        538.80859375,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 35.64453125,
+      "available" : true,
+      "descent" : 8.65234375,
+      "family" : "Times New Roman",
+      "leading" : 1.69921875,
+      "line_width" : [
+        740.9375,
+        616.5234375,
+        479.9609375,
+        532.55859375,
+        480,
+        560,
+        160,
+        192.24609375
+      ],
+      "ps" : "TimesNewRomanPSMT",
+      "requested" : "TimesNewRomanPSMT",
+      "size" : 40
+    }
+  },
+  "candidates" : {
+    "Gelasio-Regular" : {
+      "advance_sum" : [
+        797.8515625,
+        669.84375,
+        519.9609375,
+        574.16015625,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 37.109375,
+      "descent" : 13.671875,
+      "family" : "Gelasio",
+      "file" : "Gelasio-Regular.ttf",
+      "leading" : 0,
+      "line_width" : [
+        797.8515625,
+        668.41796875,
+        519.9609375,
+        574.16015625,
+        480,
+        557.60000000000002,
+        160,
+        192.24609375
+      ],
+      "ps" : "Gelasio-Regular",
+      "size" : 40
+    },
+    "Inter-Regular" : {
+      "advance_sum" : [
+        866.09375,
+        713.96484375,
+        566.81640625,
+        584.2578125,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 38.75,
+      "descent" : 9.6484375,
+      "family" : "Inter",
+      "file" : "Inter-Regular.ttf",
+      "leading" : 0,
+      "line_width" : [
+        861.07421875,
+        713.76953125,
+        564.3359375,
+        582.4609375,
+        480,
+        557.60000000000002,
+        160,
+        211.796875
+      ],
+      "ps" : "Inter-Regular",
+      "size" : 40
+    },
+    "InterDisplay-Regular" : {
+      "advance_sum" : [
+        787.890625,
+        653.2421875,
+        522.7734375,
+        535.3125,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 38.75,
+      "descent" : 9.6484375,
+      "family" : "Inter Display",
+      "file" : "InterDisplay-Regular.ttf",
+      "leading" : 0,
+      "line_width" : [
+        783.65234375,
+        649.6875,
+        520.48828125,
+        532.5,
+        480,
+        557.60000000000002,
+        160,
+        209.296875
+      ],
+      "ps" : "InterDisplay-Regular",
+      "size" : 40
+    },
+    "JetBrainsMono-Regular" : {
+      "advance_sum" : [
+        1056,
+        912,
+        624,
+        744,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 40.8001708984375,
+      "descent" : 12.0001220703125,
+      "family" : "JetBrains Mono",
+      "file" : "JetBrainsMono-Regular.ttf",
+      "leading" : 0,
+      "line_width" : [
+        1056,
+        912,
+        624,
+        744,
+        480,
+        557.60000000000002,
+        160,
+        144.4921875
+      ],
+      "ps" : "JetBrainsMono-Regular",
+      "size" : 40
+    },
+    "LiberationMono" : {
+      "advance_sum" : [
+        1056.171875,
+        912.1484375,
+        624.1015625,
+        744.12109375,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 33.30078125,
+      "descent" : 12.01171875,
+      "family" : "Liberation Mono",
+      "file" : "LiberationMono-Regular.ttf",
+      "leading" : 0,
+      "line_width" : [
+        1056.171875,
+        912.1484375,
+        624.1015625,
+        744.12109375,
+        480,
+        557.60000000000002,
+        160,
+        144.4921875
+      ],
+      "ps" : "LiberationMono",
+      "size" : 40
+    },
+    "LiberationSans" : {
+      "advance_sum" : [
+        802.6171875,
+        669.1796875,
+        529.3359375,
+        551.26953125,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 36.2109375,
+      "descent" : 8.4765625,
+      "family" : "Liberation Sans",
+      "file" : "LiberationSans-Regular.ttf",
+      "leading" : 1.30859375,
+      "line_width" : [
+        802.6171875,
+        669.1796875,
+        529.3359375,
+        550.546875,
+        480,
+        557.60000000000002,
+        160,
+        192.24609375
+      ],
+      "ps" : "LiberationSans",
+      "size" : 40
+    },
+    "LiberationSerif" : {
+      "advance_sum" : [
+        740.9375,
+        616.5234375,
+        479.9609375,
+        538.80859375,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 35.64453125,
+      "descent" : 8.65234375,
+      "family" : "Liberation Serif",
+      "file" : "LiberationSerif-Regular.ttf",
+      "leading" : 1.69921875,
+      "line_width" : [
+        740.9375,
+        616.5234375,
+        479.9609375,
+        532.55859375,
+        480,
+        560,
+        160,
+        192.24609375
+      ],
+      "ps" : "LiberationSerif",
+      "size" : 40
+    },
+    "NotoSansCJKjp-Regular" : {
+      "advance_sum" : [
+        839.32000000000016,
+        701.44000000000017,
+        525.84000000000003,
+        576.44000000000005,
+        480,
+        560,
+        null,
+        null
+      ],
+      "ascent" : 46.400094032287598,
+      "descent" : 11.520023345947266,
+      "family" : "Noto Sans CJK JP",
+      "file" : "NotoSansCJKjp-Regular.otf",
+      "leading" : 0,
+      "line_width" : [
+        837.04000000000008,
+        696.63999999999976,
+        525.8399999999998,
+        574.19999999999993,
+        480,
+        558.79999999999995,
+        160,
+        192.24609375
+      ],
+      "ps" : "NotoSansCJKjp-Regular",
+      "size" : 40
+    },
+    "NotoSansCJKsc-Regular" : {
+      "advance_sum" : [
+        839.32000000000016,
+        701.44000000000017,
+        525.84000000000003,
+        576.44000000000005,
+        480,
+        560,
+        null,
+        null
+      ],
+      "ascent" : 46.400094032287598,
+      "descent" : 11.520023345947266,
+      "family" : "Noto Sans CJK SC",
+      "file" : "NotoSansCJKsc-Regular.otf",
+      "leading" : 0,
+      "line_width" : [
+        837.04000000000008,
+        696.63999999999976,
+        525.8399999999998,
+        574.19999999999993,
+        480,
+        558.79999999999995,
+        160,
+        192.24609375
+      ],
+      "ps" : "NotoSansCJKsc-Regular",
+      "size" : 40
+    },
+    "Nunito-Regular" : {
+      "advance_sum" : [
+        812.36000000000001,
+        675.92000000000007,
+        557.43999999999994,
+        579.92000000000007,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 40.4400634765625,
+      "descent" : 14.119873046875,
+      "family" : "Nunito",
+      "file" : "Nunito-Regular.ttf",
+      "leading" : 0,
+      "line_width" : [
+        811.32000000000028,
+        674.67999999999995,
+        557.43999999999994,
+        577.79999999999973,
+        480,
+        557.60000000000002,
+        160,
+        192.24609375
+      ],
+      "ps" : "Nunito-Regular",
+      "size" : 40
+    },
+    "NunitoSans-Regular" : {
+      "advance_sum" : [
+        812.03999999999996,
+        675.79999999999995,
+        557.36000000000001,
+        579.75999999999999,
+        null,
+        null,
+        null,
+        null
+      ],
+      "ascent" : 40.4400634765625,
+      "descent" : 14.119873046875,
+      "family" : "Nunito Sans",
+      "file" : "NunitoSans-Regular.ttf",
+      "leading" : 0,
+      "line_width" : [
+        809.72000000000014,
+        673.83999999999992,
+        557.3599999999999,
+        575.7199999999998,
+        480,
+        557.60000000000002,
+        160,
+        192.24609375
+      ],
+      "ps" : "NunitoSans-Regular",
+      "size" : 40
+    }
+  },
+  "engine" : "CoreText (macOS), offscreen",
+  "os" : "Version 26.7.1 (Build 25G241)",
+  "strings" : [
+    "The quick brown fox jumps over the lazy dog.",
+    "Settings General Privacy Notifications",
+    "0123456789 $1,234.56 (42%)",
+    "Hello, World! Wi-Fi & Bluetooth",
+    "你好世界，中文排版测试。",
+    "こんにちは、日本語のテキスト",
+    "😀👍🎉🚀",
+    "☀☂☎✈✉❤"
+  ]
+}

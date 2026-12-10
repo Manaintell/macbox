@@ -1,0 +1,212 @@
+[
+ {
+  "apple": "SF Pro (17pt)",
+  "stock_file": "-",
+  "stock_width_err_pct": 6.3,
+  "stock_line_err_pct": 2.7,
+  "after_file": "Inter-Regular.ttf",
+  "after_width_err_pct": 6.3,
+  "after_width_maxabs_pct": 7.2,
+  "after_line_err_pct": 2.7
+ },
+ {
+  "apple": "SF Pro",
+  "stock_file": "-",
+  "stock_width_err_pct": 10.7,
+  "stock_line_err_pct": 2.7,
+  "after_file": "Inter-Regular.ttf",
+  "after_width_err_pct": 10.7,
+  "after_width_maxabs_pct": 14.3,
+  "after_line_err_pct": 2.7
+ },
+ {
+  "apple": "SF Pro Rounded",
+  "stock_file": "-",
+  "stock_width_err_pct": 16.7,
+  "stock_line_err_pct": -1.2,
+  "after_file": "Inter-Regular.ttf",
+  "after_width_err_pct": 10.6,
+  "after_width_maxabs_pct": 13.8,
+  "after_line_err_pct": 2.7
+ },
+ {
+  "apple": "SF Mono",
+  "stock_file": "-",
+  "stock_width_err_pct": -15.4,
+  "stock_line_err_pct": -1.2,
+  "after_file": "DejaVuSansMono.ttf",
+  "after_width_err_pct": -2.9,
+  "after_width_maxabs_pct": 2.9,
+  "after_line_err_pct": -1.2
+ },
+ {
+  "apple": "New York",
+  "stock_file": "-",
+  "stock_width_err_pct": 15.9,
+  "stock_line_err_pct": -2.5,
+  "after_file": "Gelasio-Regular.ttf",
+  "after_width_err_pct": 3.2,
+  "after_width_maxabs_pct": 7.6,
+  "after_line_err_pct": 6.4
+ },
+ {
+  "apple": "Helvetica",
+  "stock_file": "-",
+  "stock_width_err_pct": -0.6,
+  "stock_line_err_pct": 0.0,
+  "after_file": "LiberationSans-Regular.ttf",
+  "after_width_err_pct": -0.6,
+  "after_width_maxabs_pct": 1.0,
+  "after_line_err_pct": 11.7
+ },
+ {
+  "apple": "Helvetica Neue",
+  "stock_file": "-",
+  "stock_width_err_pct": 12.5,
+  "stock_line_err_pct": -2.4,
+  "after_file": "LiberationSans-Regular.ttf",
+  "after_width_err_pct": -1.2,
+  "after_width_maxabs_pct": 2.1,
+  "after_line_err_pct": -6.4
+ },
+ {
+  "apple": "Arial",
+  "stock_file": "-",
+  "stock_width_err_pct": 13.1,
+  "stock_line_err_pct": 1.2,
+  "after_file": "LiberationSans-Regular.ttf",
+  "after_width_err_pct": -0.6,
+  "after_width_maxabs_pct": 1.0,
+  "after_line_err_pct": -2.8
+ },
+ {
+  "apple": "Times New Roman",
+  "stock_file": "-",
+  "stock_width_err_pct": 21.7,
+  "stock_line_err_pct": 1.2,
+  "after_file": "LiberationSerif-Regular.ttf",
+  "after_width_err_pct": 0.2,
+  "after_width_maxabs_pct": 1.0,
+  "after_line_err_pct": -3.7
+ },
+ {
+  "apple": "Times",
+  "stock_file": "-",
+  "stock_width_err_pct": 0.3,
+  "stock_line_err_pct": 0.0,
+  "after_file": "LiberationSerif-Regular.ttf",
+  "after_width_err_pct": 0.3,
+  "after_width_maxabs_pct": 1.0,
+  "after_line_err_pct": 10.7
+ },
+ {
+  "apple": "Georgia",
+  "stock_file": "-",
+  "stock_width_err_pct": 15.7,
+  "stock_line_err_pct": 2.4,
+  "after_file": "Gelasio-Regular.ttf",
+  "after_width_err_pct": 0.2,
+  "after_width_maxabs_pct": 0.4,
+  "after_line_err_pct": 11.7
+ },
+ {
+  "apple": "Courier New",
+  "stock_file": "-",
+  "stock_width_err_pct": -12.9,
+  "stock_line_err_pct": 2.8,
+  "after_file": "LiberationMono-Regular.ttf",
+  "after_width_err_pct": -0.0,
+  "after_width_maxabs_pct": 0.0,
+  "after_line_err_pct": 0.0
+ },
+ {
+  "apple": "Courier",
+  "stock_file": "-",
+  "stock_width_err_pct": -0.0,
+  "stock_line_err_pct": 0.0,
+  "after_file": "LiberationMono-Regular.ttf",
+  "after_width_err_pct": -0.0,
+  "after_width_maxabs_pct": 0.0,
+  "after_line_err_pct": 13.3
+ },
+ {
+  "apple": "Menlo",
+  "stock_file": "-",
+  "stock_width_err_pct": -13.1,
+  "stock_line_err_pct": 0.0,
+  "after_file": "DejaVuSansMono.ttf",
+  "after_width_err_pct": -0.3,
+  "after_width_maxabs_pct": 0.3,
+  "after_line_err_pct": 0.0
+ },
+ {
+  "apple": "Monaco",
+  "stock_file": "-",
+  "stock_width_err_pct": -12.9,
+  "stock_line_err_pct": -12.7,
+  "after_file": "JetBrainsMono-Regular.ttf",
+  "after_width_err_pct": -0.0,
+  "after_width_maxabs_pct": 0.0,
+  "after_line_err_pct": -1.0
+ },
+ {
+  "apple": "Avenir",
+  "stock_file": "-",
+  "stock_width_err_pct": 12.5,
+  "stock_line_err_pct": -14.8,
+  "after_file": "NunitoSans-Regular.ttf",
+  "after_width_err_pct": 2.1,
+  "after_width_maxabs_pct": 6.9,
+  "after_line_err_pct": -0.1
+ },
+ {
+  "apple": "Avenir Next",
+  "stock_file": "-",
+  "stock_width_err_pct": 10.6,
+  "stock_line_err_pct": -14.8,
+  "after_file": "NunitoSans-Regular.ttf",
+  "after_width_err_pct": 0.4,
+  "after_width_maxabs_pct": 3.4,
+  "after_line_err_pct": -0.1
+ },
+ {
+  "apple": "Lucida Grande",
+  "stock_file": "-",
+  "stock_width_err_pct": 3.1,
+  "stock_line_err_pct": -1.2,
+  "after_file": "Inter-Regular.ttf",
+  "after_width_err_pct": -2.3,
+  "after_width_maxabs_pct": 3.1,
+  "after_line_err_pct": 2.7
+ },
+ {
+  "apple": "PingFang SC",
+  "stock_file": "-",
+  "stock_width_err_pct": -100.0,
+  "stock_line_err_pct": -16.9,
+  "after_file": "NotoSansCJKsc-Regular.otf",
+  "after_width_err_pct": 0.2,
+  "after_width_maxabs_pct": 0.4,
+  "after_line_err_pct": 3.4
+ },
+ {
+  "apple": "Hiragino Sans",
+  "stock_file": "-",
+  "stock_width_err_pct": -100.0,
+  "stock_line_err_pct": -22.4,
+  "after_file": "NotoSansCJKsc-Regular.otf",
+  "after_width_err_pct": 0.2,
+  "after_width_maxabs_pct": 0.4,
+  "after_line_err_pct": -3.5
+ },
+ {
+  "apple": "Apple Color Emoji",
+  "stock_file": "-",
+  "stock_width_err_pct": -100.0,
+  "stock_line_err_pct": -11.3,
+  "after_file": "NotoEmoji[wght].ttf",
+  "after_width_err_pct": -100.0,
+  "after_width_maxabs_pct": 100.0,
+  "after_line_err_pct": -10.7
+ }
+]
