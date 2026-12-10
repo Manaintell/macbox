@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # lib-e2e.sh - shared helpers for the UIKit e2e tests (sourced). Apps run under
-# run-uikit-app.sh with MACBOX_UIKIT_SCREEN=390x750, so window content is 390x750 points and the
-# content origin on the X screen is the window origin plus the title bar (window height - 750).
+# run-uikit-app.sh with MACBOX_UIKIT_SCREEN=390x750 (and zero safe-area insets) unless the test
+# sets another size first, so window content is WxH points and the content origin on the X screen
+# is the window origin plus the title bar (window height - H).
 #   e2e_launch <app-binary-or-.app> <log>   start the app, set OX/OY (content origin on screen)
 #   tap X Y            click at content point (X,Y)
 #   drag X1 Y1 X2 Y2 [steps]   press, stepped moves, release
@@ -17,6 +18,9 @@ SHOTS=${SHOTS:-/tmp/uikit-shots}; mkdir -p "$SHOTS"
 OUT=${UIKIT_OUT:-$HOME/uikit-out}
 export DISPLAY=${DISPLAY:-:99}
 export MACBOX_UIKIT_SCREEN=${MACBOX_UIKIT_SCREEN:-390x750}
+# The first-round suites were written for a 390x750 screen with no status bar: pin zero insets
+# there. New suites set MACBOX_UIKIT_SCREEN=393x852 (the default device) before sourcing this.
+[ "$MACBOX_UIKIT_SCREEN" = 390x750 ] && export MACBOX_UIKIT_SAFE_AREA=${MACBOX_UIKIT_SAFE_AREA:-0,0,0,0}
 CH=${MACBOX_UIKIT_SCREEN#*x}
 ok=0; bad=0; LOG=/dev/null; MARK=0
 check() { if eval "$2"; then echo "CHECK ok   $1"; ok=$((ok+1)); else echo "CHECK FAIL $1"; bad=$((bad+1)); fi; }

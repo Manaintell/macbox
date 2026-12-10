@@ -1319,7 +1319,7 @@ static NSNumber *MBKeyOf(NSIndexPath *p) { return MBKey([p section], [p row]); }
 - (BOOL)clearsSelectionOnViewWillAppear { return !_noClear; }
 - (void)setClearsSelectionOnViewWillAppear:(BOOL)v { _noClear = !v; }
 - (id)refreshControl { return _refresh; }
-- (void)setRefreshControl:(id)r { _refresh = r; }
+- (void)setRefreshControl:(id)r { _refresh = r; [[self tableView] setRefreshControl:r]; }
 - (void)viewWillAppear:(BOOL)animated
 {
 	[super viewWillAppear:animated];

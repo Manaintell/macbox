@@ -18,12 +18,22 @@ It evolves the one-off proof in `runtime/ios/` (see `runtime/ios/PLAN.md`), whic
   stack views, alerts and action sheets, switches, sliders and segmented controls. A sample
   to-do app (`apps/sample_todo`) is driven end to end by xdotool, as a Catalyst-style build and as
   a genuine iOS-simulator build: 27 of 27 checks pass (below).
-- **Coverage:** 33 of the 42 UIKit classes that six typical sample apps reference are present
-  (16 before); 13 of their 158 selectors are missing (91 before). See `COVERAGE.md`.
+- **Third round (this tree):** `UICollectionView` with flow and compositional layouts and cell
+  reuse; the iOS 13 scene lifecycle from an Xcode-template Info.plist; `UITabBarController` with SF
+  Symbol icons; UIView animations on a 60 Hz `CADisplayLink` (with animated push/pop and
+  present/dismiss); the 393x852 device screen with status-bar safe-area insets; scroll-view
+  paging, zoom and `UIRefreshControl`; `UISearchBar`, `UIPickerView` and `UIDatePicker`. Five new
+  e2e suites (scene 22, collection 20, anim 23, scroll 28, samples 20 checks) pass, and so do all
+  the earlier suites.
+- **Coverage:** all 42 UIKit classes that six typical sample apps reference are present (33
+  before this round, 16 before the second); 1 of their 158 selectors is not in the binary's
+  method lists (13 before), and it is installed at run time. All six unmodified samples compile,
+  link and run (3 of 6 compiled before). See `COVERAGE.md`.
 - **Upstream tests:** 17 of 19 Darling UIKit tests pass. The one new failure is deliberate:
   `uikit_keyboard_notifications` asserts that `UIKeyboardFrameEndUserInfoKey` is not exported,
   and the extension now exports it, as iOS does (details below).
-- **Input:** real touch semantics from X11 mouse events, with `UIScrollView` drag, wheel and paging.
+- **Input:** real touch semantics from X11 mouse events, with `UIScrollView` drag, wheel, paging
+  and control + wheel zoom.
 - **iOS-simulator binaries:** genuine x86_64 iOS-simulator binaries (platform 7) run after a
   test-only retag.
 - **Nibs:** NIBArchive nibs and `.storyboardc` bundles that the test generates itself load, with
@@ -39,8 +49,8 @@ It evolves the one-off proof in `runtime/ios/` (see `runtime/ios/PLAN.md`), whic
 | `pins.env`, `submodules.lock` | pinned Darling commits; the 84 submodule SHAs the header tree comes from |
 | `build-uikit.sh` | `fetch` (pinned clones), `sdk` (dereferenced header tree), `framework` (UIKit.framework + iOS-path stub) |
 | `install-uikit.sh` | installs into the Darling prefix overlay: `/System/iOSSupport/...` + `/System/Library/Frameworks/UIKit.framework/UIKit` stub |
-| `build-app.sh` | compiles app `.m` files: Catalyst-style (default) or `--sim` genuine iOS-simulator; `--bundle` makes a flat iOS `.app` |
-| `run-uikit-app.sh` | launches an `.app` or binary on Xvfb. It retags simulator binaries on a copy and starts the focus helper |
+| `build-app.sh` | compiles app `.m` files: Catalyst-style (default) or `--sim` genuine iOS-simulator; `--bundle` makes a flat iOS `.app`, `--resource` adds files, `--plist` merges Info.plist keys (e.g. a scene manifest) |
+| `run-uikit-app.sh` | launches an `.app` or binary on Xvfb (1280x1024 when it starts one). It retags simulator binaries on a copy and starts the focus helper |
 | `ext/` | the extension compiled into UIKit (below) and its headers `ext/include/UIKit/*.h`; `MacboxUIKitInternal.h` is shared by the `.m` files and not installed |
 | `compat/` | version-skew shims: HEAD UIKit on the June AppKit and CoreGraphics |
 | `tools/macbox-sim-retag.py` | TEST-BUILD-ONLY: LC_BUILD_VERSION platform 7 (iOS simulator) to 6 (Mac Catalyst), x86_64 slices only |
@@ -49,8 +59,8 @@ It evolves the one-off proof in `runtime/ios/` (see `runtime/ios/PLAN.md`), whic
 | `tools/nibarchive.py` | NIBArchive reader/writer (format in `NIB.md`) |
 | `tools/uikit-coverage.py` | ranks UIKit API used by sample apps that this UIKit lacks (`COVERAGE.md`) |
 | `fonts/` | fontconfig rules and installer: Inter (SIL OFL) for "San Francisco" and the other Apple system font names |
-| `apps/` | test apps: `uikit_tap`, `uikit_touch`, `uikit_nib`, `uikit_fonts`, `appkit_win`, and `uikit_nav`, `uikit_table`, `uikit_text`, `uikit_image`, `uikit_gestures`, `uikit_layout`, `uikit_controls`; `sample_todo/` (the "Todos" sample app and its asset generator) |
-| `tests/` | `run-upstream-tests.sh`, `touch-e2e.sh`, `sim-e2e.sh`, `nib-e2e.sh`, `nav-e2e.sh`, `table-e2e.sh`, `text-e2e.sh`, `image-e2e.sh`, `gestures-e2e.sh`, `layout-e2e.sh`, `controls-e2e.sh`, `todo-e2e.sh`, their helpers `lib-e2e.sh` and `make-test-pngs.py`, the nib generator, CG probe, coverage samples |
+| `apps/` | test apps: `uikit_tap`, `uikit_touch`, `uikit_nib`, `uikit_fonts`, `appkit_win`, and `uikit_nav`, `uikit_table`, `uikit_text`, `uikit_image`, `uikit_gestures`, `uikit_layout`, `uikit_controls`; third round: `uikit_scene` (+ `uikit_scene-Info.plist`, `uikit_scene-sb-Info.plist`), `uikit_collection`, `uikit_anim`, `uikit_scroll`; `sample_todo/` (the "Todos" sample app and its asset generator) |
+| `tests/` | `run-upstream-tests.sh`, `touch-e2e.sh`, `sim-e2e.sh`, `nib-e2e.sh`, `nav-e2e.sh`, `table-e2e.sh`, `text-e2e.sh`, `image-e2e.sh`, `gestures-e2e.sh`, `layout-e2e.sh`, `controls-e2e.sh`, `todo-e2e.sh`; third round: `scene-e2e.sh`, `collection-e2e.sh`, `anim-e2e.sh`, `scroll-e2e.sh`, `samples-e2e.sh`; their helpers `lib-e2e.sh` and `make-test-pngs.py`, the nib generator, CG probe, coverage samples and their shims (`coverage/shims/`) |
 | `e2b/` | template recipe `macbox-uikit` (`build.mjs`, 2 vCPU / 4 GB) and the acceptance run `verify.mjs` |
 | `screenshots/` | proof images (listed at the end) |
 
@@ -70,15 +80,20 @@ xdotool mousemove 200 300 mousedown 1 mousemove 200 150 mouseup 1    # a drag = 
 xdotool type "Hello World"; xdotool key Return                          # keys reach the focused UITextField
 ```
 
-`macbox-run-uikit-app` makes `[UIScreen mainScreen].bounds` 390x750 points
-(`MACBOX_UIKIT_SCREEN=WxH` to change it, `native` for the X screen), so apps that size their
-window from the screen get a phone-sized window; its content origin on the X screen is the window
-origin plus the title bar (window height minus 750).
+`[UIScreen mainScreen].bounds` is the 393x852-point device screen of runtime/desktop's Simulator,
+and a window that covers it has the safe-area insets of its status bar and home indicator,
+{54, 0, 34, 0} (`MACBOX_UIKIT_SCREEN=WxH` for another size, whose insets are then zero unless
+`MACBOX_UIKIT_SAFE_AREA=T,L,B,R` sets them; `native` for the X screen). Apps that size their
+window from the screen therefore get a phone-sized window; its content origin on the X screen is
+the window origin plus the title bar (window height minus 852). The first-round and second-round
+suites pin `MACBOX_UIKIT_SCREEN=390x750` with zero insets (`tests/lib-e2e.sh`), as before.
 
-Diagnostics: `MACBOX_UIKIT_TRACE=lifecycle,nav,table,text,gesture,layout,image,alert,controls`
-(or `all`) prints what the extension does; a crash prints the uncaught exception or the fatal
-signal with a backtrace (Darling's `mldr` otherwise exits 1 silently;
-`MACBOX_UIKIT_NO_CRASH_REPORT=1` turns that off).
+Diagnostics: `MACBOX_UIKIT_TRACE=lifecycle,nav,table,text,gesture,layout,image,alert,controls,`
+`scene,tabbar,collection,anim,picker` (or `all`) prints what the extension does; a crash prints the
+uncaught exception or the fatal signal with a backtrace (Darling's `backtrace()` returns nothing,
+so the report walks the frame pointers of the faulting context and names them with `dladdr`;
+Darling's `mldr` otherwise exits 1 silently; `MACBOX_UIKIT_NO_CRASH_REPORT=1` turns that off).
+`MACBOX_UIKIT_ANIMATIONS=0` applies every animation's end state at once.
 
 ### Manually, in any `macbox-darling` sandbox
 
@@ -91,7 +106,7 @@ runtime/uikit/tests/run-upstream-tests.sh; runtime/uikit/tests/touch-e2e.sh; run
 ```
 
 **Acceptance run.** `node e2b/verify.mjs` creates a fresh sandbox from `macbox-uikit`, copies this
-checkout into it, rebuilds and installs UIKit there, runs the upstream suite and all twelve e2e
+checkout into it, rebuilds and installs UIKit there, runs the upstream suite and all seventeen e2e
 tests, downloads the screenshots into `screenshots/`, and kills the sandbox in a `finally` block
 (see "Acceptance run" below).
 
@@ -129,7 +144,9 @@ Frame-size changes, `hidden`, label text, constraint changes and `setNeedsLayout
 Touch, key and presentation handling run it at once, so the screen is current when a handler
 returns. `-layoutIfNeeded` runs it synchronously, so the usual
 `[UIView animateWithDuration:... animations:^{ c.constant = 80; [view layoutIfNeeded]; }]` works.
-Animations apply their final state at once and call the completion on the next turn.
+Since the third round, animations run on a 60 Hz display link (see "Animations" below); a
+duration of 0, `MACBOX_UIKIT_ANIMATIONS=0` or `setAnimationsEnabled:NO` apply the final state at
+once and call the completion on the next turn.
 
 Moving a view now redraws both the old and the new area of its superview; Cocotron did not.
 Every UIView records the controller that owns it, so pushed and presented controllers are in the
@@ -143,7 +160,8 @@ touch responder chain and receive nil-targeted actions.
   title), left and right items (title, system item, image or custom view), and a centred title or
   `titleView`.
 - **Transitions.** Push, pop, `popToViewController:`, `popToRootViewControllerAnimated:` and
-  `setViewControllers:animated:` are immediate. Their callbacks follow UIKit's order:
+  `setViewControllers:animated:` slide when animated (third round; immediate otherwise). Their
+  callbacks follow UIKit's order:
   `viewDidLoad`(new), `viewWillDisappear`(old), `viewWillAppear`(new), `viewDidDisappear`(old),
   `viewDidAppear`(new). The delegate's `willShow` and `didShow`, `willMove`/`didMoveToParentViewController:`
   and `isMovingTo`/`FromParentViewController` are included.
@@ -372,6 +390,205 @@ prints its controls' positions, so the test taps the right place.
 the plist key, and the README step checks the section in `Hello.app` and the key in
 `HelloSim.app`.
 
+## Third round: collection views, scenes, tab bars, animations, the device screen
+
+Each feature has a test app and an xdotool-driven e2e test that checks the app's log lines and
+screen pixels, run with `MACBOX_UIKIT_SCREEN=393x852` (the new default device).
+
+| area | implementation | test app / e2e | checks |
+|---|---|---|---|
+| collection views (flow + compositional) | `MacboxUIKitCollection.m` | `uikit_collection.m` / `collection-e2e.sh` | 20 |
+| scenes, tab bars, device screen and safe area | `MacboxUIKitScene.m`, `MacboxUIKitTabBar.m`, `MacboxUIKitSymbols.m` | `uikit_scene.m` + Info.plist fragments / `scene-e2e.sh` | 22 |
+| animations, `CADisplayLink`, animated transitions | `MacboxUIKitAnimation.m` (+ hooks in View, Navigation, ViewController) | `uikit_anim.m` / `anim-e2e.sh` | 23 |
+| scroll paging/zoom/refresh, search bar, pickers | `MacboxUIKitTouch.m` (UIScrollView), `MacboxUIKitPickers.m` | `uikit_scroll.m` / `scroll-e2e.sh` | 28 |
+| the six coverage samples, unmodified | all of the above | `coverage/samples` + `coverage/shims` / `samples-e2e.sh` | 20 |
+
+### Collection views
+
+`UICollectionView`, `UICollectionViewCell`, `UICollectionReusableView`, `UICollectionViewLayout`,
+`UICollectionViewLayoutAttributes`, `UICollectionViewFlowLayout` (with
+`UICollectionViewDelegateFlowLayout`) and `UICollectionViewController` are implemented on the
+extension's `UIScrollView`, plus compositional-layout basics: `NSCollectionLayoutItem`,
+`NSCollectionLayoutGroup` (horizontal, vertical, count-based, nested), `NSCollectionLayoutSection`
+(content insets, inter-group spacing) and boundary headers/footers, on top of upstream's
+`NSCollectionLayoutDimension`/`Size`/`Spacing` value classes.
+- **Reuse.** On every scroll the view asks its layout for the attributes in the visible bounds and
+  keeps exactly those elements; the others go back to per-identifier queues. Custom layouts work
+  through the same three calls (`prepareLayout`, `collectionViewContentSize`,
+  `layoutAttributesForElementsInRect:`).
+- **Flow layout.** Lines along the cross axis with UIKit's full justification (a single item is
+  centred, otherwise the leftover space is spread between items), section insets, line and
+  inter-item spacing, headers and footers, vertical or horizontal scrolling.
+- **Selection.** Tap highlights then selects (single or multiple, with the should/did delegate
+  calls); a drag scrolls instead. `selectedBackgroundView` shows while selected.
+- **Updates.** Insert/delete items and sections and `performBatchUpdates:` check the counts as
+  UIKit does and raise `NSInternalInconsistencyException` ("Invalid update: invalid number of
+  items in section ...") on a mismatch; they are applied without animation.
+
+`collection-e2e.sh` checks the flow geometry (justified x positions 10/107/205/303, header
+frames, content size 393x2330), that only the 32 visible cells exist at launch, that three
+400-point drags reuse cells (at least 30 reuses, at most 48 cells ever created, at most 60
+subviews), single and multiple selection, a drag that starts on a cell, a batch insert with its
+completion, the consistency exception, and a compositional hero-plus-two layout. Implemented but
+not exercised: horizontal flow, `registerNib:`, supplementary footers, `scrollToItemAtIndexPath:`.
+Not implemented: diffable data sources, cell registrations, orthogonal scrolling sections
+(stored, laid out as rows), self-sizing cells (`estimatedItemSize` is used as the size), drag and
+drop, decoration views.
+
+### Scenes
+
+`UIScene`, `UIWindowScene` (now a `UIScene`, as on iOS: `ext/include/UIKit/UIWindowScene.h`
+replaces upstream's header, keeping its ivars, so upstream's `.m` files compile unchanged),
+`UISceneSession`, `UISceneConnectionOptions`, `UISceneDelegate`/`UIWindowSceneDelegate`,
+`-[UIWindow initWithWindowScene:]` and `UIApplication.connectedScenes`/`openSessions` are
+implemented. When the Info.plist has `UIApplicationSceneManifest`, UIKit does what iOS does after
+`-application:didFinishLaunchingWithOptions:`:
+1. asks the app delegate for `-application:configurationForConnectingSceneSession:options:` (or
+   takes the manifest's first configuration for `UIWindowSceneSessionRoleApplication`);
+2. resolves a configuration made in code by name (Xcode's template returns
+   `[[UISceneConfiguration alloc] initWithName:@"Default Configuration" ...]`) to the manifest
+   entry, which supplies `UISceneDelegateClassName` and `UISceneStoryboardFile`;
+3. creates the scene and its delegate; with a storyboard, creates the window and its initial
+   controller and gives it to the delegate's `window`;
+4. sends `scene:willConnectToSession:options:`, then `sceneWillEnterForeground:` and
+   `sceneDidBecomeActive:` (and `sceneWillResignActive:` when the app resigns), with the
+   matching `UIScene...Notification`s.
+
+An app without the manifest takes the classic path, unchanged (every earlier suite). The
+`--plist` option of `build-app.sh` merges an Xcode project's Info.plist keys into the bundle.
+`scene-e2e.sh` checks that order, the activation states, the delegate class taken from the
+manifest, the window joining the scene, and a second build whose window comes from
+`UISceneStoryboardFile` (a storyboard made by `tests/make-test-nibs.py`).
+
+### Tab bars and SF Symbols
+
+`UITabBarController`, `UITabBar` and `UITabBarItem` (title/image, selected image, system items with
+their glyphs, badges) and `UIViewController.tabBarItem`/`tabBarController` are implemented. The bar
+is 49 points plus the bottom safe-area inset; switching tabs sends the appearance callbacks in
+UIKit's order and the delegate's `shouldSelect`/`didSelect`; tapping the selected tab pops its
+navigation stack to the root; a navigation controller shows its root controller's item;
+`hidesBottomBarWhenPushed` hides the bar. Up to five tabs are shown (no "More" tab).
+
+`+[UIImage systemImageNamed:]` is installed on first use (`+resolveClassMethod:`): runtime/fonts'
+SF Symbols shim (`libmacbox-fonts.dylib`, 6,187 names mapped to open icon fonts) when it is
+loaded or installed (it is then `dlopen`ed), otherwise a small built-in set of vector glyphs
+(star, house, person, gear, magnifying glass, ellipsis, clock, heart, book, bookmark, photo, list,
+plus, trash, arrow, checkmark, circle) as template images, and a rounded square for any other
+name. The `macbox-uikit` template does not install runtime/fonts, so the tests ran with the
+built-in glyphs; the shim path was not run here.
+
+### The device screen and the safe area
+
+`[UIScreen mainScreen].bounds` defaults to 393x852 points (the Simulator's screen); a window that
+covers the whole screen has safe-area insets {54, 0, 34, 0}; `UIView.safeAreaInsets` is the part
+of a view those insets cover, plus its controller's `additionalSafeAreaInsets`, and
+`safeAreaLayoutGuide` follows it. The navigation bar sits below the status bar with its
+background continued up under it; the tab bar adds the home-indicator inset; sheets start 10
+points below the status bar; a full-screen scroll view adds the safe area to its
+`adjustedContentInset` (`contentInsetAdjustmentBehavior`), so a table's first row starts under
+the status bar. A controller's default view now has the screen's bounds, as on iOS (upstream
+made it zero-sized), so a `-viewDidLoad` that sizes subviews from `self.view.bounds` works (the
+gallery sample's zoom view relies on it).
+
+**In runtime/desktop's Simulator (measured, desktop + Simulator set up in a sandbox).** The
+Simulator embeds the app window below its own 54-point status bar and resizes it to 393x766
+(743 + the 23-pixel strip it clips). UIKit sees a window that no longer covers the screen, so its
+insets drop to zero and the app fills exactly the area between the Simulator's status bar and the
+home indicator: navigation bar at the top of that area, tab bar at its bottom, no double gap
+(`screenshots/145-simulator-scene-tabs.png`, `146-simulator-desktop.png`,
+`155-simulator-collection.png`). For edge-to-edge drawing as on a device (the app drawing under
+the status bar), the Simulator would embed at y 0 with the full 852-point height and draw its
+status bar over the app (an override-redirect window or a compositor overlay); UIKit then applies
+the 54/34 insets by itself with no further change. That is a change in `runtime/desktop`, not
+made here.
+
+### Animations
+
+`animateWithDuration:` (all forms, with delay and options), `usingSpringWithDamping:`,
+`transitionWithView:`/`transitionFromView:toView:`, `performWithoutAnimation:`,
+`setAnimationsEnabled:`, keyframe animations (as one animation to their final values) and
+`CADisplayLink` (absent from Darling's June QuartzCore, so UIKit provides it) are implemented.
+- **Model and presentation.** Inside a block, a change sets the model at once (getters,
+  `convertRect:`, `bounds` and Auto Layout all see the final value, as on iOS) and adds a track
+  holding the difference, which decays to zero along the curve. What is drawn (the NSView's own
+  frame, alpha, background colour, transform) is the model plus every track's remaining
+  difference: tracks add up like Core Animation's additive animations, so a second animation of
+  the same property starts from what is on screen and each completion runs at its own end with
+  finished = YES. Cocotron reads `-frame` to place views, so AppKit's own callers are told apart
+  by return address and see the on-screen frame.
+- **Timing.** A 60 Hz `CADisplayLink` (an NSTimer in the default, event-tracking and modal modes)
+  advances tracks from wall-clock time and stops when nothing animates. Curves: ease-in-out,
+  ease-in, ease-out, linear (cubic Beziers) and a damped spring. Completions run in the order the
+  animations end, after that frame is on screen; `[view.layer removeAllAnimations]` ends them with
+  finished = NO.
+- **Drawing alpha and transforms.** The June Onyx2D ignores the context alpha for fills and text,
+  so a view's effective alpha multiplies the colours the extension draws with and the context
+  alpha for images. Transforms are concatenated to the CTM in `-setUpGState` (each transformed
+  ancestor about its centre); drawing stays clipped to the untransformed frame, so a scale above 1
+  is cut at the frame's edge.
+- **Transitions.** Push and pop slide (0.35 s, the old view moving a third of the way), sheets
+  slide up and down with the dimming fading (0.4/0.35 s). The appearance callbacks keep their
+  order; `did*`, `didShow` and the completion come at the end. A transition that starts while one
+  is running finishes the running one first.
+
+`anim-e2e.sh` checks the model-vs-screen values, the ease-in-out profile and monotonic motion of a
+2 s move (sampled at 60 Hz by the app), that it was drawn in at least 100 frames (measured 119),
+completion order and times of five animations (0.3/0.5/0.6/0.6/0.9 s within 80 ms, including a
+chained one, a delayed one and an empty one), a spring's overshoot, alpha and colour fades (pixels
+halfway), additive interruption, a constraint change with `layoutIfNeeded` in the block,
+`CADisplayLink` (60 callbacks in 1 s, mean 16.7 ms), animated push and pop (mid-slide
+screenshot), present and dismiss, and a cross-dissolve. Frame rates measured: a moving view
+59 fps; a push 50-55 fps; a full-window sheet 22-28 fps (every frame redraws the window in
+software). Not implemented: `UIViewPropertyAnimator`, real keyframes, interactive transitions,
+custom transition delegates, momentum scrolling.
+
+### Scroll views, search bar and pickers
+
+- **UIScrollView.** `setContentOffset:animated:` and the paging snap animate (with
+  `scrollViewDidEndScrollingAnimation:`/`DidEndDecelerating:`); `adjustedContentInset` and
+  `contentInsetAdjustmentBehavior`; zoom (`minimum`/`maximumZoomScale`, `zoomScale`,
+  `zoomToRect:`, `viewForZoomingInScrollView:` and the zoom delegate calls; the zoomed view gets a
+  larger frame with its bounds kept, so NSView draws it scaled, crisply), with control + mouse
+  wheel zooming about the pointer since one pointer cannot pinch; `refreshControl`.
+- **UIRefreshControl.** Pulling past the top (rubber band, half the finger's travel) and releasing
+  60 points down sends ValueChanged and keeps a 60-point band with a spinner until
+  `endRefreshing`. `UITableViewController.refreshControl` attaches it to the table.
+- **UISearchBar / UISearchController.** A rounded search field (`UISearchTextField`, a
+  UITextField) with a magnifying-glass glyph and an optional Cancel button; the delegate gets
+  begin/end editing, `textDidChange:`, `searchBarSearchButtonClicked:` (Return) and
+  `searchBarCancelButtonClicked:`. `UISearchController` calls its `searchResultsUpdater`; as a
+  `navigationItem.searchController` its bar sits under the navigation bar.
+- **UIPickerView.** Wheel columns (32-point rows, the selection band, fading rows); drag a column,
+  use the wheel over it, or tap a row above or below the band; `didSelectRow:inComponent:` after
+  the 0.25 s settle.
+- **UIDatePicker.** Wheels for date, time, date-and-time, count-down and year-and-month modes
+  (every `preferredDatePickerStyle` is drawn as wheels), minimum/maximum date and minute interval;
+  a day past the month's end clamps (31 April to the 30th); ValueChanged on each change.
+
+`scroll-e2e.sh` (28 checks) types into the search bar, pages a pager with swipes, zooms by API,
+`zoomToRect:` and control + wheel (and checks a zoomed checker square is 80 points), drives both
+pickers by drag, tap and wheel, and pulls a full-screen table to refresh.
+
+### Version-skew findings of this round
+
+- The June Foundation returns nil from `-[NSCalendar initWithCalendarIdentifier:]` and has no
+  `-startOfDayForDate:`/`-dateByAddingUnit:...`; the date picker uses `currentCalendar` and the
+  older component API.
+- Darling's `clock_gettime(CLOCK_MONOTONIC)` occasionally reads a whole second behind (seen as
+  negative intervals in a test app); the engine uses `CACurrentMediaTime`, which did not.
+- `dispatch_after` on the main queue did not fire in a probe app (`dispatch_async` to the main
+  queue, a global queue and an NSTimer did). Sample 02's spinner therefore never stops. The cause
+  was not investigated; it is not in UIKit.
+
+### Implemented but not run by a test in this round
+
+Horizontal flow layout, `registerNib:` for cells, supplementary footers and
+`scrollToItemAtIndexPath:`; the runtime/fonts shim path of `systemImageNamed:` (the template has
+no shim; the built-in glyphs were used); `navigationItem.searchController` placement and
+`UISearchController`'s updater; flip transitions and `transitionFromView:toView:`; the
+date-and-time, count-down and year-and-month modes of `UIDatePicker`; `sceneWillResignActive:` and
+`sceneDidEnterBackground:`; `[layer removeAllAnimations]`; repeat/autoreverse options.
+
 ## The build (item 1)
 
 ### Pins and checks
@@ -420,42 +637,65 @@ These are Ubuntu `clang-18` (18.1.3) and `ld64.lld`, mirroring darling `src/CMak
 | fresh `macbox-uikit` sandbox | created in 1.2–2.4 s; container already booted; 347 MB used at start |
 | test scripts in a fresh sandbox | upstream 23–27 s, touch 17 s, sim 15 s, nib 6.3 s. With the four test apps' processes left over, 249 MB RSS for Xvfb + darlingserver + Darling processes; 674 MB after the README step adds two more apps |
 | second round: `build-uikit.sh framework` in a `macbox-uikit` sandbox (2 vCPU) | 35 source files, about 12 s with install; UIKit 820,744 bytes, 95 Objective-C classes, sha256 `3cdcecb3aa1933fa...`, identical in the dev sandbox and the acceptance sandbox |
+| third round: the same | 41 source files, 10.5 s with install; UIKit 1,173,568 bytes, 133 Objective-C classes, sha256 `b5cf8262c1456e9f...`, identical in the dev sandbox and the acceptance sandbox |
 
 ## Acceptance run (fresh template, this checkout rebuilt in it)
 
-`node e2b/verify.mjs` creates a new `macbox-uikit` sandbox with metadata `owner=macbox-uikit2` and
-copies this checkout's `runtime/uikit` and `runtime/gui` over the template's
-`/opt/macbox/runtime`. It rebuilds UIKit from the template's pinned sources with this `ext/`
-(`build-uikit.sh framework` and `install-uikit.sh`) and runs every test. It then downloads the
-screenshots and kills the sandbox in `finally`. `--no-sync` checks the template as built instead.
+`node e2b/verify.mjs` creates a new `macbox-uikit` sandbox (metadata `owner` from
+`MACBOX_E2B_OWNER`, default `macbox-uikit`) and copies this checkout's `runtime/uikit` and
+`runtime/gui` over the template's `/opt/macbox/runtime`. It rebuilds UIKit from the template's
+pinned sources with this `ext/` (`build-uikit.sh framework` and `install-uikit.sh`) and runs every
+test. It then downloads the screenshots and kills the sandbox in `finally`. `--no-sync` checks
+the template as built instead.
 
-Final run (`ico66rmvknecnovsj9tf7`): 0 failing steps, 230 s end to end, sandbox created in 1.0 s.
+Final run of the third round (`idbznvupw6a79iwx4yy8y`, owner `macbox-uikit3`): 0 failing steps,
+377 s end to end, sandbox created in 1.0 s.
 
 | step | result | time |
 |---|---|---|
-| rebuild UIKit + install | sha256 `3cdcecb3aa1933fa...`, 820,744 bytes, 95 classes (the same as the dev sandbox's build) | 12.3 s |
-| upstream UIKit tests | 17 of 19 (see below: one deliberate change); the step fails unless exactly `uikit_bitmap_context` and `uikit_keyboard_notifications` fail | 19.8 s |
-| `touch-e2e` | 17 of 17 | 17.4 s |
-| `sim-e2e` | 7 of 7, plus chained fixups and the no-stub variant | 15.0 s |
-| `nib-e2e` | 5 of 5 | 6.3 s |
-| `nav-e2e` | 18 of 18 | 11.1 s |
-| `table-e2e` | 19 of 19 | 27.2 s |
-| `text-e2e` | 21 of 21 | 19.7 s |
-| `image-e2e` | 14 of 14 | 5.2 s |
-| `gestures-e2e` | 13 of 13 | 16.2 s |
-| `layout-e2e` | 11 of 11 | 5.8 s |
-| `controls-e2e` | 18 of 18 | 17.7 s |
-| `todo-e2e` (the sample app, Catalyst-style and `--sim`) | 27 of 27 | 31.1 s |
-| README quick-start, verbatim | `Hello.app` and the retagged `HelloSim.app` open; `llvm-size -m` shows `__macbox_test: 21` in both binaries; both Info.plists have the key | 4.3 s |
+| rebuild UIKit + install | sha256 `b5cf8262c1456e9f...`, 1,173,568 bytes, 133 classes (the dev sandbox's build of the same tree has the same hash) | 10.5 s |
+| upstream UIKit tests | 17 of 19 (unchanged; see below); the step fails unless exactly `uikit_bitmap_context` and `uikit_keyboard_notifications` fail | 16.0 s |
+| `touch-e2e` | 17 of 17 | 16.9 s |
+| `sim-e2e` | 7 of 7, plus chained fixups and the no-stub variant | 14.2 s |
+| `nib-e2e` | 5 of 5 | 6.2 s |
+| `nav-e2e` | 18 of 18 (pushes now slide) | 10.7 s |
+| `table-e2e` | 19 of 19 | 27.0 s |
+| `text-e2e` | 21 of 21 | 19.5 s |
+| `image-e2e` | 14 of 14 | 5.0 s |
+| `gestures-e2e` | 13 of 13 | 16.0 s |
+| `layout-e2e` | 11 of 11 (the constraint change now animates) | 5.5 s |
+| `controls-e2e` | 18 of 18 | 17.3 s |
+| `todo-e2e` (the sample app, Catalyst-style and `--sim`) | 27 of 27 (animated push and sheet) | 30.3 s |
+| `scene-e2e` (new) | 22 of 22 | 15.7 s |
+| `collection-e2e` (new) | 20 of 20 | 21.1 s |
+| `anim-e2e` (new) | 23 of 23 | 23.2 s |
+| `scroll-e2e` (new) | 28 of 28 | 31.1 s |
+| `samples-e2e` (new: the six coverage samples) | 20 of 20 | 53.0 s |
+| README quick-start, verbatim | `Hello.app` and the retagged `HelloSim.app` open; `llvm-size -m` shows `__macbox_test: 21` in both binaries; both Info.plists have the key | 4.2 s |
 
-Windows open 359–467 ms after launch. With the test apps' processes left over, Xvfb,
-darlingserver and the Darling processes use 664 MB RSS; the sandbox has 3.4 GB available.
+Windows open 244-489 ms after launch. With every test app's process left over, Xvfb,
+darlingserver and the Darling processes use 1,967 MB RSS; the sandbox still has 3.0 GB available.
+84 screenshots were downloaded into `screenshots/`.
 
-Before the second round, the same script ran only the four first-round tests against the
-template as built (`iwpcqe7okixmdcy6fr8op`, 72 s). The screenshots in `screenshots/` (except the
-two font images) are from the final run.
+The earlier suites ran unchanged except for two edits: `tests/lib-e2e.sh` pins
+`MACBOX_UIKIT_SAFE_AREA=0,0,0,0` with its 390x750 screen (zero insets were already that screen's
+default), and Xvfb now starts at 1280x1024 instead of 1280x800 (`run-uikit-app.sh`,
+`run-upstream-tests.sh`) so an 852-point window and its title bar fit. In the dev sandbox,
+`scroll-e2e` crashed in 3 of about 7 runs of this round's build (not seen before this round)
+inside Darling's CoreFoundation: `__CFRunLoopTimeoutCancel` on a libdispatch worker thread,
+freeing or releasing an already-freed run-loop timeout (backtraces from the crash reporter). That
+it is a race in CF's timeout handling is an inference from those backtraces and from what fixed
+it, not from CF's source: the touch tracking loop now waits with no deadline when no gesture
+recognizer needs ticks, so drags no longer create a timeout per event. After the change, 4 repro
+scripts, the acceptance run, and a fresh sandbox looping `scroll`, `gestures`, `todo` and
+`samples` 3 times each (12 runs, all green, no fatal signal in any app log) passed. Views with
+gesture recognizers still use the 50 ms deadline, as before this round.
 
-## Upstream UIKit tests (item 2): 17 of 19 pass (18 before the second round)
+The second round's final run (`ico66rmvknecnovsj9tf7`, 230 s, 13 steps) and the first round's
+(`iwpcqe7okixmdcy6fr8op`, 72 s) are superseded; the screenshots in `screenshots/` (except the
+two font images and the three Simulator images) are from the run above.
+
+## Upstream UIKit tests (item 2): 17 of 19 pass (18 before the second round; unchanged by the third)
 
 There are 19 test files, `tests/src/uikit_*.m` at `0f49f030`, and their sources are not modified.
 A test passes when it exits 0 and prints no line starting with `FAIL`, the same criterion as
@@ -542,7 +782,8 @@ the first-round `ext/`.
 
 - **Offset.** `contentOffset` is `bounds.origin`. `contentSize`, `scrollEnabled`, `pagingEnabled`
   (a swipe snaps to the next or previous page when faster than 300 pt/s), clamping, and
-  `setContentOffset:animated:`/`scrollRectToVisible:` without animation are supported.
+  `setContentOffset:animated:`/`scrollRectToVisible:` (animated since the third round) are
+  supported.
 - **Delegate callbacks.** `scrollViewDidScroll:`, `scrollViewWillBeginDragging:`,
   `scrollViewDidEndDragging:willDecelerate:`, `scrollViewDidEndDecelerating:` (after a page snap)
   and `scrollViewDidEndScrollingAnimation:`.
@@ -550,8 +791,9 @@ the first-round `ext/`.
 - **`canCancelContentTouches`.** A drag of more than 10 pt that starts on a control inside a scroll
   view sends the control `touchesCancelled` (giving `UIControlEventTouchCancel`) and scrolls
   instead.
-- **Not implemented:** deceleration and momentum, rubber-banding, zoom, indicators,
-  `delaysContentTouches` timing, and multi-touch. One X pointer means one touch.
+- **Not implemented:** deceleration and momentum, rubber-banding (except the refresh pull),
+  indicators, `delaysContentTouches` timing, and multi-touch. One X pointer means one touch. Zoom,
+  insets, the refresh control and animated offsets came in the third round.
 
 ### Test: `tests/touch-e2e.sh`, 17 of 17 checks pass
 
@@ -673,13 +915,16 @@ See `NIB.md`.
 ## Coverage (extra scope: REA)
 
 See `COVERAGE.md`.
-- **Exports.** `rea inspect-native-dispatch-metadata` on the built UIKit finds 95 classes, 29
-  categories and 1,604 methods. Before this round it found 35 classes and 390 methods.
-- **Samples.** The six typical sample apps reference 42 UIKit classes. 33 are present now, against
-  16 before, and the 9 still missing are collection views, scenes and tab bars. Of the 158
-  selectors the samples send, 13 are missing, against 91 before.
-- **Compile check.** Three of the six unmodified samples compile and link, failing only on
-  `main`, which these fragments do not have.
+- **Exports.** `rea inspect-native-dispatch-metadata` on the built UIKit finds 133 classes, 35
+  categories and 2,214 methods (third round; 95 / 29 / 1,604 after the second, 35 classes and
+  390 methods after the first).
+- **Samples.** The six typical sample apps reference 42 UIKit classes; all 42 are present now
+  (33 after the second round, 16 after the first). Of the 158 selectors the samples send, 1 is
+  not in the binary's method lists (`systemImageNamed:`, installed at run time), against 13 and
+  91 before.
+- **Compile and run check.** All six unmodified samples compile, link and run with the shims in
+  `tests/coverage/shims/` (`tests/samples-e2e.sh`, 20 checks); three of six compiled after the
+  second round.
 
 ## Crash diagnosis (extra scope: REA)
 
@@ -716,15 +961,18 @@ before the process dies, so a crashing app is no longer just "exit 1". Disable i
 
 ## What does not work / limits
 
-- **Coverage.** 33 of the 42 classes that typical apps use are present (`COVERAGE.md`).
-  - `UICollectionView`, `UITabBarController`, `UIScene` and its session and delegate,
-    `UISearchController`, `UIPageViewController`, `UIDatePicker`/`UIPickerView` and SwiftUI are
-    missing.
-  - An App Store app that uses them stops at the missing class or selector; the crash reporter
-    shows which.
-- **No animation.** View animations, navigation pushes and modal presentations apply their final
-  state at once (completions still run, on the next run-loop turn). There is no scroll
-  deceleration or rubber-banding.
+- **Coverage.** All 42 classes the six coverage samples use are present (`COVERAGE.md`). Missing
+  API typical apps use beyond them: diffable data sources and cell registrations,
+  `UIViewPropertyAnimator`, `UIPageViewController`, `UISplitViewController`, text selection and
+  the pasteboard, and SwiftUI. An app that uses them stops at the missing class or selector; the
+  crash reporter shows which.
+- **Animations.** Frame, alpha, background colour and transform animate (additively, as Core
+  Animation does); layer properties (corner radius, shadows) do not. Keyframe animations run as
+  one animation to their final values. Transforms are drawn clipped to the untransformed frame, so
+  a scale above 1 is cut at the frame's edge, and hit testing ignores transforms. Alpha fades what
+  the extension draws (backgrounds, text, images); an app's own Core Graphics fills in `drawRect:`
+  are not faded. A full-window sheet animates at 22-28 fps (software redraw of the whole window).
+  There is no scroll momentum, and pushes have no interactive (edge-swipe) pop.
 - **One pointer.** One X pointer is one touch, so pinch and rotation recognizers never fire.
 - **Text input.**
   - The caret is an insertion point: there is no selection, copy/paste, undo, input method or
@@ -733,13 +981,20 @@ before the process dies, so a crashing app is no longer just "exit 1". Disable i
 - **Layout.**
   - Constraints are solved in window coordinates with scroll offsets ignored, so constraints
     from a scroll view's content to the scroll view's edges do not set `contentSize`.
-  - `safeAreaInsets` is always zero, because the window has no status bar or home indicator.
-  - The navigation bar is opaque: content starts below it.
+  - The safe area comes from the configured screen (54/34 points on the default device) and only
+    applies to windows that cover the screen; runtime/desktop's Simulator resizes app windows
+    to the area between its status bar and home indicator, so there the insets are zero.
+  - The navigation and tab bars are opaque: content starts below the one and above the other
+    (no translucent bars with content scrolling under them).
 - **Drawing.** The June Onyx2D ignores non-rectangular clips, so `masksToBounds` with a corner
   radius only clips image views (through a bitmap). Layer shadows are stored but not drawn, and
   `view.layer` sublayers are not composited.
 - **`view.window`.** It is the AppKit `NSWindow`, since UIView is an NSView upstream; use
-  `-macbox_uiWindow` or the app delegate's window. `presentedViewController` and the rest work.
+  `-macbox_uiWindow` or the app delegate's window. `rootViewController`, `windowScene` and
+  `overrideUserInterfaceStyle` read through to the UIWindow, and `presentedViewController` and the
+  rest work. `convertRect:toView:nil` gives NSWindow base coordinates (y up), not UIWindow ones.
+- **GCD.** `dispatch_after` on the main queue never fires under the June Cocotron run loop
+  (`dispatch_async` to the main queue works). This is outside UIKit.
 - **CoreGraphics.** `uikit_bitmap_context` crashes on the June CoreGraphics; the opaque
   `UIGraphicsBeginImageContextWithOptions` path is affected. A HEAD Darling build fixes it.
 - **Version skew.** `compat/` exists only because UIKit is HEAD while AppKit and CoreGraphics are
@@ -751,29 +1006,32 @@ before the process dies, so a crashing app is no longer just "exit 1". Disable i
   real Xcode-compiled iOS nib was available to check them against (`NIB.md`).
 - **Upstream.** Everything in `ext/` is local. It is written against Apple's public documentation
   and could be proposed to Darling's UIKit.
-- **Template.** The `macbox-uikit` template in E2B was not rebuilt with this round, and
-  `e2b/build.mjs` was not run on this tree. `verify.mjs` copies this checkout into a fresh
+- **Template.** The `macbox-uikit` template in E2B was not rebuilt with the second or third
+  round, and `e2b/build.mjs` was not run on this tree. `verify.mjs` copies this checkout into a fresh
   sandbox and rebuilds UIKit there, which takes 12 s. Run `node e2b/build.mjs` to bake it in.
 
 ## Next steps
 
-1. `UICollectionView` with `UICollectionViewFlowLayout`, on the table view's reuse and tiling
-   code.
-2. The scene lifecycle (`UIWindowSceneDelegate`, `UISceneSession`) and `UITabBarController`.
-3. Animations: interpolate frames, alpha and colours over the duration on a run-loop timer, and
-   give the navigation controller its slide.
-4. Text selection and the pasteboard (`UITextInput`), and scroll-view zoom.
+1. Diffable data sources (`UICollectionViewDiffableDataSource`, `NSDiffableDataSourceSnapshot`)
+   and cell registrations, which most new collection-view code uses.
+2. `UIViewPropertyAnimator`, real keyframes, interactive pop, and scroll momentum.
+3. runtime/desktop: embed apps edge to edge (y 0, 852 high) with the status bar drawn over them;
+   UIKit then applies the 54/34 insets itself (see "The device screen and the safe area").
+4. Text selection and the pasteboard (`UITextInput`).
 5. Build Darling HEAD (AppKit, CoreGraphics) into an 8 vCPU template. Then drop `compat/` and
    the CoreGraphics workarounds, and re-run the A/B and the 19 tests.
 6. Check the nib keys against a real `ibtool` output once a user supplies an Xcode-built app.
 
 ## Screenshots
 
-All are 1280x800 Xvfb root windows. For the second-round apps the phone window is the 390x773 rectangle at the left (390x750
-content under a 23 px title bar). Except the two font images, they come from the final
+All are Xvfb root windows, 1280x1024 since the third round (1280x800 before). For the
+second-round apps the phone window is the 390x773 rectangle at the left (390x750 content under a
+23 px title bar); for the third-round apps it is 393x875 (the 393x852 device screen under the
+title bar). Except the two font images and the three Simulator images, they come from the final
 acceptance run (`e2b/verify.mjs` on a fresh `macbox-uikit` sandbox). The font images come from
 `apps/uikit_fonts.m` in a dev sandbox: "before" with the font rules removed, "after" with the
-aliases-only rules that ship.
+aliases-only rules that ship. The Simulator images come from runtime/desktop's Simulator set up
+in a second sandbox (`setup-desktop.sh`, `start-desktop.sh`, `simulator.py --app`).
 
 | file | shows |
 |---|---|
@@ -796,3 +1054,11 @@ aliases-only rules that ship.
 | `110-layout.png`, `111-layout-grown.png` | `uikit_layout.m`: anchors, multipliers, fillEqually / leading / fill stacks, visual format footer; after the constant change |
 | `120-controls.png` .. `126-controls-after.png` | `uikit_controls.m`: switch, slider, segmented control, stepper, spinner, progress; alert with a destructive action; alert with a text field; action sheet |
 | `130-todo-list.png` .. `137-todo-final.png`, `138-todo-sim-detail.png` | the "Todos" sample: list; modal add sheet; filled form; new row with checkmark; detail screen; swipe actions; delete alert; final list; the iOS-simulator build showing a detail screen |
+| `140-scene-tabs-home.png` .. `143-scene-detail-no-tabbar.png` | `uikit_scene.m`: the scene's tab bar controller (SF Symbol house and gear, system Favorites with badge 3) under the 54-point status-bar inset; Settings tab; Favorites with an orange box pinned to the safe-area guide; a pushed controller with `hidesBottomBarWhenPushed` |
+| `144-scene-storyboard.png` | the same app built with `UISceneStoryboardFile = Main`: the scene's window from the storyboard |
+| `145-simulator-scene-tabs.png`, `146-simulator-desktop.png` | `uikit_scene.m` embedded in runtime/desktop's Simulator (device screen crop, and the whole desktop) |
+| `150-collection-flow.png` .. `153-collection-compositional.png` | `uikit_collection.m`: flow layout with section header; scrolled into section 1 (reused cells); a selected cell; the compositional hero-plus-two layout |
+| `155-simulator-collection.png` | the collection app in the Simulator |
+| `160-anim-move-midway.png` .. `164-anim-after.png` | `uikit_anim.m` in mid-animation: the box halfway through a 2 s move; red fading to blue at alpha 0.6; a push mid-slide; a sheet sliding up over the dimmed presenter; the end state |
+| `170-scroll-launched.png` .. `178-scroll-jumped.png` | `uikit_scroll.m`: search bar with Cancel, pager on page 3, zoom 2x and 4x (80-point checker squares), picker wheels and date picker (date and time modes), the refresh spinner band, the table after an animated jump |
+| `180-sample01-todo.png` .. `192-sample06-scene.png` | the six unmodified coverage samples with their shims: to-do list, detail, alert and added row; login form typed; photo grid and zoom detail; tab bar and settings; the card and after a pan; the scene template's "Hello" |

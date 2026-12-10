@@ -7,13 +7,14 @@
 //   - Push/pop/setViewControllers run the appearance callbacks in UIKit's order:
 //     viewWillDisappear(old), viewWillAppear(new), viewDidDisappear(old), viewDidAppear(new),
 //     with willMove/didMoveToParentViewController and the delegate's willShow/didShow around them.
-//     They are immediate: no slide animation is drawn, `animated` is passed through.
+//     Animated ones slide on the animation engine (did* callbacks at the end); others are immediate.
 //   - The bar shows a back button (chevron and the previous item's back title) unless hidden,
 //     left and right bar button items (title, system item, image or custom view), and the top
 //     item's titleView or title (falling back to the controller's title). Bar buttons are
 //     UIControls, so they take part in the touch pipeline (highlight, TouchUpInside).
 // MACBOX_UIKIT_TRACE=nav prints push/pop operations.
 #import "MacboxUIKitInternal.h"
+#import <UIKit/UITabBarController.h>
 #import <UIKit/UINavigationController.h>
 #import <UIKit/UIImageView.h>
 #import "UIKitPrivate.h"
@@ -431,11 +432,26 @@ static NSString *MBBackTitle(UINavigationItem *back)
 - (void)macbox_layout;
 @end
 
+@interface UINavigationController (MacboxNavViewPrivate)
+- (CGFloat)macbox_barTop;
+@end
 @implementation MBNavView
 - (void)layoutSubviews { [self.nav macbox_layout]; }
+// The bar's background continues up under the status bar (the safe-area strip above the bar).
+- (void)drawRect:(NSRect)r
+{
+	[super drawRect:r];
+	UINavigationController *nav = self.nav;
+	CGFloat top = [nav macbox_barTop];
+	if (top <= 0 || [nav isNavigationBarHidden]) return;
+	CGContextRef c = UIGraphicsGetCurrentContext();
+	MBSetFill(c, [[nav navigationBar] barTintColor] ?: [UIColor colorWithWhite:0.97 alpha:1]);
+	CGContextFillRect(c, CGRectMake(0, 0, [self bounds].size.width, top));
+}
 @end
 
 @implementation UINavigationController {
+	void (^_finishTransition)(void);   // the running slide's completion work (nil when none)
 	NSMutableArray *_stack;
 	UINavigationBar *_bar;
 	BOOL _barHidden, _toolbarHidden, _hidesOnSwipe;
@@ -480,10 +496,19 @@ static NSString *MBBackTitle(UINavigationItem *back)
 	[self macbox_installTop];
 }
 
+// The bar sits below the status bar: at the top safe-area inset of the controller's view.
+- (CGFloat)macbox_barTop { return [self isViewLoaded] ? MBSafeAreaInsets([self view]).top : 0; }
+// navigationItem.searchController: its search bar sits under the navigation bar.
+- (UIView *)macbox_searchBar
+{
+	id sc = [[[_stack lastObject] navigationItem] searchController];
+	return [sc respondsToSelector:@selector(searchBar)] ? [sc searchBar] : nil;
+}
 - (CGRect)macbox_contentRect
 {
 	NSRect b = [[self view] bounds];
-	CGFloat top = _barHidden ? 0 : 44;
+	CGFloat top = _barHidden ? 0 : [self macbox_barTop] + 44;
+	if (!_barHidden && [self macbox_searchBar]) top += 56;
 	return CGRectMake(0, top, b.size.width, fmax(0, b.size.height - top));
 }
 
@@ -514,7 +539,18 @@ static NSString *MBBackTitle(UINavigationItem *back)
 - (void)macbox_layout
 {
 	NSRect b = [[self view] bounds];
-	[_bar setFrame:NSMakeRect(0, 0, b.size.width, 44)];
+	CGFloat barTop = [self macbox_barTop];
+	if (barTop > 0) [[self view] setNeedsDisplayInRect:NSMakeRect(0, 0, b.size.width, barTop)];
+	[_bar setFrame:NSMakeRect(0, barTop, b.size.width, 44)];
+	UIView *search = [self macbox_searchBar];
+	for (NSView *v in [[[self view] subviews] copy]) if (v != search && [v isKindOfClass:NSClassFromString(@"UISearchBar")] && [v superview] == [self view] && objc_getAssociatedObject(v, "macboxNavSearch")) [v removeFromSuperview];
+	if (search && !_barHidden) {
+		if ([search superview] != [self view]) {
+			[[self view] addSubview:search positioned:NSWindowBelow relativeTo:_bar];
+			objc_setAssociatedObject(search, "macboxNavSearch", @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		}
+		[search setFrame:NSMakeRect(0, barTop + 44, b.size.width, 56)];
+	}
 	UIViewController *top = [_stack lastObject];
 	if (top && [top isViewLoaded]) [[top view] setFrame:[self macbox_contentRect]];
 }
@@ -541,8 +577,18 @@ static NSString *MBBackTitle(UINavigationItem *back)
 
 // Replace the visible top controller, with appearance callbacks if the navigation controller is
 // on screen. `incoming` is already in the stack (push / pop / set happened before this call).
-- (void)macbox_transitionFrom:(UIViewController *)old to:(UIViewController *)incoming animated:(BOOL)animated
+- (void)macbox_finishTransition
 {
+	void (^f)(void) = _finishTransition;
+	_finishTransition = nil;
+	if (f) f();
+}
+
+// Returns YES when the outgoing view stays on screen for a slide (the caller must not remove it;
+// the slide's completion does).
+- (BOOL)macbox_transitionFrom:(UIViewController *)old to:(UIViewController *)incoming animated:(BOOL)animated
+{
+	[self macbox_finishTransition]; // a slide still running ends now
 	id<UINavigationControllerDelegate> d = _delegate;
 	BOOL onScreen = [self isViewLoaded] && [self macbox_isAppeared];
 	if (incoming) (void)[incoming view]; // viewDidLoad before willShow and the appearance callbacks
@@ -552,7 +598,50 @@ static NSString *MBBackTitle(UINavigationItem *back)
 		[old beginAppearanceTransition:NO animated:animated];
 		[incoming beginAppearanceTransition:YES animated:animated];
 	}
+	UIView *root = [self viewIfLoaded];
+	if (animated && onScreen && old && incoming && old != incoming && MBAnimationsAllowed() && [old isViewLoaded] && [[old view] superview] == root) {
+		// UIKit's slide: a push brings the new view in from the right edge while the old one moves a
+		// third of the way left; a pop the reverse. did* callbacks and didShow come at the end.
+		BOOL push = [_stack containsObject:old];
+		UIView *ov = [old view], *nv = [incoming view];
+		[nv setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+		if ([nv superview] != root) {
+			[root addSubview:nv positioned:push ? NSWindowAbove : NSWindowBelow relativeTo:ov];
+			UIWindow *w = MBWindowOf(root);
+			if (w) [nv attachToWindow:w];
+		}
+		CGRect cr = [self macbox_contentRect];
+		CGFloat W = cr.size.width;
+		[UIView performWithoutAnimation:^{ [nv setFrame:cr]; [ov setFrame:cr]; }];
+		[_bar setHidden:_barHidden];
+		[_bar macbox_reload];
+		[[[self tabBarController] viewIfLoaded] setNeedsLayout];
+		MacboxUIKitUpdateNow(root);
+		[UIView performWithoutAnimation:^{ [nv setFrame:NSOffsetRect(cr, push ? W : -floor(W / 3), 0)]; }];
+		__weak UINavigationController *weakSelf = self;
+		_finishTransition = ^{
+			UINavigationController *me = weakSelf;
+			MBAnimRemoveAll(nv);
+			MBAnimRemoveAll(ov);
+			if (me && [ov superview] == root && [[me topViewController] viewIfLoaded] != ov) [ov removeFromSuperview];
+			[UIView performWithoutAnimation:^{ [ov setFrame:cr]; }];
+			[me macbox_installTop];
+			[old endAppearanceTransition];
+			[incoming endAppearanceTransition];
+			id<UINavigationControllerDelegate> dd = me ? me->_delegate : nil;
+			if ([dd respondsToSelector:@selector(navigationController:didShowViewController:animated:)])
+				[dd navigationController:me didShowViewController:incoming animated:YES];
+			MacboxUIKitScheduleUpdate();
+		};
+		if (MacboxUIKitTrace("nav")) fprintf(stderr, "[uikit-nav] slide %s %s -> %s\n", push ? "push" : "pop", object_getClassName(old), object_getClassName(incoming));
+		[UIView animateWithDuration:0.35 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+			[nv setFrame:cr];
+			[ov setFrame:NSOffsetRect(cr, push ? -floor(W / 3) : W, 0)];
+		} completion:^(BOOL finished) { [weakSelf macbox_finishTransition]; }];
+		return YES;
+	}
 	[self macbox_installTop];
+	[[[self tabBarController] viewIfLoaded] setNeedsLayout]; // hidesBottomBarWhenPushed
 	if (onScreen) MacboxUIKitUpdateNow([self view]);
 	else MacboxUIKitScheduleUpdate();
 	if (onScreen && old != incoming) {
@@ -561,6 +650,7 @@ static NSString *MBBackTitle(UINavigationItem *back)
 	}
 	if (incoming && [d respondsToSelector:@selector(navigationController:didShowViewController:animated:)])
 		[d navigationController:self didShowViewController:incoming animated:animated];
+	return NO;
 }
 
 - (void)pushViewController:(UIViewController *)vc animated:(BOOL)animated
@@ -591,8 +681,8 @@ static NSString *MBBackTitle(UINavigationItem *back)
 	[old macbox_setMovingTo:NO from:YES];
 	[old willMoveToParentViewController:nil];
 	[_stack removeLastObject];
-	[self macbox_transitionFrom:old to:[_stack lastObject] animated:animated];
-	if ([old isViewLoaded]) [[old view] removeFromSuperview];
+	BOOL sliding = [self macbox_transitionFrom:old to:[_stack lastObject] animated:animated];
+	if (!sliding && [old isViewLoaded]) [[old view] removeFromSuperview];
 	[old removeFromParentViewController];
 	return old;
 }
@@ -609,8 +699,8 @@ static NSString *MBBackTitle(UINavigationItem *back)
 	UIViewController *old = [_stack lastObject];
 	for (UIViewController *vc in popped) { [vc macbox_setMovingTo:NO from:YES]; [vc willMoveToParentViewController:nil]; }
 	[_stack removeObjectsInRange:NSMakeRange(i + 1, [popped count])];
-	[self macbox_transitionFrom:old to:target animated:animated];
-	for (UIViewController *vc in popped) { if ([vc isViewLoaded]) [[vc view] removeFromSuperview]; [vc removeFromParentViewController]; }
+	BOOL sliding = [self macbox_transitionFrom:old to:target animated:animated];
+	for (UIViewController *vc in popped) { if ((!sliding || vc != old) && [vc isViewLoaded]) [[vc view] removeFromSuperview]; [vc removeFromParentViewController]; }
 	return popped;
 }
 
@@ -628,9 +718,9 @@ static NSString *MBBackTitle(UINavigationItem *back)
 		if (![vcs containsObject:vc]) { [vc willMoveToParentViewController:nil]; }
 	[_stack setArray:vcs ?: @[]];
 	for (UIViewController *vc in vcs) if ([vc parentViewController] != self) [self addChildViewController:vc];
-	[self macbox_transitionFrom:old to:[_stack lastObject] animated:animated];
+	BOOL sliding = [self macbox_transitionFrom:old to:[_stack lastObject] animated:animated];
 	for (UIViewController *vc in before)
-		if (![vcs containsObject:vc]) { if ([vc isViewLoaded] && [[vc view] superview] == [self view]) [[vc view] removeFromSuperview]; [vc removeFromParentViewController]; }
+		if (![vcs containsObject:vc]) { if ((!sliding || vc != old) && [vc isViewLoaded] && [[vc view] superview] == [self view]) [[vc view] removeFromSuperview]; [vc removeFromParentViewController]; }
 	for (UIViewController *vc in vcs) if (![before containsObject:vc]) [vc didMoveToParentViewController:self];
 }
 

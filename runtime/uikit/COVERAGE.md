@@ -1,37 +1,47 @@
-# UIKit API coverage of the macbox runtime
+# UIKit API coverage of the macbox UIKit runtime
 
 This file answers one question: which UIKit API do typical apps call that the runtime does not
 have yet? The UIKit measured is the one built by `build-uikit.sh`: Darling HEAD `0f49f030` plus
-`ext/` and `compat/`. The numbers below are for the build with the second round of `ext/`
-(navigation, tables, text input, images, gestures, Auto Layout, alerts and controls), measured
-on 2026-12-10.
+`ext/` and `compat/`. The numbers below are for the build with the third round of `ext/`
+(collection views, scenes and tab bars, animations, scroll-view zoom/paging/refresh, search bar
+and pickers), measured on 2026-12-10.
 
 ## Before and after
 
-| measure | before (first `ext/`) | after (this `ext/`) |
-|---|---|---|
-| UIKit binary | 225,320 bytes, 35 classes (sha256 `4cddb39c...`) | 820,744 bytes, 95 classes (sha256 `3cdcecb3...`) |
-| rea `class_t` records / categories / methods | 70 / 8 / 390 | 190 / 29 / 1,604 |
-| UIKit classes the six samples reference | 42 | 42 |
-| ... present in the macbox UIKit | 16 | **33** |
-| ... missing | 26 | **9** (collection view, scene, tab bar) |
-| selectors the samples send that nothing implements | 91 of 158 | **13 of 158** |
-| constants the samples use that are missing | 2 of 3 | **0 of 3** |
-| samples that compile and link unmodified (except `main`: they are fragments) | not measured | **3 of 6** |
+| measure | first `ext/` | second `ext/` | third `ext/` (this tree) |
+|---|---|---|---|
+| UIKit binary | 225,320 bytes, 35 classes | 820,744 bytes, 95 classes | 1,173,568 bytes, 133 classes (sha256 `b5cf8262...`, the acceptance run's build) |
+| rea `class_t` records / categories / methods | 70 / 8 / 390 | 190 / 29 / 1,604 | 266 / 35 / 2,214 |
+| UIKit classes the six samples reference | 42 | 42 | 42 |
+| ... present in the macbox UIKit | 16 | 33 | **42** |
+| ... missing | 26 | 9 | **0** |
+| selectors the samples send that nothing implements | 91 of 158 | 13 of 158 | **1 of 158** (`systemImageNamed:`, installed at run time; see below) |
+| constants the samples use that are missing | 2 of 3 | 0 of 3 | 0 of 3 |
+| samples that compile and link unmodified (with a `main` shim) | not measured | 3 of 6 | **6 of 6** |
+| samples that run, driven by `tests/samples-e2e.sh` | not measured | not measured | **6 of 6** (20 of 20 checks) |
 
-The samples were not compiled for the first ranking. Now `01_todo_list.m`, `02_login_form.m` and
-`05_animation_gestures.m` compile and link with the only error being the missing `_main`; the
-three that do not compile need `UICollectionView` (`03_gallery.m`), `UITabBarController`
-(`04_settings.m`) and the `UIScene` lifecycle (`06_scene_app.m`). Compile check:
-`build-app.sh -o /tmp/x tests/coverage/samples/NN_*.m` in a `macbox-uikit` sandbox.
+`systemImageNamed:` is the one selector the static scan cannot see: `ext/MacboxUIKitSymbols.m`
+installs it on first use through `+resolveClassMethod:` (runtime/fonts' SF Symbols shim when it is
+installed, built-in glyphs otherwise), so it is absent from the binary's method lists by design.
+Sample 04 calls it and draws its gear icon (`tests/samples-e2e.sh` check "04: Settings tab").
+
+All six samples now compile, link and run. They are fragments, so `tests/coverage/shims/` adds
+what an Xcode project would: a `main` (01, 04), a `main` plus an app delegate (02, 03, 05), and for
+06, which has its own `main`, the scene manifest of Xcode's iOS App template in its Info.plist
+(`build-app.sh --plist`). The samples themselves are unmodified (`git diff --stat
+tests/coverage/samples` is empty). `tests/samples-e2e.sh` launches each on the 393x852 device
+screen and drives it: 01 pushes a row and adds an item through the alert, 02 types into the
+Auto Layout form, 03 shows the photo grid and pushes the zooming detail, 04 switches tabs, 05 pans
+the card (it springs back to the centre) and swipes it away, 06 connects its scene from the
+manifest and shows "Hello".
 
 ## How it was measured
 
 1. **What the framework exports.** Run
    `rea inspect-native-dispatch-metadata <uikit-out>/UIKit.framework/Versions/A/UIKit --format json`
    (rea 6.7.0, provider `native-macos` `apple-metadata-reader-1`).
-   - It decoded 190 `class_t` records (95 classes plus their metaclasses), 29 categories and
-     1,604 methods.
+   - It decoded 266 `class_t` records (133 classes plus their metaclasses), 35 categories and
+     2,214 methods (third round; 190 / 29 / 1,604 after the second).
    - Coverage facets: `objc_class_method_ivar_metadata` is complete. `pointer_fixups` is
      partial, because rebase and bind opcodes are not decoded. That does not affect class and
      method names.
@@ -75,12 +85,15 @@ python3 tools/uikit-coverage.py --exports tests/coverage/uikit-exports.json --ui
 `(category)` rows are categories on classes from other images: `NSLayoutConstraint`,
 `NSLayoutAnchor` and `NSLayoutDimension` (Darling's Foundation exports stub classes of those
 names, so the Auto Layout API is added to them), `CALayer` (styling properties), `NSIndexPath`
-(`row`/`section`), `NSValue` (geometry), `NSBundle` (nib loading), `NSScreen` and `NSView`
-(compat). Categories that the extension adds to upstream
+(`row`/`section`/`item`), `NSValue` (geometry), `NSBundle` (nib loading), `NSScreen` and `NSView`
+(compat), and `NSWindow` (`rootViewController`, `windowScene` and `overrideUserInterfaceStyle`
+read through to the UIWindow, because `view.window` is the NSWindow here). `CADisplayLink` is
+a class of its own: Darling's June QuartzCore has none. Categories that the extension adds to upstream
 UIKit classes are counted in those classes' rows.
 
 | class | superclass | instance methods | class methods |
 |---|---|---|---|
+| `CADisplayLink` | NSObject | 15 | 1 |
 | `CALayer` | (category) | 24 | 0 |
 | `DarlingUIControlAction` | NSObject | 1 | 0 |
 | `MacboxBoldSystemFontFix` | NSObject | 0 | 1 |
@@ -90,29 +103,45 @@ UIKit classes are counted in those classes' rows.
 | `MBAlertExtra` | NSObject | 1 | 0 |
 | `MBAlertView` | UIView | 17 | 0 |
 | `MBAnchorState` | NSObject | 1 | 0 |
+| `MBAnimGroup` | NSObject | 1 | 0 |
+| `MBAnimRecord` | NSObject | 2 | 0 |
+| `MBAnimTicker` | NSObject | 0 | 1 |
 | `MBBarButton` | UIControl | 11 | 0 |
 | `MBButtonState` | NSObject | 1 | 0 |
 | `MBButtonTitleLabel` | UILabel | 7 | 0 |
 | `MBConstraintState` | NSObject | 1 | 0 |
 | `MBCrashReport` | NSObject | 0 | 1 |
+| `MBDateWheel` | UIPickerView | 8 | 0 |
 | `MBLabelState` | NSObject | 2 | 0 |
+| `MBLayerAnimationHook` | NSObject | 0 | 1 |
 | `MBLayerStyle` | NSObject | 3 | 0 |
-| `MBNavView` | UIView | 4 | 0 |
+| `MBLayoutContainer` | NSObject | 8 | 0 |
+| `MBLayoutEnvironment` | NSObject | 4 | 0 |
+| `MBNavView` | UIView | 5 | 0 |
 | `MBNibArchiveDecoder` | NSCoder | 31 | 0 |
+| `MBPreparedLayoutStore` | NSObject | 5 | 0 |
 | `MBRowControl` | UIControl | 10 | 0 |
 | `MBRunner` | NSObject | 0 | 2 |
+| `MBSceneHooks` | NSObject | 0 | 3 |
 | `MBScreenSize` | NSObject | 0 | 1 |
+| `MBSearchFieldGlue` | NSObject | 10 | 0 |
 | `MBSectionInfo` | NSObject | 4 | 0 |
+| `MBTabView` | UIView | 4 | 0 |
 | `MBTargetAction` | NSObject | 1 | 0 |
 | `MBTextHooks` | NSObject | 0 | 1 |
+| `MBTrack` | NSObject | 1 | 0 |
 | `MBTrackingTicker` | NSObject | 0 | 1 |
 | `MBVCState` | NSObject | 2 | 0 |
 | `MBViewBackgroundHook` | NSObject | 0 | 1 |
 | `MBViewState` | NSObject | 2 | 0 |
 | `MBWindowHooks` | NSObject | 0 | 1 |
 | `NSBundle` | (category) | 1 | 0 |
+| `NSCollectionLayoutBoundarySupplementaryItem` | NSCollectionLayoutItem | 7 | 1 |
 | `NSCollectionLayoutDimension` | NSObject | 8 | 4 |
 | `NSCollectionLayoutEdgeSpacing` | NSObject | 8 | 1 |
+| `NSCollectionLayoutGroup` | NSCollectionLayoutItem | 6 | 7 |
+| `NSCollectionLayoutItem` | NSObject | 7 | 2 |
+| `NSCollectionLayoutSection` | NSObject | 11 | 1 |
 | `NSCollectionLayoutSize` | NSObject | 6 | 1 |
 | `NSCollectionLayoutSpacing` | NSObject | 6 | 2 |
 | `NSIndexPath` | (category) | 3 | 2 |
@@ -124,17 +153,28 @@ UIKit classes are counted in those classes' rows.
 | `NSScreen` | (category) | 1 | 0 |
 | `NSValue` | (category) | 5 | 5 |
 | `NSView` | (category) | 2 | 0 |
+| `NSWindow` | (category) | 8 | 0 |
 | `UIActivityIndicatorView` | UIView | 14 | 0 |
 | `UIAlertAction` | NSObject | 5 | 1 |
 | `UIAlertController` | UIViewController | 11 | 1 |
-| `UIApplication` | UIResponder | 18 | 1 |
+| `UIApplication` | UIResponder | 21 | 1 |
 | `UIBarButtonItem` | UIBarItem | 21 | 2 |
 | `UIBarItem` | NSObject | 9 | 0 |
 | `UIBitmapImageContextFrame` | NSObject | 4 | 0 |
 | `UIButton` | UIControl | 18 | 3 |
+| `UICollectionReusableView` | UIView | 6 | 0 |
+| `UICollectionView` | UIScrollView | 68 | 0 |
+| `UICollectionViewCell` | UICollectionReusableView | 19 | 0 |
+| `UICollectionViewCompositionalLayout` | UICollectionViewLayout | 16 | 0 |
+| `UICollectionViewCompositionalLayoutConfiguration` | NSObject | 8 | 0 |
+| `UICollectionViewController` | UIViewController | 12 | 0 |
+| `UICollectionViewFlowLayout` | UICollectionViewLayout | 28 | 0 |
+| `UICollectionViewLayout` | NSObject | 12 | 1 |
+| `UICollectionViewLayoutAttributes` | NSObject | 24 | 3 |
 | `UIColor` | NSObject | 16 | 55 |
 | `UIContextualAction` | NSObject | 9 | 1 |
 | `UIControl` | UIView | 25 | 0 |
+| `UIDatePicker` | UIControl | 35 | 0 |
 | `UIDevice` | NSObject | 11 | 1 |
 | `UIEvent` | NSObject | 7 | 0 |
 | `UIFeedbackGenerator` | NSObject | 1 | 0 |
@@ -148,22 +188,30 @@ UIKit classes are counted in those classes' rows.
 | `UIListContentConfiguration` | NSObject | 11 | 6 |
 | `UILongPressGestureRecognizer` | UIGestureRecognizer | 16 | 0 |
 | `UINavigationBar` | UIView | 33 | 0 |
-| `UINavigationController` | UIViewController | 34 | 0 |
+| `UINavigationController` | UIViewController | 37 | 0 |
 | `UINavigationItem` | NSObject | 38 | 0 |
 | `UINib` | NSObject | 2 | 2 |
 | `UINotificationFeedbackGenerator` | UIFeedbackGenerator | 1 | 0 |
 | `UIPanGestureRecognizer` | UIGestureRecognizer | 13 | 0 |
+| `UIPickerView` | UIView | 31 | 0 |
 | `UIPinchGestureRecognizer` | UIGestureRecognizer | 4 | 0 |
 | `UIProgressView` | UIView | 13 | 0 |
 | `UIProxyObject` | NSObject | 3 | 0 |
+| `UIRefreshControl` | UIControl | 13 | 0 |
 | `UIResponder` | NSObject | 13 | 0 |
 | `UIRotationGestureRecognizer` | UIGestureRecognizer | 4 | 0 |
 | `UIRuntimeEventConnection` | UIRuntimeOutletConnection | 2 | 0 |
 | `UIRuntimeOutletConnection` | NSObject | 7 | 0 |
+| `UIScene` | UIResponder | 10 | 0 |
 | `UISceneConfiguration` | NSObject | 10 | 1 |
+| `UISceneConnectionOptions` | NSObject | 7 | 0 |
+| `UISceneSession` | NSObject | 14 | 1 |
 | `UIScreen` | NSObject | 5 | 2 |
 | `UIScreenEdgePanGestureRecognizer` | UIPanGestureRecognizer | 3 | 0 |
-| `UIScrollView` | UIView | 40 | 0 |
+| `UIScrollView` | UIView | 67 | 0 |
+| `UISearchBar` | UIView | 40 | 0 |
+| `UISearchController` | UIViewController | 23 | 0 |
+| `UISearchTextField` | UITextField | 0 | 0 |
 | `UISegmentedControl` | UIControl | 23 | 0 |
 | `UISelectionFeedbackGenerator` | UIFeedbackGenerator | 1 | 0 |
 | `UISlider` | UIControl | 25 | 0 |
@@ -173,6 +221,9 @@ UIKit classes are counted in those classes' rows.
 | `UISwipeActionsConfiguration` | NSObject | 4 | 1 |
 | `UISwipeGestureRecognizer` | UIGestureRecognizer | 9 | 0 |
 | `UISwitch` | UIControl | 14 | 0 |
+| `UITabBar` | UIView | 36 | 0 |
+| `UITabBarController` | UIViewController | 24 | 0 |
+| `UITabBarItem` | UIBarItem | 15 | 0 |
 | `UITableView` | UIScrollView | 112 | 0 |
 | `UITableViewCell` | UIView | 57 | 0 |
 | `UITableViewController` | UIViewController | 15 | 0 |
@@ -181,34 +232,25 @@ UIKit classes are counted in those classes' rows.
 | `UITextField` | UIControl | 86 | 0 |
 | `UITextView` | UIScrollView | 50 | 0 |
 | `UITouch` | NSObject | 13 | 0 |
-| `UIView` | NSView | 116 | 9 |
-| `UIViewController` | UIResponder | 68 | 2 |
-| `UIWindow` | UIView | 10 | 1 |
-| `UIWindowScene` | NSObject | 4 | 0 |
+| `UIView` | NSView | 123 | 13 |
+| `UIViewController` | UIResponder | 71 | 1 |
+| `UIWindow` | UIView | 11 | 1 |
+| `UIWindowScene` | UIScene | 4 | 0 |
 
 ## Ranked report
 
 Samples: 6 files (01_todo_list.m, 02_login_form.m, 03_gallery.m, 04_settings.m, 05_animation_gestures.m, 06_scene_app.m).
 
-UIKit classes referenced: 42; present in the macbox UIKit: 33; missing: 9.
+UIKit classes referenced: 42; present in the macbox UIKit: 42; missing: 0.
 
 ### Missing classes (ranked by number of samples, then uses)
 
 | # | class | samples | uses |
 |---|---|---|---|
-| 1 | `UIScene` | 1 | 4 |
-| 2 | `UICollectionView` | 1 | 3 |
-| 3 | `UICollectionViewCell` | 1 | 2 |
-| 4 | `UICollectionViewFlowLayout` | 1 | 2 |
-| 5 | `UISceneConnectionOptions` | 1 | 2 |
-| 6 | `UISceneSession` | 1 | 2 |
-| 7 | `UITabBarController` | 1 | 2 |
-| 8 | `UITabBarItem` | 1 | 2 |
-| 9 | `UICollectionViewController` | 1 | 1 |
 
 ### Present classes
 
-`UIViewController`, `UIColor`, `UIWindow`, `UINavigationController`, `UIApplication`, `UIResponder`, `UITableView`, `UITableViewCell`, `UITextField`, `UIView`, `UILabel`, `UIImage`, `UIScreen`, `UITableViewController`, `UIImageView`, `UIAlertAction`, `UIButton`, `UIPanGestureRecognizer`, `UIScrollView`, `UISegmentedControl`, `UISlider`, `UISwipeGestureRecognizer`, `UISwitch`, `UITapGestureRecognizer`, `UIActivityIndicatorView`, `UIAlertController`, `UIImpactFeedbackGenerator`, `UISceneConfiguration`, `UIStackView`, `UIWindowScene`, `UIBarButtonItem`, `UIFont`, `UILayoutGuide`
+`UIViewController`, `UIColor`, `UIWindow`, `UINavigationController`, `UIApplication`, `UIResponder`, `UITableView`, `UITableViewCell`, `UITextField`, `UIView`, `UILabel`, `UIImage`, `UIScreen`, `UITableViewController`, `UIImageView`, `UIScene`, `UIAlertAction`, `UIButton`, `UICollectionView`, `UIPanGestureRecognizer`, `UIScrollView`, `UISegmentedControl`, `UISlider`, `UISwipeGestureRecognizer`, `UISwitch`, `UITapGestureRecognizer`, `UIActivityIndicatorView`, `UIAlertController`, `UICollectionViewCell`, `UICollectionViewFlowLayout`, `UIImpactFeedbackGenerator`, `UISceneConfiguration`, `UISceneConnectionOptions`, `UISceneSession`, `UIStackView`, `UITabBarController`, `UITabBarItem`, `UIWindowScene`, `UIBarButtonItem`, `UICollectionViewController`, `UIFont`, `UILayoutGuide`
 
 ### C functions
 
@@ -227,42 +269,26 @@ UIKit classes referenced: 42; present in the macbox UIKit: 33; missing: 9.
 
 ### Selectors used but implemented nowhere (UIKit exports, AppKit, Foundation)
 
-13 of 158 distinct selectors. Top 60:
+1 of 158 distinct selectors. Top 60:
 
 | selector | samples | uses |
 |---|---|---|
-| `setTabBarItem:` | 1 | 2 |
-| `dequeueReusableCellWithReuseIdentifier:forIndexPath:` | 1 | 1 |
-| `initWithCollectionViewLayout:` | 1 | 1 |
-| `initWithTabBarSystemItem:tag:` | 1 | 1 |
-| `initWithTitle:image:tag:` | 1 | 1 |
-| `initWithWindowScene:` | 1 | 1 |
-| `registerClass:forCellWithReuseIdentifier:` | 1 | 1 |
-| `setItemSize:` | 1 | 1 |
-| `setItems:` | 1 | 1 |
-| `setMaximumZoomScale:` | 1 | 1 |
-| `setMinimumInteritemSpacing:` | 1 | 1 |
-| `setMinimumZoomScale:` | 1 | 1 |
-| `setSectionInset:` | 1 | 1 |
+| `systemImageNamed:` | 1 | 1 |
 
-## Reading the ranking: what to build next
+## Reading the ranking: what is left
 
-The first ranking (16 of 42 classes present) put navigation, tables, text fields, Auto Layout,
-gestures, image views and the standard controls first. Those are now implemented in `ext/` and
-exercised by the e2e tests listed in `README.md`. What is left in the samples:
+Every class the samples use is present, so the survey no longer ranks anything. What typical apps
+use beyond these samples, in the order this work would take next:
 
-**1. Collection views.** `UICollectionView`, `UICollectionViewCell`, `UICollectionViewFlowLayout`
-and `UICollectionViewController` (one sample, 8 uses). A flow layout on the extension's
-`UIScrollView` with the same reuse machinery as `UITableView` is the natural next step.
-
-**2. Scene lifecycle.** `UIScene`, `UISceneSession`, `UISceneConnectionOptions`,
-`UIWindowSceneDelegate` and `-[UIWindow initWithWindowScene:]` (one sample, 8 uses). Every new
-Xcode template uses them, so they matter more than their count suggests.
-
-**3. Tab bars.** `UITabBarController` and `UITabBarItem` (one sample, 4 uses).
-
-**4. Zooming scroll views.** `setMinimumZoomScale:` / `setMaximumZoomScale:` (one sample) are
-not implemented. Layer shadows are stored but not drawn.
+1. **Diffable data sources and cell registrations** (`UICollectionViewDiffableDataSource`,
+   `NSDiffableDataSourceSnapshot`, `UICollectionViewCellRegistration`), which most new
+   collection-view code uses instead of `cellForItemAtIndexPath:`.
+2. **`UIViewPropertyAnimator`** and keyframe animations with real keyframes (keyframes now run as
+   one animation to their final values), and `UIView` animations of layer properties.
+3. **Orthogonal scrolling sections** in compositional layouts (laid out, not scrolled).
+4. **Text selection and the pasteboard** (`UITextInput`), carried over from the second round.
+5. **`UIPageViewController`**, **`UISplitViewController`** and the "More" tab of tab bars with more
+   than five items.
 
 ## Reproduce
 

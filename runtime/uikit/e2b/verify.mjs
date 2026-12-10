@@ -5,6 +5,7 @@
 // test, screenshots downloaded, the sandbox always killed.
 //
 //   node verify.mjs [--template macbox-uikit] [--shots ../screenshots] [--only nav,table,...]
+//   (MACBOX_E2B_OWNER sets the sandbox's metadata owner tag; default macbox-uikit)
 //
 // Without --no-sync the template's own runtime is replaced, so the run checks this tree, not the
 // one baked into the template; with --no-sync it checks the template as built.
@@ -41,6 +42,8 @@ let steps = [
   e2e('touch'), e2e('sim'), e2e('nib'),
   e2e('nav'), e2e('table'), e2e('text'), e2e('image'), e2e('gestures'), e2e('layout'), e2e('controls'),
   e2e('todo', 600),
+  // third round: scenes + tab bars, collection views, animations, scroll extras + pickers, the samples
+  e2e('scene'), e2e('collection'), e2e('anim'), e2e('scroll'), e2e('samples', 600),
   // the README's quick-start commands, verbatim (installed as /usr/local/bin symlinks)
   ['readme-commands', `cd ~ && cp ${R}/apps/uikit_tap.m my_app.m && ` +
     `macbox-build-uikit-app --bundle com.example.hello -o ~/Hello my_app.m && ` +
@@ -58,7 +61,7 @@ let sbx, failed = 0
 const summary = []
 const t0 = Date.now()
 try {
-  sbx = await Sandbox.create(TEMPLATE, { timeoutMs: 3_600_000, metadata: { owner: 'macbox-uikit2', purpose: 'verify' } })
+  sbx = await Sandbox.create(TEMPLATE, { timeoutMs: 3_600_000, metadata: { owner: process.env.MACBOX_E2B_OWNER || 'macbox-uikit', purpose: 'verify' } })
   console.log(`sandbox ${sbx.sandboxId} from ${TEMPLATE} in ${((Date.now() - t0) / 1000).toFixed(1)} s`)
   if (SYNC) {
     const tgz = path.join(os.tmpdir(), `macbox-uikit-verify-${process.pid}.tgz`)

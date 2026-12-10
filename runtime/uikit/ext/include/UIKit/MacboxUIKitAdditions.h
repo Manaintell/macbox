@@ -71,9 +71,19 @@ typedef NS_OPTIONS(NSUInteger, UIViewAnimationOptions) {
     UIViewAnimationOptionCurveEaseIn               = 1 << 16,
     UIViewAnimationOptionCurveEaseOut              = 2 << 16,
     UIViewAnimationOptionCurveLinear               = 3 << 16,
+    UIViewAnimationOptionOverrideInheritedDuration = 1 <<  5,
+    UIViewAnimationOptionOverrideInheritedCurve    = 1 <<  6,
+    UIViewAnimationOptionAllowAnimatedContent      = 1 <<  7,
+    UIViewAnimationOptionShowHideTransitionViews   = 1 <<  8,
+    UIViewAnimationOptionOverrideInheritedOptions  = 1 <<  9,
     UIViewAnimationOptionTransitionNone            = 0 << 20,
     UIViewAnimationOptionTransitionFlipFromLeft    = 1 << 20,
+    UIViewAnimationOptionTransitionFlipFromRight   = 2 << 20,
+    UIViewAnimationOptionTransitionCurlUp          = 3 << 20,
+    UIViewAnimationOptionTransitionCurlDown        = 4 << 20,
     UIViewAnimationOptionTransitionCrossDissolve   = 5 << 20,
+    UIViewAnimationOptionTransitionFlipFromTop     = 6 << 20,
+    UIViewAnimationOptionTransitionFlipFromBottom  = 7 << 20,
 };
 
 typedef NS_ENUM(NSInteger, UIViewAnimationCurve) {
@@ -159,6 +169,7 @@ UIKIT_EXTERN const CGSize UILayoutFittingExpandedSize;
 NS_ASSUME_NONNULL_BEGIN
 
 @interface UIView (MacboxAdditions)
+@property (nonatomic, getter=isHidden) BOOL hidden;   // NSView has only -isHidden / -setHidden:
 @property (nonatomic) UIViewContentMode contentMode;
 @property (nonatomic, strong, null_resettable) UIColor *tintColor;
 @property (nonatomic) UIEdgeInsets layoutMargins;
@@ -196,12 +207,19 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) BOOL isFirstResponder;
 - (BOOL)endEditing:(BOOL)force;
 
-// Animation: changes are applied immediately; completion blocks run on the next run-loop turn.
+// Animation (MacboxUIKitAnimation.m): frame, center, bounds size, alpha, backgroundColor and
+// transform animate at 60 Hz on a CADisplayLink; getters return the final (model) values at once,
+// completions run when each animation ends, in order. Keyframe animations run as one animation to
+// their final values.
 + (void)animateWithDuration:(NSTimeInterval)duration animations:(void (^)(void))animations;
 + (void)animateWithDuration:(NSTimeInterval)duration animations:(void (^)(void))animations completion:(void (^ _Nullable)(BOOL finished))completion;
 + (void)animateWithDuration:(NSTimeInterval)duration delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)options animations:(void (^)(void))animations completion:(void (^ _Nullable)(BOOL finished))completion;
 + (void)animateWithDuration:(NSTimeInterval)duration delay:(NSTimeInterval)delay usingSpringWithDamping:(CGFloat)dampingRatio initialSpringVelocity:(CGFloat)velocity options:(UIViewAnimationOptions)options animations:(void (^)(void))animations completion:(void (^ _Nullable)(BOOL finished))completion;
 + (void)transitionWithView:(UIView *)view duration:(NSTimeInterval)duration options:(UIViewAnimationOptions)options animations:(void (^ _Nullable)(void))animations completion:(void (^ _Nullable)(BOOL finished))completion;
++ (void)transitionFromView:(UIView *)fromView toView:(UIView *)toView duration:(NSTimeInterval)duration options:(UIViewAnimationOptions)options completion:(void (^ _Nullable)(BOOL finished))completion;
++ (void)animateKeyframesWithDuration:(NSTimeInterval)duration delay:(NSTimeInterval)delay options:(NSUInteger)options animations:(void (^)(void))animations completion:(void (^ _Nullable)(BOOL finished))completion;
++ (void)addKeyframeWithRelativeStartTime:(double)frameStartTime relativeDuration:(double)frameDuration animations:(void (^)(void))animations;
+@property (class, nonatomic, readonly) NSTimeInterval inheritedAnimationDuration;
 + (void)performWithoutAnimation:(void (^)(void))actionsWithoutAnimation;
 + (BOOL)areAnimationsEnabled;
 + (void)setAnimationsEnabled:(BOOL)enabled;
@@ -415,6 +433,24 @@ UIKIT_EXTERN CGRect CGRectFromString(NSString *string);
 @interface UIView (MacboxAppearance)
 @property (nonatomic) UIUserInterfaceStyle overrideUserInterfaceStyle;
 @end
+
+// CADisplayLink (Core Animation; Darling's QuartzCore has none, so UIKit provides it): an NSTimer
+// at preferredFramesPerSecond (default 60) in the run-loop modes it is added to.
+#ifndef MACBOX_HAVE_CADISPLAYLINK
+#define MACBOX_HAVE_CADISPLAYLINK 1
+@interface CADisplayLink : NSObject
++ (CADisplayLink *)displayLinkWithTarget:(id)target selector:(SEL)sel;
+- (void)addToRunLoop:(NSRunLoop *)runloop forMode:(NSRunLoopMode)mode;
+- (void)removeFromRunLoop:(NSRunLoop *)runloop forMode:(NSRunLoopMode)mode;
+- (void)invalidate;
+@property (readonly, nonatomic) CFTimeInterval timestamp;
+@property (readonly, nonatomic) CFTimeInterval duration;
+@property (readonly, nonatomic) CFTimeInterval targetTimestamp;
+@property (getter=isPaused, nonatomic) BOOL paused;
+@property (nonatomic) NSInteger preferredFramesPerSecond;
+@property (nonatomic) NSInteger frameInterval;
+@end
+#endif
 
 // No haptics in a sandbox: these exist so apps that use them run.
 typedef NS_ENUM(NSInteger, UIImpactFeedbackStyle) {

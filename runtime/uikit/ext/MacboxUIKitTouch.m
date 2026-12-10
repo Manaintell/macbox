@@ -269,9 +269,13 @@ static void MBSend(SEL sel, UITouch *t, UIEvent *ev)
 	NSTimer *ticker = [NSTimer timerWithTimeInterval:0.05 target:[MBTrackingTicker class] selector:@selector(tick:) userInfo:nil repeats:YES];
 	[[NSRunLoop currentRunLoop] addTimer:ticker forMode:NSEventTrackingRunLoopMode];
 
+	// Without recognizers nothing needs the 50 ms ticks: wait with no deadline. (Every finite
+	// deadline makes CoreFoundation create and cancel a dispatch timer source per wait; Darling's
+	// CF has a race in that cancel path, __CFRunLoopTimeoutCancel, that crashed long drags.)
+	NSDate *forever = [NSDate distantFuture];
 	for (;;) {
 		NSEvent *e = [NSApp nextEventMatchingMask:(NSLeftMouseDraggedMask | NSLeftMouseUpMask)
-		                                untilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]
+		                                untilDate:[grs count] ? [NSDate dateWithTimeIntervalSinceNow:0.05] : forever
 		                                   inMode:NSEventTrackingRunLoopMode
 		                                  dequeue:YES];
 		if (e == nil) {
@@ -339,6 +343,16 @@ static void MBSend(SEL sel, UITouch *t, UIEvent *ev)
 	UIView *hit = [root hitTest:p withEvent:nil];
 	UIScrollView *sv = [hit isKindOfClass:[UIScrollView class]] && [(UIScrollView *)hit isScrollEnabled] ? (UIScrollView *)hit : MBEnclosingScrollView(hit);
 	if (sv == nil) return;
+	if (([event modifierFlags] & NSControlKeyMask) && [sv maximumZoomScale] > [sv minimumZoomScale]) {
+		// control + wheel zooms about the pointer (there is no second pointer for a pinch)
+		UIView *zv = [(id)[sv delegate] respondsToSelector:@selector(viewForZoomingInScrollView:)] ? [(id)[sv delegate] viewForZoomingInScrollView:sv] : nil;
+		if (zv) {
+			CGPoint a = [zv convertPoint:[event locationInWindow] fromView:nil];
+			[sv performSelector:@selector(macbox_zoomWheel:) withObject:@[@([sv zoomScale] * pow(1.25, [event deltaY])), [NSValue valueWithPoint:a]]];
+			MBDisplay(root);
+			return;
+		}
+	}
 	// X11 wheel buttons arrive as deltaY = +-1 per notch (Cocotron); one notch scrolls 40 points.
 	CGPoint o = [sv contentOffset];
 	o.y -= [event deltaY] * 40;
@@ -428,22 +442,46 @@ static void MBHighlight(UIControl *c, BOOL on)
 @end
 
 // ---------------------------------------------------------------------------------------------
+// UIScrollView. contentOffset is bounds.origin. Insets: contentInset plus, with the automatic
+// adjustment behaviour, the part of the safe area the scroll view covers (adjustedContentInset);
+// offsets are clamped to [-inset, contentSize - bounds + inset]. Animated offsets and paging snaps
+// run on the animation engine's display link. Zoom: the delegate's viewForZoomingInScrollView:
+// gets frame = scale x its unzoomed size with its bounds kept (so NSView draws it scaled);
+// pinch needs two pointers, so zoom is programmatic (zoomScale, zoomToRect:) or control + wheel.
+// A refreshControl is revealed by pulling down past the top (rubber band); releasing 60 points
+// past it starts refreshing.
+@class UIRefreshControl;
+@interface UIRefreshControl (MacboxScroll)
+- (void)macbox_attachTo:(UIScrollView *)sv;
+- (void)macbox_pullFraction:(CGFloat)f;
+- (void)macbox_userTriggered;
+@end
+static const CGFloat kRefreshHeight = 60;
+
 @implementation UIScrollView {
 	CGSize _contentSize;
-	UIEdgeInsets _contentInset;
+	UIEdgeInsets _contentInset, _adjusted;
+	NSInteger _adjustBehavior;
+	BOOL _adjustedOnce;
 	__weak id<UIScrollViewDelegate> _delegate;
 	BOOL _scrollDisabled, _paging, _bounces, _bounceV, _bounceH, _hideV, _hideH, _noCancel, _noDelay;
-	BOOL _tracking, _dragging;
+	BOOL _tracking, _dragging, _decelerating, _zoomBouncesOff, _zooming;
 	CGPoint _dragStartOffset;
 	NSPoint _dragStartLoc;
 	NSTimeInterval _lastTime;
 	CGPoint _velocity; // points per second, in content coordinates
+	CGFloat _minZoom, _maxZoom, _zoom;
+	CGSize _unzoomedSize;
+	__weak UIView *_zoomView;
+	UIRefreshControl *_refresh;
+	CGFloat _refreshInset;
+	NSValue *_pendingCenter;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
 {
 	self = [super initWithFrame:frame];
-	if (self != nil) { _bounces = YES; }
+	if (self != nil) { _bounces = YES; _minZoom = _maxZoom = _zoom = 1; }
 	return self;
 }
 
@@ -453,42 +491,91 @@ static void MBHighlight(UIControl *c, BOOL on)
 	if (NSEqualPoints(offset, [self bounds].origin)) return;
 	[self setBoundsOrigin:offset];
 	[self setNeedsDisplay:YES];
+	[_refresh macbox_pullFraction:[self macbox_pullDistance] / kRefreshHeight];
 	id d = _delegate;
 	if ([d respondsToSelector:@selector(scrollViewDidScroll:)]) [d scrollViewDidScroll:self];
 }
+- (void)macbox_animateOffsetTo:(CGPoint)target duration:(NSTimeInterval)dur done:(void (^)(void))done
+{
+	CGPoint from = [self contentOffset];
+	__weak UIScrollView *me = self;
+	MBAnimateCustom(self, @"contentOffset", dur, YES, ^(double p) {
+		[me setContentOffset:CGPointMake(from.x + (target.x - from.x) * p, from.y + (target.y - from.y) * p)];
+		MacboxUIKitUpdateNow(me);
+	}, ^(BOOL finished) { if (finished && done) done(); });
+}
 - (void)setContentOffset:(CGPoint)offset animated:(BOOL)animated
 {
-	[self setContentOffset:offset];
-	id d = _delegate;
-	if (animated && [d respondsToSelector:@selector(scrollViewDidEndScrollingAnimation:)]) [d scrollViewDidEndScrollingAnimation:self];
+	if (!animated || !MBAnimationsAllowed() || NSEqualPoints(offset, [self contentOffset])) {
+		MBAnimCancelCustom(self, @"contentOffset");
+		[self setContentOffset:offset];
+		id d = _delegate;
+		if (animated && [d respondsToSelector:@selector(scrollViewDidEndScrollingAnimation:)]) [d scrollViewDidEndScrollingAnimation:self];
+		return;
+	}
+	__weak UIScrollView *me = self;
+	[self macbox_animateOffsetTo:offset duration:0.3 done:^{
+		id d = me.delegate;
+		if ([d respondsToSelector:@selector(scrollViewDidEndScrollingAnimation:)]) [d scrollViewDidEndScrollingAnimation:me];
+	}];
 }
+
+// --- insets -----------------------------------------------------------------------------------
+- (UIEdgeInsets)adjustedContentInset { return _adjusted; }
+- (NSInteger)contentInsetAdjustmentBehavior { return _adjustBehavior; }
+- (void)setContentInsetAdjustmentBehavior:(NSInteger)b { _adjustBehavior = b; [self macbox_updateAdjustedInsets]; }
+- (void)macbox_updateAdjustedInsets
+{
+	UIEdgeInsets a = _contentInset;
+	if (_adjustBehavior != 2 /* Never */) {
+		UIEdgeInsets safe = MBSafeAreaInsets(self);
+		a.top += safe.top; a.bottom += safe.bottom;
+		if (_adjustBehavior == 3 /* Always */ || _contentSize.width > [self bounds].size.width) { a.left += safe.left; a.right += safe.right; }
+	}
+	a.top += _refreshInset;
+	if (UIEdgeInsetsEqualToEdgeInsets(a, _adjusted) && _adjustedOnce) return;
+	UIEdgeInsets old = _adjusted;
+	_adjusted = a;
+	// an offset resting at the old top keeps resting at the new top
+	CGPoint o = [self contentOffset];
+	if (!_adjustedOnce || (fabs(o.y + old.top) < 0.5 && !_tracking)) { o.y = -a.top; }
+	if (!_adjustedOnce || fabs(o.x + old.left) < 0.5) o.x = -a.left;
+	_adjustedOnce = YES;
+	if (!NSEqualPoints(o, [self contentOffset])) [self setContentOffset:o];
+}
+- (CGPoint)macbox_minOffset { return CGPointMake(-_adjusted.left + 0.0, -_adjusted.top + 0.0); } // + 0.0: no -0
 - (CGPoint)macbox_maxOffset
 {
 	CGSize b = [self bounds].size;
-	return CGPointMake(fmax(0, _contentSize.width - b.width), fmax(0, _contentSize.height - b.height));
+	CGPoint mn = [self macbox_minOffset];
+	return CGPointMake(fmax(mn.x, _contentSize.width - b.width + _adjusted.right), fmax(mn.y, _contentSize.height - b.height + _adjusted.bottom));
 }
+- (CGFloat)macbox_pullDistance { return fmax(0, -_adjusted.top + _refreshInset - [self contentOffset].y); }
 - (void)macbox_setClampedOffset:(NSValue *)v
 {
-	CGPoint o = [v pointValue], m = [self macbox_maxOffset];
-	o.x = fmin(fmax(o.x, 0), m.x);
-	o.y = fmin(fmax(o.y, 0), m.y);
+	CGPoint o = [v pointValue], m = [self macbox_maxOffset], mn = [self macbox_minOffset];
+	o.x = fmin(fmax(o.x, mn.x), m.x);
+	o.y = fmin(fmax(o.y, mn.y), m.y);
 	[self setContentOffset:o];
 }
 - (void)scrollRectToVisible:(CGRect)rect animated:(BOOL)animated
 {
 	CGRect b = [self bounds];
 	CGPoint o = b.origin;
-	if (CGRectGetMaxY(rect) > CGRectGetMaxY(b)) o.y = CGRectGetMaxY(rect) - b.size.height;
-	if (rect.origin.y < o.y) o.y = rect.origin.y;
+	if (CGRectGetMaxY(rect) > CGRectGetMaxY(b) - _adjusted.bottom) o.y = CGRectGetMaxY(rect) - b.size.height + _adjusted.bottom;
+	if (rect.origin.y < o.y + _adjusted.top) o.y = rect.origin.y - _adjusted.top;
 	if (CGRectGetMaxX(rect) > CGRectGetMaxX(b)) o.x = CGRectGetMaxX(rect) - b.size.width;
 	if (rect.origin.x < o.x) o.x = rect.origin.x;
-	[self macbox_setClampedOffset:[NSValue valueWithPoint:o]];
+	CGPoint m = [self macbox_maxOffset], mn = [self macbox_minOffset];
+	o.x = fmin(fmax(o.x, mn.x), m.x);
+	o.y = fmin(fmax(o.y, mn.y), m.y);
+	[self setContentOffset:o animated:animated];
 }
 
 - (CGSize)contentSize { return _contentSize; }
 - (void)setContentSize:(CGSize)s { _contentSize = s; }
 - (UIEdgeInsets)contentInset { return _contentInset; }
-- (void)setContentInset:(UIEdgeInsets)i { _contentInset = i; }
+- (void)setContentInset:(UIEdgeInsets)i { _contentInset = i; [self macbox_updateAdjustedInsets]; }
 - (id<UIScrollViewDelegate>)delegate { return _delegate; }
 - (void)setDelegate:(id<UIScrollViewDelegate>)d { _delegate = d; }
 - (BOOL)isScrollEnabled { return !_scrollDisabled; }
@@ -511,11 +598,130 @@ static void MBHighlight(UIControl *c, BOOL on)
 - (void)setDelaysContentTouches:(BOOL)v { _noDelay = !v; }
 - (BOOL)isTracking { return _tracking; }
 - (BOOL)isDragging { return _dragging; }
-- (BOOL)isDecelerating { return NO; }
+- (BOOL)isDecelerating { return _decelerating; }
 
+// --- zoom -------------------------------------------------------------------------------------
+- (CGFloat)minimumZoomScale { return _minZoom; }
+- (void)setMinimumZoomScale:(CGFloat)v { _minZoom = v; }
+- (CGFloat)maximumZoomScale { return _maxZoom; }
+- (void)setMaximumZoomScale:(CGFloat)v { _maxZoom = v; }
+- (BOOL)bouncesZoom { return !_zoomBouncesOff; }
+- (void)setBouncesZoom:(BOOL)v { _zoomBouncesOff = !v; }
+- (BOOL)isZooming { return _zooming; }
+- (BOOL)isZoomBouncing { return NO; }
+- (CGFloat)zoomScale { return _zoom; }
+- (UIView *)macbox_zoomView
+{
+	id d = _delegate;
+	UIView *v = [d respondsToSelector:@selector(viewForZoomingInScrollView:)] ? [d viewForZoomingInScrollView:self] : nil;
+	if (v != _zoomView) { _zoomView = v; _unzoomedSize = v ? [v bounds].size : CGSizeZero; }
+	return v;
+}
+- (void)macbox_applyZoom:(CGFloat)scale anchor:(CGPoint)anchorInView
+{
+	UIView *v = [self macbox_zoomView];
+	if (v == nil) return;
+	CGFloat old = _zoom;
+	_zoom = scale;
+	NSRect f = [v frame];
+	// the point under the anchor stays put
+	CGPoint inContent = CGPointMake(f.origin.x + anchorInView.x * old, f.origin.y + anchorInView.y * old);
+	CGPoint onScreen = CGPointMake(inContent.x - [self contentOffset].x, inContent.y - [self contentOffset].y);
+	[v setFrame:NSMakeRect(f.origin.x, f.origin.y, _unzoomedSize.width * scale, _unzoomedSize.height * scale)];
+	[v setBoundsSize:NSMakeSize(_unzoomedSize.width, _unzoomedSize.height)];
+	[v setNeedsDisplay:YES];
+	_contentSize = CGSizeMake(_unzoomedSize.width * scale + f.origin.x, _unzoomedSize.height * scale + f.origin.y);
+	CGPoint o = CGPointMake(f.origin.x + anchorInView.x * scale - onScreen.x, f.origin.y + anchorInView.y * scale - onScreen.y);
+	[self macbox_setClampedOffset:[NSValue valueWithPoint:o]];
+	[self setNeedsDisplay:YES];
+	id d = _delegate;
+	if ([d respondsToSelector:@selector(scrollViewDidZoom:)]) [d scrollViewDidZoom:self];
+}
+- (void)macbox_zoomTo:(CGFloat)scale anchor:(CGPoint)a animated:(BOOL)animated
+{
+	UIView *v = [self macbox_zoomView];
+	if (v == nil) return;
+	scale = fmin(fmax(scale, _minZoom), _maxZoom);
+	if (fabs(scale - _zoom) < 1e-6) return;
+	id d = _delegate;
+	if ([d respondsToSelector:@selector(scrollViewWillBeginZooming:withView:)]) [d scrollViewWillBeginZooming:self withView:v];
+	_zooming = YES;
+	__weak UIScrollView *me = self;
+	void (^end)(void) = ^{
+		UIScrollView *s = me;
+		if (!s) return;
+		[s macbox_centreZoomRect];
+		s->_zooming = NO;
+		id dd = s->_delegate;
+		if ([dd respondsToSelector:@selector(scrollViewDidEndZooming:withView:atScale:)]) [dd scrollViewDidEndZooming:s withView:v atScale:s->_zoom];
+	};
+	if (!animated || !MBAnimationsAllowed()) { [self macbox_applyZoom:scale anchor:a]; end(); return; }
+	CGFloat from = _zoom;
+	MBAnimateCustom(self, @"zoom", 0.3, YES, ^(double p) {
+		[me macbox_applyZoom:from + (scale - from) * p anchor:a];
+		MacboxUIKitUpdateNow(me);
+	}, ^(BOOL finished) { end(); });
+}
+- (void)setZoomScale:(CGFloat)s { [self setZoomScale:s animated:NO]; }
+- (void)macbox_zoomWheel:(NSArray *)a { [self macbox_zoomTo:[a[0] doubleValue] anchor:[a[1] pointValue] animated:NO]; }
+- (void)setZoomScale:(CGFloat)s animated:(BOOL)animated
+{
+	UIView *v = [self macbox_zoomView];
+	CGPoint c = v ? CGPointMake(_unzoomedSize.width / 2, _unzoomedSize.height / 2) : CGPointZero;
+	[self macbox_zoomTo:s anchor:c animated:animated];
+}
+- (void)zoomToRect:(CGRect)rect animated:(BOOL)animated
+{
+	UIView *v = [self macbox_zoomView];
+	if (v == nil || rect.size.width <= 0 || rect.size.height <= 0) return;
+	CGSize b = [self bounds].size;
+	CGFloat scale = fmin(fmax(fmin(b.width / rect.size.width, b.height / rect.size.height), _minZoom), _maxZoom);
+	// zoom about the rectangle's centre, then centre it (before the end-of-zoom callback)
+	_pendingCenter = [NSValue valueWithPoint:NSMakePoint(CGRectGetMidX(rect), CGRectGetMidY(rect))];
+	[self macbox_zoomTo:scale anchor:CGPointMake(CGRectGetMidX(rect), CGRectGetMidY(rect)) animated:animated];
+}
+- (void)macbox_centreZoomRect
+{
+	if (_pendingCenter == nil) return;
+	UIView *v = [self macbox_zoomView];
+	NSPoint c = [_pendingCenter pointValue];
+	_pendingCenter = nil;
+	NSRect f = [v frame];
+	CGSize b = [self bounds].size;
+	CGPoint o = CGPointMake(f.origin.x + c.x * _zoom - b.width / 2, f.origin.y + c.y * _zoom - b.height / 2);
+	[self macbox_setClampedOffset:[NSValue valueWithPoint:o]];
+}
+
+// --- refresh control --------------------------------------------------------------------------
+- (UIRefreshControl *)refreshControl { return _refresh; }
+- (void)setRefreshControl:(UIRefreshControl *)r
+{
+	if (_refresh == r) return;
+	[(UIView *)_refresh removeFromSuperview];
+	_refresh = r;
+	if (r) [r macbox_attachTo:self];
+}
+- (void)macbox_setRefreshInset:(CGFloat)inset animated:(BOOL)animated
+{
+	_refreshInset = inset;
+	CGFloat oldTop = _adjusted.top;
+	_adjustedOnce = YES;
+	UIEdgeInsets a = _contentInset;
+	if (_adjustBehavior != 2) { UIEdgeInsets safe = MBSafeAreaInsets(self); a.top += safe.top; a.bottom += safe.bottom; }
+	a.top += inset;
+	_adjusted = a;
+	CGPoint o = [self contentOffset];
+	if (o.y < -a.top || inset > 0 || fabs(o.y + oldTop) < 0.5) {
+		CGPoint t = CGPointMake(o.x, inset > 0 && o.y < -a.top ? -a.top : (o.y < -a.top || fabs(o.y + oldTop) < 0.5 ? -a.top : o.y));
+		if (animated) [self setContentOffset:t animated:YES]; else [self setContentOffset:t];
+	}
+}
+
+// --- touches ----------------------------------------------------------------------------------
 - (void)touchesBegan:(NSSet *)touches withEvent:(UIEvent *)event
 {
 	if (_scrollDisabled) { [super touchesBegan:touches withEvent:event]; return; }
+	MBAnimCancelCustom(self, @"contentOffset");
 	UITouch *t = [touches anyObject];
 	_tracking = YES;
 	_dragging = NO;
@@ -536,16 +742,21 @@ static void MBHighlight(UIControl *c, BOOL on)
 	}
 	// Window base coordinates have y up; content offsets have y down (the view is flipped).
 	CGFloat dx = t->_loc.x - _dragStartLoc.x, dy = -(t->_loc.y - _dragStartLoc.y);
-	CGPoint m = [self macbox_maxOffset];
+	CGPoint m = [self macbox_maxOffset], mn = [self macbox_minOffset];
 	CGPoint o = CGPointMake(_dragStartOffset.x - dx, _dragStartOffset.y - dy);
-	if (m.x == 0 && !_bounceH) o.x = _dragStartOffset.x;
-	if (m.y == 0 && !_bounceV) o.y = _dragStartOffset.y;
+	if (m.x <= mn.x && !_bounceH) o.x = _dragStartOffset.x;
+	if (m.y <= mn.y && !_bounceV && _refresh == nil) o.y = _dragStartOffset.y;
 	CGPoint before = [self contentOffset];
-	[self macbox_setClampedOffset:[NSValue valueWithPoint:o]];
-	NSTimeInterval dt = [t timestamp] - _lastTime;
-	if (dt > 0.0005) {
+	if (_refresh != nil && o.y < mn.y) {
+		// rubber band past the top: half the finger's travel, at most 150 points
+		CGFloat over = fmin((mn.y - o.y) / 2, 150);
+		o.x = fmin(fmax(o.x, mn.x), m.x);
+		[self setContentOffset:CGPointMake(o.x, mn.y - over)];
+	} else [self macbox_setClampedOffset:[NSValue valueWithPoint:o]];
+	NSTimeInterval dtime = [t timestamp] - _lastTime;
+	if (dtime > 0.0005) {
 		CGPoint after = [self contentOffset];
-		_velocity = CGPointMake((after.x - before.x) / dt, (after.y - before.y) / dt);
+		_velocity = CGPointMake((after.x - before.x) / dtime, (after.y - before.y) / dtime);
 	}
 	_lastTime = [t timestamp];
 }
@@ -556,8 +767,26 @@ static void MBHighlight(UIControl *c, BOOL on)
 	_tracking = _dragging = NO;
 	if (!wasDragging) return;
 	id d = _delegate;
-	BOOL willDecelerate = _paging;
+	CGPoint mn = [self macbox_minOffset];
+	BOOL overTop = [self contentOffset].y < mn.y - 0.5;
+	BOOL willDecelerate = _paging || overTop;
 	if ([d respondsToSelector:@selector(scrollViewDidEndDragging:willDecelerate:)]) [d scrollViewDidEndDragging:self willDecelerate:willDecelerate];
+	__weak UIScrollView *me = self;
+	void (^settled)(void) = ^{
+		UIScrollView *s = me;
+		if (!s) return;
+		s->_decelerating = NO;
+		id dd = s->_delegate;
+		if ([dd respondsToSelector:@selector(scrollViewDidEndDecelerating:)]) [dd scrollViewDidEndDecelerating:s];
+	};
+	if (overTop) {
+		BOOL trigger = _refresh != nil && [self macbox_pullDistance] >= kRefreshHeight;
+		if (trigger) [_refresh macbox_userTriggered];
+		_decelerating = YES;
+		CGPoint top = [self macbox_minOffset];
+		[self macbox_animateOffsetTo:top duration:0.3 done:settled];
+		return;
+	}
 	if (_paging) {
 		// A swipe: snap to the page the drag travelled towards (velocity decides past 300 pt/s).
 		CGSize page = [self bounds].size;
@@ -565,9 +794,17 @@ static void MBHighlight(UIControl *c, BOOL on)
 		CGFloat px = page.width > 0 ? o.x / page.width : 0, py = page.height > 0 ? o.y / page.height : 0;
 		CGFloat tx = fabs(_velocity.x) > 300 ? (_velocity.x > 0 ? ceil(px) : floor(px)) : round(px);
 		CGFloat ty = fabs(_velocity.y) > 300 ? (_velocity.y > 0 ? ceil(py) : floor(py)) : round(py);
-		CGPoint snap = CGPointMake(fmin(tx * page.width, m.x), fmin(ty * page.height, m.y));
-		[self macbox_setClampedOffset:[NSValue valueWithPoint:snap]];
-		if ([d respondsToSelector:@selector(scrollViewDidEndDecelerating:)]) [d scrollViewDidEndDecelerating:self];
+		CGPoint snap = CGPointMake(fmin(fmax(tx * page.width, mn.x), m.x), fmin(fmax(ty * page.height, mn.y), m.y));
+		id dd = _delegate;
+		if ([dd respondsToSelector:@selector(scrollViewWillEndDragging:withVelocity:targetContentOffset:)]) {
+			CGPoint target = snap;
+			[dd scrollViewWillEndDragging:self withVelocity:CGPointMake(_velocity.x / 1000, _velocity.y / 1000) targetContentOffset:&target];
+			snap = target;
+		}
+		if ([dd respondsToSelector:@selector(scrollViewWillBeginDecelerating:)]) [dd scrollViewWillBeginDecelerating:self];
+		_decelerating = YES;
+		if (MBAnimationsAllowed()) [self macbox_animateOffsetTo:snap duration:0.25 done:settled];
+		else { [self macbox_setClampedOffset:[NSValue valueWithPoint:snap]]; settled(); }
 	}
 }
 

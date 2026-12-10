@@ -1,8 +1,9 @@
 // macbox runtime/uikit extension: UINavigationController, UINavigationBar, UINavigationItem,
 // UIBarItem and UIBarButtonItem (absent from Darling UIKit at 0f49f030). Declarations follow
 // Apple's public UIKit documentation; implemented in ext/MacboxUIKitNavigation.m.
-// Push and pop are immediate (no slide animation); the appearance callbacks run in UIKit's order:
-// viewWillDisappear(old), viewWillAppear(new), viewDidDisappear(old), viewDidAppear(new).
+// Animated push and pop slide (0.35 s; MacboxUIKitAnimation.m), otherwise they are immediate; the
+// appearance callbacks run in UIKit's order: viewWillDisappear(old), viewWillAppear(new), then
+// (after the slide) viewDidDisappear(old), viewDidAppear(new). The bar sits below the status bar.
 #pragma once
 #import <UIKit/MacboxUIKitAdditions.h>
 #import <UIKit/UIImage.h>

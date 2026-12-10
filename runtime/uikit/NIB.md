@@ -112,9 +112,11 @@ the UIFoundation classes.
   - It reads `Name.storyboardc/Info.plist` (`UIStoryboardDesignatedEntryPointIdentifier`,
     `UIViewControllerIdentifiersToNibNames`).
   - A view controller with `UINibName` loads its view from that nib inside the `.storyboardc`.
-- **Main storyboard**: the Info.plist key `UIMainStoryboardFile` is honoured. The window is built
-  before `-application:didFinishLaunchingWithOptions:`, assigned to the delegate's `window`, and
-  made key and visible afterwards.
+- **Main storyboard**: the Info.plist key `UIMainStoryboardFile` is honoured. The window (the main
+  screen's size, whatever size the scene was designed at) is built before
+  `-application:didFinishLaunchingWithOptions:`, assigned to the delegate's `window`, and made key
+  and visible afterwards. An app with a `UIApplicationSceneManifest` loads its scene's
+  `UISceneStoryboardFile` instead (README, "Scenes").
 
 ### How objects are decoded
 

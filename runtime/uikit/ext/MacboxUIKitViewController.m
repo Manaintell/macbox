@@ -267,7 +267,8 @@ static UIViewController *MBPresentationContext(UIViewController *vc)
 	if (!full) [container setBackgroundColor:[UIColor colorWithWhite:0 alpha:0.4]];
 	ps->presentationView = container;
 	UIView *v = [vc view];
-	CGFloat top = full ? 0 : 36; // a sheet leaves the presenter visible at the top
+	CGFloat safeTop = MBSafeAreaInsets(win).top;
+	CGFloat top = full ? 0 : (safeTop > 0 ? safeTop + 10 : 36); // a sheet leaves the presenter visible at the top
 	[v setFrame:NSMakeRect(0, top, wb.size.width, wb.size.height - top)];
 	[v setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
 	if (full && st == UIModalPresentationFullScreen) [host beginAppearanceTransition:NO animated:animated];
@@ -275,9 +276,29 @@ static UIViewController *MBPresentationContext(UIViewController *vc)
 	[container addSubview:v];
 	[win addSubview:container];
 	MacboxUIKitUpdateNow(win);
+	void (^finish)(void) = ^{
+		[vc endAppearanceTransition];
+		if (full && st == UIModalPresentationFullScreen) [host endAppearanceTransition];
+		ps->beingPresented = NO;
+		if (completion) completion();
+	};
+	if (animated && MBAnimationsAllowed()) {
+		// slide up from the bottom edge while the dimming fades in (UIKit's cover-vertical)
+		NSRect final = [v frame];
+		UIColor *dim = [container backgroundColor];
+		[UIView performWithoutAnimation:^{
+			[v setFrame:NSOffsetRect(final, 0, wb.size.height - final.origin.y)];
+			if (dim) [container setBackgroundColor:[UIColor colorWithWhite:0 alpha:0]];
+		}];
+		[UIView animateWithDuration:0.4 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
+			[v setFrame:final];
+			if (dim) [container setBackgroundColor:dim];
+		} completion:^(BOOL finished) { finish(); }];
+		return;
+	}
+	ps->beingPresented = NO;
 	[vc endAppearanceTransition];
 	if (full && st == UIModalPresentationFullScreen) [host endAppearanceTransition];
-	ps->beingPresented = NO;
 	if (completion) MacboxUIKitRunSoon(completion);
 }
 
@@ -295,16 +316,30 @@ static UIViewController *MBPresentationContext(UIViewController *vc)
 	BOOL appearHost = st == UIModalPresentationFullScreen && ![presented isKindOfClass:[UIAlertController class]];
 	[presented beginAppearanceTransition:NO animated:animated];
 	if (appearHost) [host beginAppearanceTransition:YES animated:animated];
-	UIWindow *win = MBWindowOf(ps->presentationView);
-	[ps->presentationView removeFromSuperview];
-	ps->presentationView = nil;
-	MBVC(host)->presented = nil;
-	ps->presenting = nil;
-	if (win) MacboxUIKitUpdateNow(win);
-	[presented endAppearanceTransition];
-	if (appearHost) [host endAppearanceTransition];
-	ps->beingDismissed = NO;
-	if (completion) MacboxUIKitRunSoon(completion);
+	UIView *container = ps->presentationView;
+	void (^finish)(BOOL) = ^(BOOL deferred) {
+		UIWindow *win = MBWindowOf(container);
+		[container removeFromSuperview];
+		if (ps->presentationView == container) ps->presentationView = nil;
+		if (MBVC(host)->presented == presented) MBVC(host)->presented = nil;
+		ps->presenting = nil;
+		if (win) MacboxUIKitUpdateNow(win);
+		[presented endAppearanceTransition];
+		if (appearHost) [host endAppearanceTransition];
+		ps->beingDismissed = NO;
+		if (completion) { if (deferred) completion(); else MacboxUIKitRunSoon(completion); }
+	};
+	UIView *v = [presented isViewLoaded] ? [presented view] : nil;
+	if (animated && MBAnimationsAllowed() && v && [v superview] == container && ![presented isKindOfClass:[UIAlertController class]]) {
+		NSRect f = [v frame], wb = [container bounds];
+		BOOL dim = [container backgroundColor] != nil;
+		[UIView animateWithDuration:0.35 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
+			[v setFrame:NSOffsetRect(f, 0, wb.size.height - f.origin.y)];
+			if (dim) [container setBackgroundColor:[UIColor colorWithWhite:0 alpha:0]];
+		} completion:^(BOOL finished) { finish(YES); }];
+		return;
+	}
+	finish(NO);
 }
 
 - (void)showViewController:(UIViewController *)vc sender:(id)sender

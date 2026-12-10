@@ -4,7 +4,7 @@
 // "Edit" = editButtonItem) -> push "Detail" (title set in viewDidLoad, a "Deeper" button and a
 // right "Done" bar button that pops to root) -> push "Level 3". Every lifecycle callback is
 // logged as "LIFE <title> <callback>", bar button actions as "ACTION ...", the stack as
-// "STACK <titles>". Window: [UIScreen mainScreen].bounds (390x750 under run-uikit-app.sh).
+// "STACK <titles>". Window: [UIScreen mainScreen].bounds (390x750 under tests/lib-e2e.sh).
 #import <UIKit/UIKit.h>
 #include <stdio.h>
 

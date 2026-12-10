@@ -62,12 +62,7 @@ static NSString *MBImagePath(NSBundle *bundle, NSString *name, CGFloat *scale)
 + (UIImage *)imageWithContentsOfFile:(NSString *)path { return [[self alloc] initWithContentsOfFile:path]; }
 + (UIImage *)imageWithData:(NSData *)data { return [[self alloc] initWithData:data]; }
 + (UIImage *)imageWithData:(NSData *)data scale:(CGFloat)scale { return [[self alloc] initWithData:data scale:scale]; }
-// SF Symbols are Apple artwork and are not shipped; apps get nil, as for a missing image.
-+ (UIImage *)systemImageNamed:(NSString *)name
-{
-	if (MacboxUIKitTrace("image")) fprintf(stderr, "[uikit-image] systemImageNamed:%s -> nil (no SF Symbols)\n", [name UTF8String]);
-	return nil;
-}
+// +systemImageNamed: is installed on first use by MacboxUIKitSymbols.m (the runtime/fonts shim if present).
 - (instancetype)initWithContentsOfFile:(NSString *)path
 {
 	NSString *base = [[path lastPathComponent] stringByDeletingPathExtension];
@@ -90,7 +85,7 @@ static NSString *MBImagePath(NSBundle *bundle, NSString *name, CGFloat *scale)
 	CGContextRef c = UIGraphicsGetCurrentContext();
 	if (c == NULL) return;
 	CGContextSaveGState(c);
-	CGContextSetAlpha(c, alpha);
+	CGContextSetAlpha(c, alpha * (c == MBDrawAlphaContext ? MBDrawAlpha : 1));
 	MBDrawImage(c, [self CGImage], r);
 	CGContextRestoreGState(c);
 }

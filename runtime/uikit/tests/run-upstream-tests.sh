@@ -10,7 +10,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 WORK=${UIKIT_WORK:-$HOME/uikit-work}; OUT=${UIKIT_OUT:-$HOME/uikit-out}
 T=$OUT/upstream-tests; mkdir -p "$T"
 export DISPLAY=${DISPLAY:-:99}
-xdpyinfo >/dev/null 2>&1 || { setsid Xvfb "$DISPLAY" -screen 0 1280x800x24 -nolisten tcp -extension MIT-SHM </dev/null >/tmp/xvfb.log 2>&1 & sleep 1; }
+xdpyinfo >/dev/null 2>&1 || { setsid Xvfb "$DISPLAY" -screen 0 ${MACBOX_XVFB_SCREEN:-1280x1024}x24 -nolisten tcp -extension MIT-SHM </dev/null >/tmp/xvfb.log 2>&1 & sleep 1; }
 "$HERE/tools/focus-new-windows.sh" stop
 [ "${1:-}" = --no-focus ] || "$HERE/tools/focus-new-windows.sh" start
 pass=0; fail=0; names=()

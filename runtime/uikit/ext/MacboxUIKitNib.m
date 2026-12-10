@@ -16,6 +16,7 @@
 // decode trace.
 #import <UIKit/UIKit.h>
 #import <UIKit/UINib.h>
+BOOL MBAppUsesScenes(void); // MacboxUIKitScene.m
 #import <UIKit/UIEvent.h>
 #import <AppKit/NSApplication.h>
 #import <Foundation/Foundation.h>
@@ -558,6 +559,11 @@ static void MBLoadView(UIViewController *self, SEL _cmd)
 		fprintf(stderr, "[uikit-nib] nib %s did not connect the view outlet of %s\n", [nib UTF8String], object_getClassName(self));
 	}
 	((void (*)(id, SEL))sOriginalLoadView)(self, _cmd);
+	// UIKit's default view has the main screen's bounds (upstream makes it CGRectZero), so a
+	// -viewDidLoad that sizes subviews from self.view.bounds gets the screen size, as on iOS.
+	Ivar iv = class_getInstanceVariable([UIViewController class], "_view");
+	UIView *v = iv ? object_getIvar(self, iv) : nil;
+	if (v && NSIsEmptyRect([v frame])) [v setFrame:[[UIScreen mainScreen] bounds]];
 }
 
 @implementation UIViewController (MacboxNib)
@@ -670,13 +676,12 @@ static UIWindow *sStoryboardWindow;
 + (void)willFinish:(NSNotification *)n
 {
 	NSString *name = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"UIMainStoryboardFile"];
-	if (name == nil) return;
+	if (name == nil || MBAppUsesScenes()) return; // a scene app loads UISceneStoryboardFile instead
 	id delegate = [[UIApplication sharedApplication] delegate];
 	if ([delegate respondsToSelector:@selector(window)] && [delegate performSelector:@selector(window)] != nil) return;
 	UIViewController *vc = [[UIStoryboard storyboardWithName:name bundle:nil] instantiateInitialViewController];
 	if (vc == nil) return;
-	CGRect frame = [[vc view] frame];
-	if (frame.size.width < 1 || frame.size.height < 1) frame = CGRectMake(0, 0, 390, 844);
+	CGRect frame = [[UIScreen mainScreen] bounds]; // the window covers the screen, whatever size the scene was designed at
 	UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, frame.size.width, frame.size.height)];
 	w.rootViewController = vc;
 	sStoryboardWindow = w;

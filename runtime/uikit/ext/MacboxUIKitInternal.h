@@ -79,3 +79,22 @@ void MBGestureTouchSequenceEnded(NSArray *recognizers);
 
 // Presentation (MacboxUIKitViewController.m)
 void MBPresentAlert(UIViewController *presenter, UIAlertController *alert, void (^completion)(void));
+
+// Screen and scenes (MacboxUIKitScene.m)
+BOOL MBScreenConfiguredSize(CGSize *size);   // NO: "native", use the X screen
+UIEdgeInsets MBScreenSafeInsets(void);       // insets of a full-screen window
+UIEdgeInsets MBSafeAreaInsets(UIView *view);
+BOOL MBAppUsesScenes(void);                  // Info.plist has UIApplicationSceneManifest
+
+// Animation engine (MacboxUIKitAnimation.m)
+enum { MBPropFrame, MBPropAlpha, MBPropColor, MBPropTransform };
+extern __unsafe_unretained UIView *MBAnimPassThrough;   // setters of this view go straight to NSView
+extern CGFloat MBDrawAlpha;                             // effective alpha of the view being drawn
+extern void *MBDrawAlphaContext;                        // ... in this context
+BOOL MBAnimationsAllowed(void);
+BOOL MBAnimInvolved(UIView *v, int prop);               // inside an animation block, or animating
+void MBAnimSet(UIView *v, int prop, const double *newv, void (^apply)(void));
+BOOL MBAnimModel(UIView *v, int prop, double *out);
+void MBAnimateCustom(UIView *owner, NSString *key, NSTimeInterval duration, BOOL easeOut, void (^step)(double), void (^done)(BOOL));
+void MBAnimCancelCustom(UIView *owner, NSString *key);
+void MBAnimRemoveAll(UIView *v);

@@ -16,6 +16,10 @@
 #   --bundle ID  also wrap the executable as a flat iOS .app (<out>.app/{Info.plist,<name>}).
 #   --resource PATH  copy a file (or a directory's contents) into the .app root, where
 #              [NSBundle mainBundle] and +[UIImage imageNamed:] find it (needs --bundle).
+#   --plist FILE  merge FILE's keys into the bundle's Info.plist (needs --bundle). FILE is a plist
+#              (XML or binary) whose top-level dict holds the extra keys, e.g. an Xcode project's
+#              Info.plist with UIApplicationSceneManifest; its keys win over the generated ones
+#              except CFBundleExecutable and MacboxTestBuild.
 #
 # Test-build marker (unconditional, as in runtime/sdk/README.md "Test-build marker"): every link
 # adds the Mach-O section __TEXT,__macbox_test holding exactly the 21 bytes "MacboxTestBuild=true\n",
@@ -28,12 +32,13 @@ OUT=${UIKIT_OUT:-$HOME/uikit-out}
 DL=${DARLING_ROOT:-/usr/libexec/darling}
 CLANG=$(command -v clang-18 || command -v clang)
 LD=$(command -v ld64.lld || ls /usr/lib/llvm-*/bin/ld64.lld 2>/dev/null | sort -V | tail -1)
-SIM=0; BUNDLE=""; EXE=""; SRCS=(); EXTRA=(); RESOURCES=()
+SIM=0; BUNDLE=""; EXE=""; SRCS=(); EXTRA=(); RESOURCES=(); PLISTS=()
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--sim) SIM=1; shift ;;
 		--bundle) BUNDLE=$2; shift 2 ;;
 		--resource) RESOURCES+=("$2"); shift 2 ;;
+		--plist) PLISTS+=("$2"); shift 2 ;;
 		-o) EXE=$2; shift 2 ;;
 		--) shift; EXTRA=("$@"); break ;;
 		*) SRCS+=("$1"); shift ;;
@@ -93,6 +98,20 @@ if [ -n "$BUNDLE" ]; then
 <key>MacboxTestBuild</key><true/>
 </dict></plist>
 PL
+	for p in "${PLISTS[@]}"; do
+		python3 - "$app/Info.plist" "$p" <<'PY'
+import plistlib, sys
+info = plistlib.load(open(sys.argv[1], 'rb'))
+extra = plistlib.load(open(sys.argv[2], 'rb'))
+keep = {k: info[k] for k in ('CFBundleExecutable', 'MacboxTestBuild')}
+info.update(extra); info.update(keep)
+import re
+data = plistlib.dumps(info)
+# keep the marker's one-line text form, which tools grep for
+data = re.sub(rb'<key>MacboxTestBuild</key>\s*<true/>', b'<key>MacboxTestBuild</key><true/>', data)
+open(sys.argv[1], 'wb').write(data)
+PY
+	done
 	for r in "${RESOURCES[@]}"; do
 		if [ -d "$r" ]; then cp -a "$r"/. "$app/"; else cp -a "$r" "$app/"; fi
 	done

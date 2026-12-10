@@ -85,14 +85,44 @@ UIWindow *MBWindowOf(NSView *view)
 #include <execinfo.h>
 #include <signal.h>
 #include <unistd.h>
-static void MBSignalReport(int sig)
+#include <sys/ucontext.h>
+#include <dlfcn.h>
+// Darling's backtrace() returns no frames here, so the report walks the frame-pointer chain from
+// the faulting context itself and names each return address with dladdr().
+static void MBReportPC(const char *what, void *pc)
 {
-	char msg[96];
-	int n = snprintf(msg, sizeof msg, "[macbox-uikit] fatal signal %d; backtrace:\n", sig);
+	Dl_info info;
+	char line[512];
+	int n;
+	if (pc && dladdr(pc, &info) && info.dli_sname)
+		n = snprintf(line, sizeof line, "  %s %p %s + %ld (%s)\n", what, pc, info.dli_sname, (long)((char *)pc - (char *)info.dli_saddr), info.dli_fname ? strrchr(info.dli_fname, '/') + 1 : "?");
+	else if (pc && dladdr(pc, &info))
+		n = snprintf(line, sizeof line, "  %s %p (%s + %#lx)\n", what, pc, info.dli_fname ? strrchr(info.dli_fname, '/') + 1 : "?", (unsigned long)((char *)pc - (char *)info.dli_fbase));
+	else n = snprintf(line, sizeof line, "  %s %p\n", what, pc);
+	write(2, line, n);
+}
+static void MBSignalReport(int sig, siginfo_t *si, void *ctx)
+{
+	char msg[160];
+	int n = snprintf(msg, sizeof msg, "[macbox-uikit] fatal signal %d (address %p); backtrace:\n", sig, si ? si->si_addr : NULL);
 	write(2, msg, n);
 	void *frames[64];
 	int count = backtrace(frames, 64);
-	backtrace_symbols_fd(frames, count, 2);
+	if (count > 2) backtrace_symbols_fd(frames, count, 2);
+	else if (ctx) {
+		ucontext_t *uc = ctx;
+		void *pc = (void *)uc->uc_mcontext->__ss.__rip;
+		void **fp = (void **)uc->uc_mcontext->__ss.__rbp;
+		MBReportPC("pc", pc);
+		for (int i = 0; i < 32 && fp && ((uintptr_t)fp & 7) == 0; i++) {
+			void *ret = fp[1];
+			if (ret == NULL) break;
+			MBReportPC("  ", ret);
+			void **next = (void **)fp[0];
+			if (next <= fp) break;
+			fp = next;
+		}
+	}
 	signal(sig, SIG_DFL);
 	raise(sig);
 }
@@ -110,12 +140,21 @@ static void MBExceptionReport(NSException *e)
 	if (getenv("MACBOX_UIKIT_NO_CRASH_REPORT")) return;
 	NSSetUncaughtExceptionHandler(MBExceptionReport);
 	int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT};
-	for (unsigned i = 0; i < sizeof sigs / sizeof sigs[0]; i++) signal(sigs[i], MBSignalReport);
+	for (unsigned i = 0; i < sizeof sigs / sizeof sigs[0]; i++) {
+		struct sigaction sa;
+		memset(&sa, 0, sizeof sa);
+		sa.sa_sigaction = MBSignalReport;
+		sa.sa_flags = SA_SIGINFO;
+		sigaction(sigs[i], &sa, NULL);
+	}
 }
 @end
 
 // ---------------------------------------------------------------------------------------------
 // Run-soon and the coalesced update pass.
+@interface NSObject (MacboxScrollInsets)
+- (void)macbox_updateAdjustedInsets;
+@end
 static NSArray *MBModes(void)
 {
 	static NSArray *modes;
@@ -146,8 +185,11 @@ void MacboxUIKitScheduleUpdate(void)
 unsigned long MBFrameChangeCount;
 static int gUpdateDepth;
 
+static Class gScrollViewClass;
 static void MBLayoutRecursive(UIView *view)
 {
+	if (gScrollViewClass == Nil) gScrollViewClass = NSClassFromString(@"UIScrollView");
+	if ([view isKindOfClass:gScrollViewClass]) [(id)view macbox_updateAdjustedInsets]; // safe area -> adjustedContentInset
 	if (view->_uiNeedsLayout) {
 		view->_uiNeedsLayout = NO;
 		UIViewController *vc = MBOwnerViewController(view);
@@ -224,7 +266,12 @@ CGFloat MBLineHeight(UIFont *font)
 void MBDrawText(NSString *s, UIFont *font, UIColor *color, CGPoint p)
 {
 	if ([s length] == 0) return;
-	[s drawAtPoint:NSMakePoint(p.x, p.y) withAttributes:@{ NSFontAttributeName: MBNSFont(font), NSForegroundColorAttributeName: MBNSColor(color) }];
+	if (MBDrawAlpha < 1 && UIGraphicsGetCurrentContext() == MBDrawAlphaContext && color) {
+		CGFloat r = 0, g = 0, b = 0, a = 1;
+		[color getRed:&r green:&g blue:&b alpha:&a];
+		color = [UIColor colorWithRed:r green:g blue:b alpha:a * MBDrawAlpha];
+	}
+	[s drawAtPoint:NSMakePoint(p.x, p.y) withAttributes:@{ NSFontAttributeName: MBNSFont(font), NSForegroundColorAttributeName: MBNSColor(color ?: [UIColor blackColor]) }];
 }
 NSString *MBTruncate(NSString *s, UIFont *font, CGFloat width)
 {
@@ -241,12 +288,14 @@ void MBSetFill(CGContextRef c, UIColor *color)
 {
 	CGFloat r = 0, g = 0, b = 0, a = 1;
 	[color getRed:&r green:&g blue:&b alpha:&a];
+	if (c == MBDrawAlphaContext) a *= MBDrawAlpha; // the view's effective alpha (MacboxUIKitAnimation.m)
 	CGContextSetRGBFillColor(c, r, g, b, a);
 }
 void MBSetStroke(CGContextRef c, UIColor *color)
 {
 	CGFloat r = 0, g = 0, b = 0, a = 1;
 	[color getRed:&r green:&g blue:&b alpha:&a];
+	if (c == MBDrawAlphaContext) a *= MBDrawAlpha;
 	CGContextSetRGBStrokeColor(c, r, g, b, a);
 }
 void MBAddRoundedRect(CGContextRef c, CGRect r, CGFloat radius)
@@ -296,7 +345,6 @@ NSString *const UIKeyboardAnimationDurationUserInfoKey = @"UIKeyboardAnimationDu
 NSString *const UIKeyboardAnimationCurveUserInfoKey = @"UIKeyboardAnimationCurveUserInfoKey";
 NSString *const UIKeyboardIsLocalUserInfoKey = @"UIKeyboardIsLocalUserInfoKey";
 
-static BOOL gAnimationsEnabled = YES;
 
 static IMP gOrigSetNeedsLayout, gOrigLayoutIfNeeded, gOrigUIViewAddSubview;
 
@@ -332,9 +380,29 @@ static void MBInvalidateMove(UIView *v, NSRect old, NSRect now)
 	[v setNeedsDisplay:YES];
 	MacboxUIKitScheduleUpdate();
 }
+// Animation (MacboxUIKitAnimation.m): while a view takes part in an animation its model frame
+// and its on-screen frame differ; MBAnimSet keeps both. MBAnimPassThrough is the view whose
+// on-screen value the engine is writing: its setters go straight to NSView.
+static void MBAnimatedFrame(UIView *v, NSRect old, NSRect frame, void (^apply)(void))
+{
+	double nv[4] = {frame.origin.x, frame.origin.y, frame.size.width, frame.size.height};
+	MBAnimSet(v, MBPropFrame, nv, ^{
+		__unsafe_unretained UIView *prev = MBAnimPassThrough;
+		MBAnimPassThrough = v;
+		apply();
+		MBAnimPassThrough = prev;
+		if (!NSEqualRects(old, frame)) {
+			MBFrameChangeCount++;
+			if (!NSEqualSizes(old.size, frame.size)) [v setNeedsLayout];
+			MBInvalidateMove(v, old, frame);
+		}
+	});
+}
 - (void)setFrame:(NSRect)frame
 {
+	if (self == MBAnimPassThrough) { [super setFrame:frame]; return; }
 	NSRect old = [self frame];
+	if (MBAnimInvolved(self, MBPropFrame)) { MBAnimatedFrame(self, old, frame, ^{ [super setFrame:frame]; }); return; }
 	[super setFrame:frame];
 	if (!NSEqualRects(old, frame)) {
 		MBFrameChangeCount++;
@@ -344,13 +412,17 @@ static void MBInvalidateMove(UIView *v, NSRect old, NSRect now)
 }
 - (void)setFrameSize:(NSSize)size
 {
+	if (self == MBAnimPassThrough) { [super setFrameSize:size]; return; }
 	NSRect old = [self frame];
+	if (MBAnimInvolved(self, MBPropFrame)) { NSRect f = old; f.size = size; MBAnimatedFrame(self, old, f, ^{ [super setFrame:f]; }); return; }
 	[super setFrameSize:size];
 	if (!NSEqualSizes(old.size, size)) { MBFrameChangeCount++; [self setNeedsLayout]; MBInvalidateMove(self, old, [self frame]); }
 }
 - (void)setFrameOrigin:(NSPoint)p
 {
+	if (self == MBAnimPassThrough) { [super setFrameOrigin:p]; return; }
 	NSRect old = [self frame];
+	if (MBAnimInvolved(self, MBPropFrame)) { NSRect f = old; f.origin = p; MBAnimatedFrame(self, old, f, ^{ [super setFrame:f]; }); return; }
 	[super setFrameOrigin:p];
 	if (!NSEqualPoints(old.origin, p)) { MBFrameChangeCount++; MBInvalidateMove(self, old, [self frame]); }
 }
@@ -375,7 +447,7 @@ static void MBInvalidateMove(UIView *v, NSRect old, NSRect now)
 - (void)setLayoutMargins:(UIEdgeInsets)m { MBViewState *s = MBState(self); s->layoutMargins = m; s->marginsSet = YES; [self layoutMarginsDidChange]; [self setNeedsLayout]; }
 - (BOOL)preservesSuperviewLayoutMargins { return NO; }
 - (void)setPreservesSuperviewLayoutMargins:(BOOL)v {}
-- (UIEdgeInsets)safeAreaInsets { return UIEdgeInsetsZero; } // no status bar or home indicator
+- (UIEdgeInsets)safeAreaInsets { return MBSafeAreaInsets(self); } // MacboxUIKitScene.m
 - (void)layoutMarginsDidChange {}
 - (void)safeAreaInsetsDidChange {}
 - (void)setOpaque:(BOOL)o { MBState(self)->opaque = o; }
@@ -469,25 +541,7 @@ static void MBAttach(UIView *parent, NSView *view)
 	return YES;
 }
 
-+ (void)animateWithDuration:(NSTimeInterval)d animations:(void (^)(void))a { [self animateWithDuration:d delay:0 options:0 animations:a completion:nil]; }
-+ (void)animateWithDuration:(NSTimeInterval)d animations:(void (^)(void))a completion:(void (^)(BOOL))c { [self animateWithDuration:d delay:0 options:0 animations:a completion:c]; }
-+ (void)animateWithDuration:(NSTimeInterval)d delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)o animations:(void (^)(void))a completion:(void (^)(BOOL))c
-{
-	if (a) a();
-	MacboxUIKitScheduleUpdate();
-	if (c) { void (^cc)(BOOL) = [c copy]; MacboxUIKitRunSoon(^{ cc(YES); }); }
-}
-+ (void)animateWithDuration:(NSTimeInterval)d delay:(NSTimeInterval)delay usingSpringWithDamping:(CGFloat)damping initialSpringVelocity:(CGFloat)v options:(UIViewAnimationOptions)o animations:(void (^)(void))a completion:(void (^)(BOOL))c
-{
-	[self animateWithDuration:d delay:delay options:o animations:a completion:c];
-}
-+ (void)transitionWithView:(UIView *)view duration:(NSTimeInterval)d options:(UIViewAnimationOptions)o animations:(void (^)(void))a completion:(void (^)(BOOL))c
-{
-	[self animateWithDuration:d delay:0 options:o animations:a ?: ^{} completion:c];
-}
-+ (void)performWithoutAnimation:(void (^)(void))a { if (a) a(); }
-+ (BOOL)areAnimationsEnabled { return gAnimationsEnabled; }
-+ (void)setAnimationsEnabled:(BOOL)e { gAnimationsEnabled = e; }
+// Animations: MacboxUIKitAnimation.m
 
 @end
 
@@ -549,9 +603,8 @@ static id MBResponderFor(SEL action, id start)
 - (void)setApplicationIconBadgeNumber:(NSInteger)n {}
 @end
 
-// UIScreen: MACBOX_UIKIT_SCREEN=WxH makes mainScreen report a phone-sized screen, so apps that
-// size their window from [UIScreen mainScreen].bounds get a phone window (run-uikit-app.sh sets
-// 390x750 unless the variable is already set). Unset: the X screen, as upstream.
+// UIScreen: [UIScreen mainScreen].bounds is the configured device screen (MacboxUIKitScene.m):
+// 393x852 points by default, MACBOX_UIKIT_SCREEN=WxH for another size, =native for the X screen.
 static IMP gOrigScreenBounds;
 @interface MBScreenSize : NSObject
 @end
@@ -559,15 +612,13 @@ static IMP gOrigScreenBounds;
 + (void)load
 {
 	gOrigScreenBounds = MBSwizzle([UIScreen class], @selector(bounds), imp_implementationWithBlock(^CGRect(UIScreen *s) {
-		const char *e = getenv("MACBOX_UIKIT_SCREEN");
-		int w = 0, h = 0;
-		if (e && sscanf(e, "%dx%d", &w, &h) == 2 && w > 0 && h > 0) return CGRectMake(0, 0, w, h);
+		CGSize z;
+		if (s == [UIScreen mainScreen] && MBScreenConfiguredSize(&z)) return CGRectMake(0, 0, z.width, z.height);
 		return ((CGRect (*)(id, SEL))gOrigScreenBounds)(s, @selector(bounds));
 	}));
 }
 @end
 
-// ---------------------------------------------------------------------------------------------
 @implementation UIColor (MacboxAdditions)
 + (UIColor *)colorWithHue:(CGFloat)h saturation:(CGFloat)s brightness:(CGFloat)v alpha:(CGFloat)a
 {
@@ -1065,6 +1116,12 @@ static void MBSetColor(CGColorRef *slot, CGColorRef c) { if (c) CGColorRetain(c)
 	return l;
 }
 @end
+
+UIView *MBLayerOwnerView(CALayer *layer)
+{
+	MBLayerStyle *s = objc_getAssociatedObject(layer, &kLayerStyleKey);
+	return s ? s->view : nil;
+}
 
 CGFloat MBLayerCornerRadius(UIView *view, BOOL *masks)
 {
