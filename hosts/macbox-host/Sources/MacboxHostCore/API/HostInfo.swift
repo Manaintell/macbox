@@ -35,6 +35,16 @@ public struct HostInfo: Codable, Sendable, Equatable {
     public var simulator: Simulator
     public var permissions: Permissions
 
+    public struct Workspaces: Codable, Sendable, Equatable {
+        public var enabled: Bool
+        public var xcodebuildAvailable: Bool
+        public var maxUploadBytes: Int
+        public var maxConcurrentBuilds: Int
+    }
+
+    /// Workspaces and builds (left out when the daemon runs without them).
+    public var workspaces: Workspaces?
+
     public static func permissionHints(ax: Bool, screen: Bool) -> [String] {
         var h: [String] = []
         if !ax {

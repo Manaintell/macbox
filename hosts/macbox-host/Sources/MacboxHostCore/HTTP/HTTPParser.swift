@@ -4,11 +4,30 @@ public struct HTTPLimits: Sendable, Equatable {
     public var maxHeaderBytes: Int
     public var maxHeaderCount: Int
     public var maxBodyBytes: Int
+    /// Body cap for the upload routes (`isUploadRoute`), which carry tar archives and
+    /// large manifests. Never lower than `maxBodyBytes`.
+    public var maxUploadBytes: Int
 
-    public init(maxHeaderBytes: Int = 16 * 1024, maxHeaderCount: Int = 100, maxBodyBytes: Int = 1 << 20) {
+    public init(maxHeaderBytes: Int = 16 * 1024, maxHeaderCount: Int = 100, maxBodyBytes: Int = 1 << 20,
+                maxUploadBytes: Int = 64 << 20) {
         self.maxHeaderBytes = maxHeaderBytes
         self.maxHeaderCount = maxHeaderCount
         self.maxBodyBytes = maxBodyBytes
+        self.maxUploadBytes = maxUploadBytes
+    }
+
+    /// The routes that get `maxUploadBytes` (and the server's upload read timeout):
+    /// `PUT /v1/workspaces/:id/files` and `POST /v1/workspaces/:id/manifest`. Decided from
+    /// the request head, before the body is read; auth is still checked first.
+    public static func isUploadRoute(method: HTTPMethod, target: String) -> Bool {
+        let path = target.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+        let segs = path.split(separator: "/", omittingEmptySubsequences: true)
+        guard segs.count == 4, segs[0] == "v1", segs[1] == "workspaces" else { return false }
+        return (method == .PUT && segs[3] == "files") || (method == .POST && segs[3] == "manifest")
+    }
+
+    func bodyCap(method: HTTPMethod, target: String) -> Int {
+        Self.isUploadRoute(method: method, target: target) ? max(maxUploadBytes, maxBodyBytes) : maxBodyBytes
     }
 }
 
@@ -113,7 +132,8 @@ public struct HTTPRequestParser: Sendable {
             }
             length = n
         }
-        if length > limits.maxBodyBytes { throw APIError.payloadTooLarge(limits.maxBodyBytes) }
+        let cap = limits.bodyCap(method: method, target: target)
+        if length > cap { throw APIError.payloadTooLarge(cap) }
         contentLength = length
         head = (method, target, version, headers)
     }

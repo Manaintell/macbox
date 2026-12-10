@@ -17,12 +17,18 @@ It also gives one device interface (`DeviceBackend`) over the places those apps 
 - an emulated iPhone under QEMU (**vphone-linux**),
 - the iOS Simulator on a Mac, local or over SSH (**simctl**),
 - a Linux Electron build in the sandbox, under Xvfb, driven over the Chrome DevTools Protocol
-  (**electron**).
+  (**electron**),
+- x86_64 macOS apps under **Darling** in the Linux sandbox, on Xvfb, driven with xdotool
+  (**darling**),
+- the iOS Simulator on a Mac that runs the `macbox-host` daemon, over HTTP (**machost**). The
+  same daemon runs `xcodebuild archive` / `-exportArchive` for `macbox release`.
 
 > **Status: early and partly unverified.** The crates, the `macbox` CLI, the MCP server and the
-> `macboxd` daemon exist and carry unit and mock tests. Nothing has been tested end to end against
-> a real Xcode SDK, a real vphone VM, real Electron or Xvfb yet. See
-> [Status and limitations](#status-and-limitations).
+> `macboxd` daemon exist and carry unit and mock tests. Darling has been verified for real in E2B
+> sandboxes: the `darling` backend, the headless AppKit GUI scripts and the clean-room `mac-cc`
+> toolchain. Nothing has been tested end to end against a real Xcode SDK, a real vphone VM, a
+> real Simulator, real Electron or `xcodebuild` yet. The per-feature matrix is in
+> [docs/STATUS.md](docs/STATUS.md); see also [Status and limitations](#status-and-limitations).
 
 ## Architecture
 
@@ -60,8 +66,10 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Backend | Platform | Where it runs | Install / launch | Screenshot | Tap / swipe / button | Type text / UI tree | Logs | Snapshots |
 |---|---|---|---|---|---|---|---|---|
 | `vphone` | iOS 26 (emulated iPhone) | Linux host or privileged container with QEMU (vphone-linux) | vphoned RPC; `.ipa` only (`apps.install` signs in the guest, so no Apple ID is needed) | vphoned (JPEG), QMP `screendump` fallback | vphoned `input.*` (points) | only through WebDriverAgent (`wda_port`), which must be built on macOS once | vphoned `logs.syslog` (60 s or less per call) | Disk.qcow2 overlay; `savevm` is unverified (see below) |
-| `simctl` (local) | iOS Simulator | macOS with Xcode | `xcrun simctl install` / `launch` | `simctl io screenshot` | unsupported (simctl has no input commands; use WDA) | unsupported without WDA | `log show` | n/a |
+| `simctl` (local) | iOS Simulator | macOS with Xcode | `xcrun simctl install` / `launch` | `simctl io screenshot` | unsupported (simctl has no input commands): use WDA, or the optional Dioxus accessibility-cli helper (`MACBOX_AXCLI`; tested only with mocks) | same (helper: `--type` replaces the focused field's value) | `log show` | n/a |
 | `simctl` (ssh) | iOS Simulator | a shared remote Mac over SSH | same, via `ssh` and uploaded artifacts | same | same | same | same | n/a |
+| `darling` | x86_64 macOS (Darling, macOS 11.7.4) | the Linux sandbox: Darling plus a private Xvfb | copies the `.app` into the prefix; `darling shell` launch | ImageMagick `import -window root` (PNG) | xdotool, in X screen pixels; `button` takes key names (no hardware buttons) | xdotool typing; UI tree unsupported | app stdout/stderr | n/a |
+| `machost` | iOS Simulator | a Mac running `hosts/macbox-host` (`--host-url`, token in `MACBOX_HOST_TOKEN`, device `--host-udid`) | host simctl routes; a local `.app` is uploaded first | host simctl screenshot route | taps via the host's CGEvent routes; home/lock sent as Simulator keyboard shortcuts (unverified); swipe and volume unsupported | typing via the host's keyboard route (needs Simulator's hardware keyboard connected); UI tree via the host's Accessibility routes | unsupported | n/a |
 | `electron` | Linux build of an Electron app | the sandbox itself: `$DISPLAY` or a private Xvfb | `install` records `linux-unpacked/`; `launch` starts it with `--remote-debugging-port=0` (bundle id ignored) | CDP `Page.captureScreenshot` (PNG) | CDP mouse events in CSS pixels; `button` unsupported | CDP `Input.insertText` / accessibility tree | console + main-process output | n/a |
 
 The `electron` backend keeps the app inside the macbox process, so use it from a long-running
@@ -149,7 +157,9 @@ simulator = "iPhone 17"
 ## CLI commands
 
 `macbox <command> --help` is authoritative. Global flags: `--config`, `--backend
-vphone|sim|sim-ssh|electron` (or `MACBOX_BACKEND`), `--json`, `-v`.
+vphone|sim|sim-ssh|electron|darling|machost` (or `MACBOX_BACKEND`), `--json`, `-v`, and for
+`machost` / `release`: `--host-url` (or `MACBOX_HOST_URL`), `--host-udid` (default `booted`),
+`--host-window-title`. The macbox-host token is read only from `MACBOX_HOST_TOKEN`.
 
 | Command | What it does |
 |---|---|
@@ -174,6 +184,8 @@ vphone|sim|sim-ssh|electron` (or `MACBOX_BACKEND`), `--json`, `-v`.
 | `macbox bench --compare a.json b.json ...` | Side-by-side Markdown comparison of saved reports |
 | `macbox view [--listen 127.0.0.1:7701] [--install P] [--launch ID]` | Live viewer (HTML, MJPEG, WebSocket with input) for the selected backend; prints the URL. No auth: non-loopback needs `--allow-remote`; requests from other web origins (and, on loopback without `--allow-remote`, with a non-loopback `Host`) get 403; a proxy in front must forward `Host` |
 | `macbox serve [--server-config macboxd.toml] [--listen ADDR] [--data-dir DIR] [--insecure-dev]` | Run the `macboxd` multi-session HTTP API in-process ([docs/SERVER.md](docs/SERVER.md)) |
+| `macbox publish <APP> --profile P --p12 K --p12-password-env VAR` | Package, preflight and upload an iOS app to App Store Connect / TestFlight ([docs/PUBLISHING.md](docs/PUBLISHING.md); no real upload has been done yet) |
+| `macbox release [DIR] --scheme S [--export-method M] [--team-id T] [--workspace-id ID]` | Upload an Xcode project to a `macbox-host` Mac, run `xcodebuild archive` + `-exportArchive` there, stream the log to stderr and download the artifact ([docs/RELEASE.md](docs/RELEASE.md)). Needs `--host-url` and `MACBOX_HOST_TOKEN`. Never run against a real Xcode yet |
 
 ## Use from Claude Code (MCP)
 
@@ -207,7 +219,11 @@ UI tree, tap it and check that `counterLabel` reads `Count: 1`.
 | `crates/macbox-stream` | Live screen streaming (viewer, MJPEG, WebSocket input) for any backend |
 | `crates/macbox-bench` | Benchmarks of any backend, JSON / Markdown reports |
 | `crates/macbox-server` | `macboxd`: multi-session HTTP API, tokens, builds, metrics ([docs/SERVER.md](docs/SERVER.md)) |
+| `crates/macbox-darling` | Darling backend: macOS apps in the Linux sandbox on Xvfb ([docs/DARLING.md](docs/DARLING.md)) |
+| `crates/macbox-publish` | App Store packaging, preflight and App Store Connect upload ([docs/PUBLISHING.md](docs/PUBLISHING.md)) |
+| `crates/macbox-hostclient`, `hosts/macbox-host` | Client and Swift daemon for a real Mac: Simulator, UI automation, workspaces and `xcodebuild` releases ([docs/RELEASE.md](docs/RELEASE.md)) |
 | `crates/macbox-mcp`, `crates/macbox-cli` | MCP server and the `macbox` binary |
+| `runtime/` | Darling runtime: clean-room `mac-cc` toolchain and headers (`scripts/`, `sdk/`, `tests/`), headless GUI scripts (`gui/`), UIKit-on-Darling work (`ios/`) |
 | `docker/` | Sandbox image and hosting notes |
 | `.github/`, `deny.toml` | CI (fmt, clippy, tests, shellcheck, hadolint, cargo-deny, image policy) and release workflows |
 | `templates/` | Sandbox templates (E2B, Daytona, Modal, Cloudflare, Vercel) and `probe-vphone.sh`; see [docs/DEPLOY.md](docs/DEPLOY.md) |
@@ -218,7 +234,21 @@ UI tree, tap it and check that `counterLabel` reads `Count: 1`.
 
 ## Status and limitations
 
+The full per-feature matrix (verified for real / built and tested / mock-only / not started) is
+in [docs/STATUS.md](docs/STATUS.md).
+
 **Verified:**
+- In E2B sandboxes with Darling (docs/DARLING.md, runtime/gui/NOTES.md, runtime/sdk/README.md):
+  - the `darling` backend through the CLI and MCP;
+  - headless AppKit apps on Xvfb, with clicks and typing;
+  - the clean-room `mac-cc` x86_64 toolchain (9 of 9 tests);
+  - a UIKit app on Darling's source-only UIKit receiving taps, through macbox's own input
+    extension (runtime/ios/PLAN.md; 14 of 19 upstream UIKit tests pass).
+- The `macbox-host` daemon on a Mac without Xcode, over real TCP: uploads, incremental sync and
+  hostile-tar rejection from the Rust client, and ranged downloads in a Swift test (with a fake
+  build's artifact; the Rust client's download has only run against a mock).
+  `macbox --backend machost status` and `macbox release` were run against it; `release` stops
+  with `xcodebuild_unavailable`.
 - Library crates carry unit and mock-server tests for every parser and protocol client. Run them
   with `cargo test --workspace`. These cover protocol encoding, not real devices.
 - The shell scripts' syntax and argument validation.
@@ -232,9 +262,13 @@ UI tree, tap it and check that `counterLabel` reads `Count: 1`.
 - osxcross packaging and linking of Rust binaries (osxcross has no Rust guidance; the cargo
   environment macbox uses is inferred).
 - Any vphone VM interaction.
-- The simctl backend against a real Mac.
+- The simctl backend against a real Mac, the accessibility-cli helper, and the `machost`
+  backend against a real Simulator.
+- `xcodebuild archive` / `-exportArchive` through `macbox release`.
+- Any real App Store Connect upload (`macbox publish`).
 - electron-builder, real Electron and Xvfb (the CDP layer was tested against headless Chrome).
-- KVM detection and the Linux-only vphone code paths (developed on macOS).
+- KVM detection and the Linux-only vphone code paths against a real VM. Their unit tests ran on
+  aarch64 Linux in Docker (commit 7e41cf8); nothing more.
 
 Limitations:
 - **iOS on Linux runs only in vphone-linux's QEMU.** It needs IPSWs that you download, about an
@@ -257,8 +291,8 @@ Limitations:
   before boot (see `crates/macbox-vphone/src/criu.rs`).
 - **vsock in containers.** The default `vsock = "uds"` needs a QEMU built from the unmerged
   `vsock-uds` branch. Otherwise use `vhost`, which needs `/dev/vhost-vsock`.
-- **macOS apps can be built but not run on Linux.** There is no macOS VM backend yet; see the
-  [roadmap](docs/ROADMAP.md). The xtool `macosx` triple is not a supported macOS app path. macbox
+- **macOS apps run on Linux only under Darling** (x86_64, macOS 11.7.4 userland, no Swift
+  runtime). There is no macOS VM backend yet; see the [roadmap](docs/ROADMAP.md). The xtool `macosx` triple is not a supported macOS app path. macbox
   builds macOS apps with plain SwiftPM or cargo and wraps them itself.
 - **Real-device installs and App Store signing** use xtool's Apple login, which is interactive.
   macbox does not automate it.

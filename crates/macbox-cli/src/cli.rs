@@ -17,6 +17,27 @@ pub struct Cli {
     #[arg(long, global = true, value_enum, env = "MACBOX_BACKEND", default_value_t = BackendKind::Vphone)]
     pub backend: BackendKind,
 
+    /// macbox-host base URL for `--backend machost` and `release`, e.g. http://127.0.0.1:7420
+    /// (an SSH tunnel to the Mac). The bearer token is read from $MACBOX_HOST_TOKEN only.
+    #[arg(long, global = true, env = "MACBOX_HOST_URL", value_name = "URL")]
+    pub host_url: Option<String>,
+
+    /// Simulator device on the macbox-host for `--backend machost` (UDID, or `booted` for the
+    /// single booted device).
+    #[arg(
+        long,
+        global = true,
+        env = "MACBOX_HOST_UDID",
+        value_name = "UDID",
+        default_value = "booted"
+    )]
+    pub host_udid: String,
+
+    /// Simulator window title (case-insensitive substring) for `--backend machost` when
+    /// several Simulator windows are open.
+    #[arg(long, global = true, value_name = "TITLE")]
+    pub host_window_title: Option<String>,
+
     /// Machine-readable JSON on stdout.
     #[arg(long, global = true)]
     pub json: bool,
@@ -47,6 +68,10 @@ pub enum BackendKind {
     /// (state in `$MACBOX_DARLING_STATE`, default `$XDG_RUNTIME_DIR/macbox-darling` or
     /// `/tmp/macbox-darling-<uid>`); `shutdown` stops them. Points are X screen pixels.
     Darling,
+    /// iOS Simulator on a Mac running the macbox-host daemon (hosts/macbox-host), over HTTP:
+    /// --host-url (or $MACBOX_HOST_URL), token in $MACBOX_HOST_TOKEN, device --host-udid.
+    /// Swipe, logs and volume buttons are unsupported (the host has no route for them).
+    Machost,
 }
 
 /// Target platform override for `build` / `sign` / `install`.
@@ -167,6 +192,9 @@ pub enum Command {
     /// Package, preflight and upload an iOS app to App Store Connect / TestFlight
     /// (see docs/PUBLISHING.md).
     Publish(Box<PublishArgs>),
+    /// Archive and export a signed .ipa / .app with xcodebuild on a macbox-host Mac (uploads
+    /// the project, streams the log, downloads the artifact; see docs/RELEASE.md).
+    Release(Box<crate::release::ReleaseArgs>),
 }
 
 /// `macbox publish`. Secrets are never taken on the command line: the p12 password and the
@@ -430,6 +458,76 @@ mod tests {
             parse(&["--backend", "darling", "boot"]).backend,
             BackendKind::Darling
         );
+    }
+
+    #[test]
+    fn machost_backend_and_release_parse() {
+        let c = parse(&[
+            "--backend",
+            "machost",
+            "--host-url",
+            "http://127.0.0.1:7420",
+            "--host-udid",
+            "ABC",
+            "tap",
+            "1",
+            "2",
+        ]);
+        assert_eq!(c.backend, BackendKind::Machost);
+        assert_eq!(c.host_url.as_deref(), Some("http://127.0.0.1:7420"));
+        assert_eq!(c.host_udid, "ABC");
+        if std::env::var_os("MACBOX_HOST_UDID").is_none() {
+            assert_eq!(parse(&["status"]).host_udid, "booted");
+        }
+        let c = parse(&[
+            "release",
+            "proj",
+            "--scheme",
+            "App",
+            "--export-method",
+            "ad-hoc",
+            "--build-setting",
+            "A=1",
+            "--provisioning-profile",
+            "com.x=Prof",
+            "--platform",
+            "macos",
+        ]);
+        match c.command {
+            Command::Release(a) => {
+                assert_eq!(a.project_dir, std::path::PathBuf::from("proj"));
+                assert_eq!(a.scheme, "App");
+                assert_eq!(a.export_method, "ad-hoc");
+                assert_eq!(a.build_settings, vec![("A".into(), "1".into())]);
+                assert_eq!(
+                    a.provisioning_profiles,
+                    vec![("com.x".into(), "Prof".into())]
+                );
+                assert_eq!(a.platform, crate::release::ReleasePlatform::Macos);
+                assert_eq!(a.timeout, 3600);
+            }
+            other => panic!("{other:?}"),
+        }
+        // --scheme is required; a lone auth-key flag needs its partners.
+        assert!(Cli::try_parse_from(["macbox", "release"]).is_err());
+        assert!(Cli::try_parse_from([
+            "macbox",
+            "release",
+            "--scheme",
+            "A",
+            "--auth-key-path",
+            "/k.p8"
+        ])
+        .is_err());
+        assert!(Cli::try_parse_from([
+            "macbox",
+            "release",
+            "--scheme",
+            "A",
+            "--build-setting",
+            "x"
+        ])
+        .is_err());
     }
 
     #[test]

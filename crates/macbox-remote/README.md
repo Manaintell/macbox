@@ -36,7 +36,8 @@ The flags below were read from `packages/accessibility-cli/src/lib.rs` at the pi
 
 - **`role`:** accesskit 0.22 `Role`, serialized in camelCase (for example `"button"` or `"textInput"`). It's translated to the XCUIElementType-style names the WDA backend uses: `textInput`/`searchInput` → `TextField`, `multilineTextInput` → `TextView`, `label`/`textRun` → `StaticText`, `tabList` → `TabBar`, `navigation` → `NavigationBar`, `listBox` → `Picker`, `dialog` → `Alert`, `document`/`webView` → `WebView`, `unknown` → `Other`. Any other role is passed through in PascalCase (`button` → `Button`).
 - **`label`:** `title`, or `description` if the title is empty.
-- **`identifier`, `value`, `enabled`:** copied directly.
+- **`value`, `enabled`:** copied directly.
+- **`identifier`:** copied when present, but **always `None` on iOS** at the pinned commit. The iOS reader sets `identifier: None` for every element (accessibility-ios-sys `src/macos/reader.rs:312` and `:349`), so accessibility-cli does not report `accessibilityIdentifier`. Look elements up by label (`title`/`description`) or value instead.
 - **`frame`:** from `bounds`, a euclid `Rect` serialized as `{"origin":[x,y],"size":[w,h]}`. A missing bounds becomes a zero frame.
 - **`visible`:** true only when the frame has non-zero width and height. Failed reads in the simulator's accessibility layer show up as zero frames.
 

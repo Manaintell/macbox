@@ -1,0 +1,11 @@
+--- a/kvm/kvm-exits-test.c	2026-12-10 18:55:28
++++ b/kvm/kvm-exits-test.c	2026-12-10 18:55:28
+@@ -155,7 +155,7 @@
+     set_reg(vcpu, CORE_REG(regs.pc), RAM_GPA + 8);
+ 
+     printf("write-protected store\n");
+-    CHECK(write_protect(vm, WP_GPA, 0x1000, 1) != 0, "unaligned range refused");
++    CHECK(write_protect(vm, WP_GPA, page / 2, 1) != 0, "unaligned range refused"); // 0x1000 is aligned on a 4 KiB host
+     CHECK(write_protect(vm, WP_GPA, page, 1) == 0, "protect 0x%llx", (unsigned long long)WP_GPA);
+     run(vcpu);
+     CHECK(r->exit_reason == KVM_EXIT_ARM_FAULT, "exit reason %u (want %u)", r->exit_reason, KVM_EXIT_ARM_FAULT);

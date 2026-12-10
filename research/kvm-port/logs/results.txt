@@ -1,0 +1,33 @@
+KVM_BUILD_4k=0
+TIME kvm-4k 15s
+-rw-r--r-- 1 user user  48888 Dec 10 13:14 <sandbox-work>/b4k/arch/arm64/kvm/arch_timer.o
+-rw-r--r-- 1 user user  95248 Dec 10 13:13 <sandbox-work>/b4k/arch/arm64/kvm/arm.o
+-rw-r--r-- 1 user user  25368 Dec 10 13:13 <sandbox-work>/b4k/arch/arm64/kvm/handle_exit.o
+-rw-r--r-- 1 user user  56560 Dec 10 13:13 <sandbox-work>/b4k/arch/arm64/kvm/mmu.o
+-rw-r--r-- 1 user user 256216 Dec 10 13:14 <sandbox-work>/b4k/arch/arm64/kvm/sys_regs.o
+KVM_BUILD_16k=0
+TIME kvm-16k 15s
+-rw-r--r-- 1 user user  48888 Dec 10 13:14 <sandbox-work>/b16k/arch/arm64/kvm/arch_timer.o
+-rw-r--r-- 1 user user  95240 Dec 10 13:14 <sandbox-work>/b16k/arch/arm64/kvm/arm.o
+-rw-r--r-- 1 user user  25368 Dec 10 13:14 <sandbox-work>/b16k/arch/arm64/kvm/handle_exit.o
+-rw-r--r-- 1 user user  56720 Dec 10 13:14 <sandbox-work>/b16k/arch/arm64/kvm/mmu.o
+-rw-r--r-- 1 user user 256216 Dec 10 13:14 <sandbox-work>/b16k/arch/arm64/kvm/sys_regs.o
+IMAGE_BUILD_4k=0
+TIME image-4k 274s
+-rw-r--r-- 1 user user 50878976 Dec 10 13:18 <sandbox-work>/b4k/arch/arm64/boot/Image
+-rwxr-xr-x 1 user user 61789408 Dec 10 13:18 <sandbox-work>/b4k/vmlinux
+259301234dab3c2048b6be1f4fefa7cc0d03e43d5314ae25671fea27b96fbabd  <sandbox-work>/b4k/arch/arm64/boot/Image
+   text	   data	    bss	    dec	    hex	filename
+29811042	20898575	 731224	51440841	310ecc9	<sandbox-work>/b4k/vmlinux
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        23G  4.8G   18G  22% /
+IMAGE_BUILD_16k=0
+TIME image-16k 263s
+-rw-r--r-- 1 user user 51481088 Dec 10 13:23 <sandbox-work>/b16k/arch/arm64/boot/Image
+-rwxr-xr-x 1 user user 62188728 Dec 10 13:23 <sandbox-work>/b16k/vmlinux
+24bb9cff22b883713523d9bf488193ad7046c2f49ab53bdf93d2bcc7a76f6798  <sandbox-work>/b16k/arch/arm64/boot/Image
+   text	   data	    bss	    dec	    hex	filename
+29843901	21235135	 811800	51890836	317ca94	<sandbox-work>/b16k/vmlinux
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root        23G  5.6G   17G  26% /
+TIME total 585s

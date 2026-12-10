@@ -16,6 +16,12 @@
 //! | `press_button`    | `--hid-home` / `--hid-lock` / `--hid-siri` / `--hid-side`   | 1512-1525, 2377-2408 |
 //! | `type_text`       | `--timeout <ms> --type :focused <text>`                     | 1678-1682, 659-681, 1711 |
 //!
+//! **No accessibilityIdentifier on iOS.** At the pinned commit the iOS reader always sets
+//! `identifier: None` (accessibility-ios-sys `src/macos/reader.rs:312` in `build_element_tree`
+//! and `:349` in `build_leaf_element`; accessibility-core `platform/ios_simulator.rs:247` only
+//! copies that field). So on this path [`UiNode::identifier`] is always `None`, and lookups
+//! such as [`UiNode::find`] must use the label (`title`/`description`) or the value.
+//!
 //! [accessibility-cli]: https://github.com/DioxusLabs/accessibility-cli
 
 use std::time::Duration;
@@ -355,6 +361,9 @@ pub(crate) mod tests {
     /// names and encodings from accessibility-core types.rs; `id` is a slotmap key
     /// (`{"idx","version"}`); `checked`/`native_id` are absent because the iOS mapper sets
     /// them to `None`; empty `Option`s and `Vec`s are omitted (`skip_serializing_if`).
+    /// `identifier` is absent too: the iOS reader always sets it to `None`
+    /// (accessibility-ios-sys `src/macos/reader.rs:312`, `:349`), so a real iOS tree never
+    /// carries an accessibilityIdentifier.
     pub(crate) const TREE_JSON: &str = r#"{
   "version": 1,
   "root": {
@@ -377,7 +386,6 @@ pub(crate) mod tests {
         "id": { "idx": 3, "version": 1 },
         "role": "button",
         "title": "Increment",
-        "identifier": "increment",
         "bounds": { "origin": [151.5, 460.0], "size": [99.0, 44.0] },
         "enabled": true,
         "focused": false,
@@ -412,8 +420,18 @@ pub(crate) mod tests {
         let label = &n.children[0];
         assert_eq!(label.role, "StaticText");
         assert_eq!(label.label.as_deref(), Some("Count: 0"));
-        let btn = n.find("increment").unwrap();
+        // Found by label: the iOS tree has no accessibilityIdentifier.
+        let btn = n.find("Increment").unwrap();
         assert_eq!(btn.role, "Button");
+        assert_eq!(btn.identifier, None);
+        assert!(
+            n.find("increment").is_none(),
+            "find is exact; no identifier to match"
+        );
+        fn no_ids(n: &UiNode) -> bool {
+            n.identifier.is_none() && n.children.iter().all(no_ids)
+        }
+        assert!(no_ids(&n), "iOS-shaped input never yields an identifier");
         assert_eq!(btn.label.as_deref(), Some("Increment"));
         assert_eq!(
             btn.frame,
@@ -434,6 +452,20 @@ pub(crate) mod tests {
         assert_eq!(other.role, "Other");
         assert!(!other.enabled && !other.visible);
         assert_eq!(other.frame, Rect::default());
+    }
+
+    /// Not produced by accessibility-cli on iOS at the pinned commit (see the module docs), but
+    /// if a tree does carry `identifier` (another platform, or a later upstream), it is kept
+    /// and blank values are dropped.
+    #[test]
+    fn identifier_is_copied_when_present() {
+        let json = r#"{"version":1,"root":{"id":{"idx":1,"version":1},"role":"window","children":[
+            {"id":{"idx":2,"version":1},"role":"button","title":"Go","identifier":"go-button"},
+            {"id":{"idx":3,"version":1},"role":"button","title":"Blank","identifier":"  "}]},"element_count":3}"#;
+        let n = parse_tree_json(json).unwrap();
+        assert_eq!(n.children[0].identifier.as_deref(), Some("go-button"));
+        assert_eq!(n.find("go-button").unwrap().label.as_deref(), Some("Go"));
+        assert_eq!(n.children[1].identifier, None);
     }
 
     #[test]

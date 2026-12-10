@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# mac-bundle -- wrap a Mach-O executable into a minimal macOS .app bundle (no Apple tools).
+# SPDX-License-Identifier: MIT OR Apache-2.0
+#
+# Usage: mac-bundle <executable> <bundle-id> <Out.app> [display name]
+#
+# Produces:
+#   Out.app/Contents/Info.plist          (XML: CFBundleIdentifier, CFBundleExecutable, ...)
+#   Out.app/Contents/MacOS/<executable>  (copied, chmod 755)
+#
+# Every bundle gets the Info.plist key  <key>MacboxTestBuild</key><true/>  -- the
+# bundle-level twin of mac-cc's __TEXT,__macbox_test section. Publish tooling must
+# refuse bundles carrying either marker (see runtime/sdk/README.md).
+#
+# The result can be installed with `macbox --backend darling install Out.app`.
+set -euo pipefail
+
+die() { echo "mac-bundle: error: $*" >&2; exit 2; }
+
+[[ $# -ge 3 && $# -le 4 ]] || die "usage: mac-bundle <executable> <bundle-id> <Out.app> [display name]"
+exe="$1"; id="$2"; out="$3"
+[[ -f "$exe" ]] || die "$exe: no such file"
+[[ "$out" == *.app ]] || die "$out: the bundle name must end in .app"
+[[ "$id" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]] || die "invalid bundle id: $id"
+name_exe="$(basename "$exe")"
+display="${4:-${name_exe}}"
+
+xml_escape() { local s="$1"; s="${s//&/&amp;}"; s="${s//</&lt;}"; s="${s//>/&gt;}"; printf '%s' "$s"; }
+
+rm -rf "$out"
+mkdir -p "$out/Contents/MacOS"
+cp "$exe" "$out/Contents/MacOS/$name_exe"
+chmod 755 "$out/Contents/MacOS/$name_exe"
+cat >"$out/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>$(xml_escape "$id")</string>
+	<key>CFBundleExecutable</key>
+	<string>$(xml_escape "$name_exe")</string>
+	<key>CFBundleName</key>
+	<string>$(xml_escape "$display")</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>11.0</string>
+	<key>MacboxTestBuild</key>
+	<true/>
+</dict>
+</plist>
+EOF
+echo "$out"

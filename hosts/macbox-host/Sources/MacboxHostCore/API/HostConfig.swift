@@ -13,6 +13,10 @@ public struct HostConfig: Sendable, Equatable {
     public var headTimeoutSeconds = 10
     public var maxConnectionsPerPeer = 16
     public var requestTimeoutSeconds = 300
+    public var maxUploadBytes = 64 << 20
+    public var uploadTimeoutSeconds = 600
+    public var maxConcurrentBuilds = 1
+    public var maxWorkspaces = 32
     public var logLevel: LogLevel = .info
     public var showHelp = false
     public var showVersion = false
@@ -36,6 +40,10 @@ public struct HostConfig: Sendable, Equatable {
       --max-connections-per-peer <n>
                                  Concurrent connections per non-loopback IP (default 16)
       --request-timeout <secs>   Handler deadline (default 300)
+      --max-upload-bytes <n>     Body limit for workspace uploads/manifests (default 67108864)
+      --upload-timeout <secs>    Time allowed to receive an upload (default 600)
+      --max-concurrent-builds <n> Concurrent xcodebuild jobs (default 1)
+      --max-workspaces <n>       Workspaces kept on this host (default 32)
       --log-level <level>        debug|info|warn|error (default info)       [MACBOX_HOST_LOG_LEVEL]
       --version, --help
     """
@@ -79,6 +87,10 @@ public struct HostConfig: Sendable, Equatable {
             case "--head-timeout": c.headTimeoutSeconds = try int(a, 1...3600)
             case "--max-connections-per-peer": c.maxConnectionsPerPeer = try int(a, 1...64)
             case "--request-timeout": c.requestTimeoutSeconds = try int(a, 1...86400)
+            case "--max-upload-bytes": c.maxUploadBytes = try int(a, 1024...(1 << 30))
+            case "--upload-timeout": c.uploadTimeoutSeconds = try int(a, 1...86400)
+            case "--max-concurrent-builds": c.maxConcurrentBuilds = try int(a, 1...8)
+            case "--max-workspaces": c.maxWorkspaces = try int(a, 1...1024)
             case "--log-level":
                 let s = try next(a)
                 guard let lv = LogLevel(name: s) else { throw ConfigError("invalid --log-level \(s)") }

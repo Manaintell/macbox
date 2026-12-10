@@ -4,7 +4,12 @@ pub enum HostError {
     /// The host answered with a non-2xx status. Branch on `code`, never on `message`
     /// (API.md "Error envelope").
     #[error("macbox-host returned {status} {code}: {message}{}", request_id.as_deref().map(|r| format!(" (request {r})")).unwrap_or_default())]
-    Api { status: u16, code: String, message: String, request_id: Option<String> },
+    Api {
+        status: u16,
+        code: String,
+        message: String,
+        request_id: Option<String>,
+    },
 
     /// Connection, TLS or timeout failure before a response arrived.
     #[error("cannot reach macbox-host: {0}")]
@@ -16,7 +21,11 @@ pub enum HostError {
 
     /// A build job ended `failed`. `log_tail` holds the last lines of its log.
     #[error("build job {job_id} failed: {error}\n--- last log lines ---\n{log_tail}")]
-    BuildFailed { job_id: String, error: String, log_tail: String },
+    BuildFailed {
+        job_id: String,
+        error: String,
+        log_tail: String,
+    },
 
     /// Invalid input on the client side (bad project dir, symlink escaping it, ...).
     #[error("{0}")]
@@ -64,10 +73,16 @@ impl From<reqwest::Error> for HostError {
 impl From<HostError> for macbox_core::Error {
     fn from(e: HostError) -> Self {
         match e {
-            HostError::Api { status: 404, message, .. } => macbox_core::Error::NotFound(message),
-            HostError::Api { status: 504, message, .. } => {
-                macbox_core::Error::Timeout(std::time::Duration::from_secs(0), message)
-            }
+            HostError::Api {
+                status: 404,
+                message,
+                ..
+            } => macbox_core::Error::NotFound(message),
+            HostError::Api {
+                status: 504,
+                message,
+                ..
+            } => macbox_core::Error::Timeout(std::time::Duration::from_secs(0), message),
             HostError::Io(io) => macbox_core::Error::Io(io),
             HostError::Invalid(m) => macbox_core::Error::Config(m),
             other => macbox_core::Error::Protocol(other.to_string()),

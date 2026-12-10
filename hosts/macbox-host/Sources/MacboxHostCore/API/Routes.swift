@@ -9,9 +9,13 @@ public struct Services: Sendable {
     public var ui: UIController
     public var vzSupported: Bool
     public var startedAt: Date
+    /// Workspaces + xcodebuild jobs; nil disables the `/v1/workspaces` routes (503).
+    public var workspaces: WorkspaceManager?
 
-    public init(vm: VMManager, simctl: Simctl, ui: UIController, vzSupported: Bool, startedAt: Date = Date()) {
+    public init(vm: VMManager, simctl: Simctl, ui: UIController, vzSupported: Bool, startedAt: Date = Date(),
+                workspaces: WorkspaceManager? = nil) {
         self.vm = vm
+        self.workspaces = workspaces
         self.simctl = simctl
         simctlAvailability = SimctlAvailability(simctl: simctl)
         self.ui = ui
@@ -65,6 +69,26 @@ struct JobsList: Codable, Sendable { var jobs: [JobRecord] }
 struct DevicesList: Codable, Sendable { var devices: [SimDevice] }
 struct WindowsList: Codable, Sendable { var windows: [WindowInfo] }
 struct DeviceFrame: Codable, Sendable { var screenFrame: Rect }
+struct WorkspacesList: Codable, Sendable { var workspaces: [WorkspaceRecord] }
+struct ArtifactsList: Codable, Sendable { var artifacts: [ArtifactRecord] }
+
+extension Services {
+    func ws() throws -> WorkspaceManager {
+        guard let w = workspaces else {
+            throw APIError.unavailable("workspaces_disabled", "this host does not serve workspaces and builds")
+        }
+        return w
+    }
+}
+
+extension RequestContext {
+    /// Non-negative integer query parameter, or `def` when absent.
+    func intQuery(_ name: String, _ def: Int64, max: Int64 = .max) throws -> Int64 {
+        guard let s = request.query[name] else { return def }
+        guard let v = Int64(s), v >= 0, v <= max else { throw APIError.badRequest("\(name) must be an integer in 0...\(max)") }
+        return v
+    }
+}
 
 public enum API {
     /// The single source of truth for the HTTP surface (mirrored in API.md).
@@ -90,9 +114,83 @@ public enum API {
             return HTTPResponse(status: 204)
         }
 
-        // Jobs
-        r.add(.GET, "/v1/jobs") { _ in .json(JobsList(jobs: await s.vm.listJobs())) }
-        r.add(.GET, "/v1/jobs/:id") { ctx in .json(try await s.vm.job(try ctx.param("id"))) }
+        // Jobs (image installs live in VMManager, builds in WorkspaceManager)
+        r.add(.GET, "/v1/jobs") { _ in
+            let builds = await s.workspaces?.listJobs() ?? []
+            let all = (await s.vm.listJobs() + builds).sorted { $0.createdAt < $1.createdAt }
+            return .json(JobsList(jobs: all))
+        }
+        r.add(.GET, "/v1/jobs/:id") { ctx in
+            let id = try ctx.param("id")
+            if let j = await s.workspaces?.job(id) { return .json(j) }
+            return .json(try await s.vm.job(id))
+        }
+        r.add(.GET, "/v1/jobs/:id/log") { ctx in
+            let id = try ctx.param("id")
+            let offset = try ctx.intQuery("offset", 0)
+            let limit = Int(try ctx.intQuery("limit", 1 << 20, max: 8 << 20))
+            let waitMs = try ctx.intQuery("wait_ms", 0, max: 25_000)
+            let w = try s.ws()
+            let deadline = ContinuousClock.now + .milliseconds(waitMs)
+            var c = try await w.readLog(id, offset: offset, limit: max(limit, 1))
+            while c.data.isEmpty && !c.finished && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(200))
+                c = try await w.readLog(id, offset: offset, limit: max(limit, 1))
+            }
+            return .binary(c.data, contentType: "text/plain; charset=utf-8", extraHeaders: [
+                ("X-Macbox-Log-Offset", String(c.offset)),
+                ("X-Macbox-Next-Offset", String(c.nextOffset)),
+                ("X-Macbox-Log-Size", String(c.size)),
+                ("X-Macbox-Job-Status", c.status.rawValue),
+            ])
+        }
+        r.add(.POST, "/v1/jobs/:id/cancel") { ctx in
+            let id = try ctx.param("id")
+            if let w = s.workspaces, await w.job(id) != nil { return .json(try await w.cancel(id)) }
+            _ = try await s.vm.job(id)
+            throw APIError.conflict("invalid_state", "only build jobs can be cancelled")
+        }
+
+        // Workspaces and builds (xcodebuild). See API.md: building runs project code as the daemon user.
+        r.add(.GET, "/v1/workspaces") { _ in .json(WorkspacesList(workspaces: try await s.ws().list())) }
+        r.add(.POST, "/v1/workspaces") { ctx in
+            .json(try await s.ws().create(try ctx.request.decodeJSON(CreateWorkspaceRequest.self)), status: 201)
+        }
+        r.add(.GET, "/v1/workspaces/:id") { ctx in .json(try await s.ws().get(try ctx.param("id"))) }
+        r.add(.DELETE, "/v1/workspaces/:id") { ctx in
+            try await s.ws().delete(try ctx.param("id"))
+            return HTTPResponse(status: 204)
+        }
+        r.add(.POST, "/v1/workspaces/:id/manifest") { ctx in
+            .json(try await s.ws().manifest(try ctx.param("id"), try ctx.request.decodeJSON(ManifestRequest.self)))
+        }
+        r.add(.PUT, "/v1/workspaces/:id/files") { ctx in
+            let media = ctx.request.headers["Content-Type"]?.split(separator: ";").first
+                .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            guard media == "application/x-tar" else {
+                throw APIError(status: 415, code: "unsupported_media_type", message: "upload body must be application/x-tar")
+            }
+            guard !ctx.request.body.isEmpty else { throw APIError.badRequest("empty upload") }
+            return .json(try await s.ws().upload(try ctx.param("id"), tar: ctx.request.body))
+        }
+        r.add(.POST, "/v1/workspaces/:id/build") { ctx in
+            .json(try await s.ws().startBuild(try ctx.param("id"), try ctx.request.decodeJSON(BuildRequest.self)), status: 202)
+        }
+        r.add(.GET, "/v1/workspaces/:id/artifacts") { ctx in
+            .json(ArtifactsList(artifacts: try await s.ws().artifactList(try ctx.param("id"))))
+        }
+        r.add(.GET, "/v1/workspaces/:id/artifacts/:name") { ctx in
+            let a = try await s.ws().artifact(try ctx.param("id"), name: try ctx.param("name"))
+            let offset = try ctx.intQuery("offset", 0)
+            let length = Int(try ctx.intQuery("length", 16 << 20, max: 64 << 20))
+            guard offset <= a.sizeBytes else { throw APIError.badRequest("offset beyond end of artifact") }
+            let data = try FileSlice.read(a.hostPath, offset: offset, length: length)
+            return .binary(data, contentType: "application/octet-stream", extraHeaders: [
+                ("X-Macbox-Offset", String(offset)),
+                ("X-Macbox-Total-Size", String(a.sizeBytes)),
+                ("X-Macbox-Sha256", a.sha256),
+            ])
+        }
 
         // Sessions
         r.add(.GET, "/v1/sessions") { _ in .json(SessionsList(sessions: await s.vm.listSessions())) }
@@ -226,7 +324,14 @@ public enum API {
                                   note: "macOS SLA permits at most 2 additional macOS instances per Mac; see README licensing notes"),
             simulator: .init(simctlAvailable: await s.simctlAvailability.get()),
             permissions: .init(accessibilityTrusted: ax, screenRecordingGranted: screen,
-                               hints: HostInfo.permissionHints(ax: ax, screen: screen)))
+                               hints: HostInfo.permissionHints(ax: ax, screen: screen)),
+            workspaces: await workspacesInfo(s))
+    }
+
+    static func workspacesInfo(_ s: Services) async -> HostInfo.Workspaces? {
+        guard let w = s.workspaces else { return nil }
+        return .init(enabled: true, xcodebuildAvailable: await w.xcodebuildAvailable(),
+                     maxUploadBytes: w.limits.maxUploadBytes, maxConcurrentBuilds: w.limits.maxConcurrentBuilds)
     }
 }
 

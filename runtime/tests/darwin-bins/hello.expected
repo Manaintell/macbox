@@ -1,0 +1,6 @@
+hello from Mach-O on Darling (argc=1)
+snprintf: fmt-42-3.14 (len 11)
+realloc ok: 4095
+threads: counter=400000 retsum=60
+sizeof(pthread_mutex_t)=64 sizeof(long)=8 sizeof(void*)=8
+pid>0: 1

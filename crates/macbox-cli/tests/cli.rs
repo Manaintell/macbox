@@ -15,6 +15,10 @@ fn macbox(dir: &std::path::Path) -> Command {
         .env_remove("MACBOX_VPHONE_CPUS")
         .env_remove("MACBOX_VPHONE_MEMORY_MB")
         .env_remove("OSXCROSS_ROOT")
+        .env_remove("MACBOX_AXCLI")
+        .env_remove("MACBOX_HOST_URL")
+        .env_remove("MACBOX_HOST_TOKEN")
+        .env_remove("MACBOX_HOST_UDID")
         .env_remove("RUST_LOG")
         .timeout(std::time::Duration::from_secs(120));
     c
@@ -291,4 +295,71 @@ fn help_lists_new_subcommands() {
         .assert()
         .success()
         .stdout(predicate::str::contains("--scenario").and(predicate::str::contains("--compare")));
+}
+
+#[test]
+fn help_lists_release_and_machost() {
+    let dir = tempfile::tempdir().unwrap();
+    macbox(dir.path()).arg("--help").assert().success().stdout(
+        predicate::str::contains("release")
+            .and(predicate::str::contains("machost"))
+            .and(predicate::str::contains("--host-url")),
+    );
+    macbox(dir.path())
+        .args(["release", "--help"])
+        .assert()
+        .success()
+        .stdout(
+            predicate::str::contains("--scheme").and(predicate::str::contains("--export-method")),
+        );
+}
+
+#[test]
+fn machost_without_url_or_token_is_config_error() {
+    let dir = tempfile::tempdir().unwrap();
+    macbox(dir.path())
+        .args(["--backend", "machost", "status"])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("--host-url"));
+    macbox(dir.path())
+        .args([
+            "--backend",
+            "machost",
+            "--host-url",
+            "http://127.0.0.1:9",
+            "status",
+        ])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("MACBOX_HOST_TOKEN"));
+    macbox(dir.path())
+        .args([
+            "--host-url",
+            "http://127.0.0.1:9",
+            "release",
+            "--scheme",
+            "A",
+        ])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("MACBOX_HOST_TOKEN"));
+}
+
+#[test]
+fn sim_tap_names_the_accessibility_cli_helper() {
+    let dir = tempfile::tempdir().unwrap();
+    // System dirs only: the helper probe runs `sh` but cannot find accessibility-cli.
+    macbox(dir.path())
+        .env("PATH", "/usr/bin:/bin")
+        .args(["--backend", "sim", "tap", "1", "1"])
+        .assert()
+        .code(3)
+        .stderr(
+            predicate::str::contains("accessibility-cli")
+                .and(predicate::str::contains("MACBOX_AXCLI"))
+                .and(predicate::str::contains(
+                    "bf169cfc76e3ef0d1ea7a0d9875db0bfeb42475f",
+                )),
+        );
 }

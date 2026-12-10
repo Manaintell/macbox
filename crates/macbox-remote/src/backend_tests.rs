@@ -704,7 +704,7 @@ async fn axcli_ui_tree_parses_json() {
     let tree = b.ui_tree().await.unwrap();
     assert_eq!(m.argvs()[2], ax(&["--json"]));
     assert_eq!(tree.count(), 5);
-    assert_eq!(tree.find("increment").unwrap().role, "Button");
+    assert_eq!(tree.find("Increment").unwrap().role, "Button");
     // Non-zero exit surfaces as a process error with stderr.
     m.push(CommandOutput::fail(
         1,

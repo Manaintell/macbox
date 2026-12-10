@@ -1,0 +1,10 @@
+patching file arch/arm64/include/asm/kvm_host.h
+patching file arch/arm64/include/asm/kvm_mmu.h
+patching file arch/arm64/include/uapi/asm/kvm.h
+patching file arch/arm64/kvm/arch_timer.c
+patching file arch/arm64/kvm/arm.c
+patching file arch/arm64/kvm/handle_exit.c
+patching file arch/arm64/kvm/mmu.c
+patching file arch/arm64/kvm/sys_regs.c
+patching file include/uapi/linux/kvm.h
+PATCH_APPLY=0

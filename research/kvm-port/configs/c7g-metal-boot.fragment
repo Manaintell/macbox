@@ -1,0 +1,12 @@
+# For booting a self-built kernel on c7g.metal WITHOUT an initramfs (EBS root is NVMe, network is ENA).
+# arm64 defconfig builds these as modules (=m), so the E2B-built Image cannot mount an EBS root on its
+# own. Either build on the instance from the distro config (preferred, see REPORT.md) or add:
+CONFIG_NVME_CORE=y
+CONFIG_BLK_DEV_NVME=y
+CONFIG_ENA_ETHERNET=y
+CONFIG_EXT4_FS=y
+CONFIG_XFS_FS=y
+CONFIG_SERIAL_8250_CONSOLE=y
+CONFIG_SERIAL_AMBA_PL011_CONSOLE=y
+CONFIG_EFI_STUB=y
+CONFIG_ACPI=y

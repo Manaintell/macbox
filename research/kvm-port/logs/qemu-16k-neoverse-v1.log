@@ -1,0 +1,188 @@
+[    0.000000] Linux version 7.2.11-gbed544bdf93a-dirty (user@e2b.local) (aarch64-linux-gnu-gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #1 SMP PREEMPT Thu Dec 10 13:23:10 UTC 2026
+[    0.000000] CPU features: detected: Address authentication (architected QARMA5 algorithm)
+[    0.000000] CPU features: detected: GICv3 CPU interface
+[    0.000000] CPU features: detected: Virtualization Host Extensions
+[    0.000000] CPU features: detected: Spectre-v4
+[    0.000000] CPU features: detected: Spectre-BHB
+[    0.000000] CPU features: kernel page table isolation forced ON by KASLR
+[    0.000000] CPU features: detected: Kernel page table isolation (KPTI)
+[    0.000000] CPU features: detected: Broken broadcast TLBI completion
+[    0.000000] CPU features: detected: SSBS not fully self-synchronizing
+[    0.129292] CPU features: detected: 32-bit EL0 Support
+[    0.129346] CPU features: detected: Instruction cache invalidation not required for I/D coherence
+[    0.129388] CPU features: detected: Data cache clean to the PoU not required for I/D coherence
+[    0.129457] CPU features: detected: Common not Private translations
+[    0.129492] CPU features: detected: CRC32 instructions
+[    0.129525] CPU features: detected: Data independent timing control (DIT)
+[    0.129575] CPU features: detected: Enhanced Virtualization Traps
+[    0.129724] CPU features: detected: Generic authentication (architected QARMA5 algorithm)
+[    0.129837] CPU features: detected: RCpc load-acquire (LDAPR)
+[    0.129910] CPU features: detected: LSE atomic instructions
+[    0.129956] CPU features: detected: Privileged Access Never
+[    0.130009] CPU features: detected: PMUv3
+[    0.130047] CPU features: detected: RAS Extension Support
+[    0.130127] CPU features: detected: RASv1p1 Extension Support
+[    0.130161] CPU features: detected: Random Number Generator
+[    0.130198] CPU features: detected: Stage-2 Force Write-Back
+[    0.130254] CPU features: detected: XNX
+[    0.130373] CPU features: detected: Speculative Store Bypassing Safe (SSBS)
+[    0.130407] CPU features: detected: Scalable Vector Extension
+[    0.156550] CPU features: detected: ICV_DIR_EL1 trapping
+[    0.156878] CPU features: detected: Hardware dirty bit management on CPU0-1
+[    0.191731] Memory: 1991856K/2097152K available (17408K kernel code, 5282K rwdata, 14272K rodata, 13056K init, 752K bss, 67968K reserved, 32768K cma-reserved)
+[    1.137934] kvm [1]: nv: 570 coarse grained trap handlers
+[    1.145692] kvm [1]: nv: 710 fine grained trap handlers
+[    1.152860] kvm [1]: IPA Size Limit: 48 bits
+[    1.153657] kvm [1]: GICv3: no GICV resource entry
+[    1.154096] kvm [1]: disabling GICv2 emulation
+[    1.155377] kvm [1]: GIC system register CPU interface enabled
+[    1.156327] kvm [1]: vgic interrupt IRQ9
+[    1.157515] kvm [1]: VHE mode initialized successfully
+=== /kvm-exits-test
+capabilities
+  ok   KVM_CAP_ARM_HVC_TO_USER
+  ok   enable HVC_TO_USER
+  ok   KVM_CAP_ARM_IMPDEF_SYSREG_TO_USER
+  ok   enable IMPDEF_SYSREG_TO_USER
+  ok   KVM_CAP_ARM_FAULT_TO_USER
+  ok   enable FAULT_TO_USER
+  ok   KVM_CAP_ARM_TIMER_TO_USER
+  ok   enable TIMER_TO_USER
+  ok   KVM_CAP_ARM_GIC_SYSREG_TO_USER
+  ok   enable GIC_SYSREG_TO_USER
+host page size 16384
+  ok   TIMER_TO_USER refused once a vCPU exists
+HVC
+  ok   exit reason 3 (want 3)
+  ok   immediate 0x1234
+  ok   PC already past the hvc
+IMPLEMENTATION DEFINED register
+  ok   exit reason 44 (want 44)
+  ok   a read
+  ok   Rt = x1
+  ok   S3_6_C15_C1_2 (iss 0x35bc23)
+  ok   PC left at the mrs
+write-protected store
+  ok   unaligned range refused
+  ok   protect 0x18000
+  ok   exit reason 45 (want 45)
+  ok   GVA valid
+  ok   gva 0x18000
+  ok   gpa 0x18000
+  ok   data abort (EC 0x24)
+  ok   memory unchanged
+unprotected store
+  ok   unprotect
+  ok   the guest's store landed
+GIC CPU interface register
+  ok   exit reason 44 (want 44)
+  ok   a read into x5
+  ok   ICC_IAR1_EL1 (iss 0x3030b9)
+  ok   PC left at the mrs
+fetch from outside any memslot
+  ok   exit reason 45 (want 45)
+  ok   instruction abort (EC 0x20)
+  ok   gpa 0x40000
+all checks passed
+=== /kvm-exits-test exit 0
+=== /kvm-port-probe
+A. host
+  info host page size 16384
+  info host MIDR_EL1 0x411fd402 (implementer 0x41 part 0xd40)
+RESULT page_size=16384
+RESULT host_midr=0x411fd402
+  info max IPA size 48 bits
+RESULT max_ipa_bits=48
+  ok   KVM_CAP_ARM_HVC_TO_USER (253)
+  ok   enable HVC_TO_USER
+  ok   KVM_CAP_ARM_IMPDEF_SYSREG_TO_USER (254)
+  ok   enable IMPDEF_SYSREG_TO_USER
+  ok   KVM_CAP_ARM_FAULT_TO_USER (255)
+  ok   enable FAULT_TO_USER
+  ok   KVM_CAP_ARM_TIMER_TO_USER (256)
+  ok   KVM_CAP_ARM_GIC_SYSREG_TO_USER (257)
+  ok   enable GIC_SYSREG_TO_USER
+  ok   KVM_CAP_ARM_APPLE_FAST = 2 (QEMU vphone-kvm needs 2)
+RESULT patched_kernel=yes
+RESULT apple_fast_version=2
+  info PTRAUTH address 1 generic 1
+RESULT kvm_ptrauth=1
+  info KVM_CAP_ARM_WRITABLE_IMP_ID_REGS enabled: 1
+B. guest-visible ID registers
+  info MIDR_EL1          0x00000000411fd402
+RESULT MIDR_EL1=0x411fd402
+  info CTR_EL0           0x00000000b444c004
+RESULT CTR_EL0=0xb444c004
+  info CLIDR_EL1         0x0000000001000004
+RESULT CLIDR_EL1=0x1000004
+  info ID_AA64PFR0_EL1   0x1101000021110112
+RESULT ID_AA64PFR0_EL1=0x1101000021110112
+  info ID_AA64PFR1_EL1   0x0000000000000020
+RESULT ID_AA64PFR1_EL1=0x20
+  info ID_AA64ISAR0_EL1  0x1011111110212120
+RESULT ID_AA64ISAR0_EL1=0x1011111110212120
+  info ID_AA64ISAR1_EL1  0x0111000001211032
+RESULT ID_AA64ISAR1_EL1=0x111000001211032
+  info ID_AA64ISAR2_EL1  0x0000000000000000
+RESULT ID_AA64ISAR2_EL1=0x0
+  info ID_AA64MMFR0_EL1  0x0000000000101125
+RESULT ID_AA64MMFR0_EL1=0x101125
+  info ID_AA64MMFR1_EL1  0x0000000010212122
+RESULT ID_AA64MMFR1_EL1=0x10212122
+  info ID_AA64MMFR2_EL1  0x0220011100001011
+RESULT ID_AA64MMFR2_EL1=0x220011100001011
+  info ISAR1 APA=3 API=0 GPA=1 GPI=0; ISAR2 APA3=0 GPA3=0
+  ok   guest stage-1 16 KiB granule (ID_AA64MMFR0.TGran16=1): iOS uses 16 KiB pages
+RESULT tgran16=1
+  ok   userspace may write CLIDR_EL1 = 0xa200023 (errno 0)
+RESULT clidr_write=0
+  info write MIDR_EL1 = 0x611f0221: errno 0 (needs KVM_CAP_ARM_WRITABLE_IMP_ID_REGS)
+RESULT midr_write=0
+C. hvc immediates
+  ok   hvc #0x1234 -> exit 3 nr 0x1234
+  ok   hvc #0x1340 -> exit 3 nr 0x1340
+  ok   hvc #0xffff -> exit 3 nr 0xffff
+  ok   hvc #0x0 -> exit 3 nr 0x0
+D. IMPDEF sweep at EL1 (CRn 11 and 15, all op1/CRm/op2, read and write)
+  ok   CRn=11: 2048/2048 accesses exited KVM_EXIT_ARM_SYSREG with the right ISS (UNDEF 0, bad ISS 0)
+  ok   CRn=15: 2048/2048 accesses exited KVM_EXIT_ARM_SYSREG with the right ISS (UNDEF 0, bad ISS 0)
+RESULT impdef_c11_trapped=2048/2048
+RESULT impdef_c15_trapped=2048/2048
+RESULT impdef_other_exits=0
+E. IMPDEF accesses from EL0 (patch apple_fast_el0_read assumes UNDEF into EL1's lower-EL vector)
+  info EL0 mrs s3_6_c15_c1_5: exception to EL1 vector slot 8, ESR_EL1 0x2000000 (EC 0x0), ELR 0x105800
+RESULT el0_impdef_0=undef_el1
+  info EL0 mrs s3_4_c11_c0_1: exception to EL1 vector slot 8, ESR_EL1 0x2000000 (EC 0x0), ELR 0x105804
+RESULT el0_impdef_1=undef_el1
+  info EL0 msr s3_6_c15_c1_5: exception to EL1 vector slot 8, ESR_EL1 0x2000000 (EC 0x0), ELR 0x105808
+RESULT el0_impdef_2=undef_el1
+  info EL0 svc #0: exception to EL1 vector slot 8, ESR_EL1 0x56000000 (EC 0x15), ELR 0x105810
+  ok   EL0 svc reaches the lower-EL sync vector (control)
+F. pointer authentication at EL1
+  ok   pacia signed the pointer: 0x8e6b000012345678
+  ok   autia with the right modifier restored it: 0x12345678
+  info autia with a wrong modifier gave 0xf32d000012345678 (no FPAC trap: poisoned pointer)
+RESULT pac=ok
+RESULT pac_fail_mode=poison
+G. KVM_ARM_SET_WRITE_PROTECT
+  ok   a half-page range (0x2000) is refused
+  ok   protect 0x120000 size 0x4000
+H. GICv3 CPU interface without an in-kernel irqchip
+  ok   ICC_IAR1_EL1 read exits (exit 44 iss 0x3030b9)
+  ok   ICC_PMR_EL1 write exits (exit 44 iss 0x3010cc)
+G. write-protected stores
+  ok   store to the protected page exits KVM_EXIT_ARM_FAULT (exit 45 gpa 0x120000)
+  ok   memory unchanged
+  ok   store to the same page again exits too (gpa 0x120000)
+  ok   unprotect
+I. fetch from outside any memslot
+  ok   the unprotected store landed
+  ok   instruction abort exits KVM_EXIT_ARM_FAULT (exit 45 gpa 0x800000)
+RESULT failures=0
+all checks passed
+=== /kvm-port-probe exit 0
+=== INIT DONE
+[   36.789156] Flash device refused suspend due to active operation (state 20)
+[   36.790586] Flash device refused suspend due to active operation (state 20)
+[   36.793076] kvm: exiting hardware virtualization
+[   36.797367] reboot: Power down

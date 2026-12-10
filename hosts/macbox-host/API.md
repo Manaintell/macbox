@@ -16,7 +16,7 @@ This document is the contract for the Rust client. The single source of truth in
 | Bodies | JSON with `Content-Type: application/json` (parameters such as `charset` are allowed). Any other content type gets `415`, and so does a non-empty body with **no** `Content-Type` header. An empty body counts as `{}`, so endpoints whose fields are all optional accept no body. Only `Content-Length` bodies are accepted: `Transfer-Encoding` (chunked) gets `411 length_required`. |
 | Keys | All JSON keys are `snake_case`. Optional fields are left out when unset (not sent as `null`). Unknown request fields are ignored. |
 | Deadlines | A handler that exceeds the deadline gets `504` even when it is blocked in framework callbacks. The underlying operation is cancelled cooperatively and may still complete in the background; re-read the resource to see its final state. |
-| Limits | Request bodies are capped at 1 MiB (`--max-body-bytes`) and checked against `Content-Length` before the body is read: over the cap gets `413`. Headers are capped at 16 KiB and 100 lines: over either gets `431`. The request head must arrive within 10 s (`--head-timeout`, capped at the read timeout) and the whole request within 30 s (`--read-timeout`), or the server answers `408`. Auth and the browser checks run as soon as the head is complete, before the body is read, so an unauthenticated request gets its `401` without the server waiting for or buffering the body. Handlers have 300 s (`--request-timeout`) before `504 timeout`. Every connection beyond 64 concurrent ones gets `503 too_many_connections`, and so does every connection beyond 16 concurrent ones from a single non-loopback IP (`--max-connections-per-peer`). Loopback peers are exempt from the per-IP cap because all local and SSH-tunnelled clients share 127.0.0.1. |
+| Limits | Request bodies are capped at 1 MiB (`--max-body-bytes`), except the two upload routes `PUT /v1/workspaces/:id/files` and `POST /v1/workspaces/:id/manifest`, which are capped at 64 MiB (`--max-upload-bytes`) and get 600 s (`--upload-timeout`) instead of the read timeout once auth has passed. Bodies are checked against `Content-Length` before the body is read: over the cap gets `413`. Headers are capped at 16 KiB and 100 lines: over either gets `431`. The request head must arrive within 10 s (`--head-timeout`, capped at the read timeout) and the whole request within 30 s (`--read-timeout`), or the server answers `408`. Auth and the browser checks run as soon as the head is complete, before the body is read, so an unauthenticated request gets its `401` without the server waiting for or buffering the body. Handlers have 300 s (`--request-timeout`) before `504 timeout`. Every connection beyond 64 concurrent ones gets `503 too_many_connections`, and so does every connection beyond 16 concurrent ones from a single non-loopback IP (`--max-connections-per-peer`). Loopback peers are exempt from the per-IP cap because all local and SSH-tunnelled clients share 127.0.0.1. |
 | `Expect: 100-continue` | Supported. `100 Continue` is sent only when the head passes the limits above and the auth and browser checks. |
 | `HEAD` | Allowed on every `GET` route. It returns the GET headers with no body. |
 | Timestamps | ISO-8601 UTC, e.g. `2026-12-10T10:29:40Z`. |
@@ -53,13 +53,16 @@ Clients must branch on `code` and never on `message`.
 | 409 | `vm_stopped` | The VM stopped or failed (guest shutdown, VM error) while the lifecycle call was in progress. The session keeps the `stopped` or `error` state that the stop produced. |
 | 409 | `activation_failed` | The target app could not be brought to the front, or it lost focus while text was being typed. No input (or no further input) was sent. |
 | 409 | `point_outside_target` | The tap point is not over a visible window of the target app after activating it, for example because another app's window covers it. No click was sent. |
+| 409 | `build_in_progress` | The workspace has a running build; uploads, manifests, deletes and new builds wait for it. |
 | 409 | `already_exists` | The clone destination already exists (internal; should not happen). |
 | 411 | `length_required` | Chunked bodies are not supported. |
 | 413 | `payload_too_large` | The body is over the limit. |
 | 415 | `unsupported_media_type` | The body is not declared as `application/json`, or a non-empty body has no `Content-Type`. |
+| 400 | `invalid_archive` | The upload is not an acceptable tar archive (see *Upload rules*). |
 | 422 | `action_failed` | The AX action is unsupported and there is no click fallback. |
 | 422 | `device_frame_unknown` | The Simulator device screen could not be located: pass `screen_frame`. |
 | 422 | `save_restore_failed` | Virtualization refused to save or restore (`VZErrorSave`/`VZErrorRestore`). |
+| 429 | `build_limit_exceeded` / `workspace_limit_exceeded` | Too many concurrent builds (`--max-concurrent-builds`) or workspaces (`--max-workspaces`). |
 | 429 | `vm_limit_exceeded` | The host already runs its maximum number of macOS VMs (≤ 2). Retry later or stop another session. |
 | 431 | `headers_too_large` | The request headers are over the limit. |
 | 500 | `internal` | Unexpected failure; see the logs for the request id. |
@@ -69,6 +72,7 @@ Clients must branch on `code` and never on `message`.
 | 503 | `simctl_unavailable` | Full Xcode is not installed or not selected. |
 | 503 | `tool_unavailable` | A helper binary could not be executed. |
 | 503 | `clone_unsupported` | The data dir is not on the same APFS volume as the image. |
+| 503 | `workspaces_disabled` | The daemon was started without a workspace manager. |
 | 503 | `disk_full` | No space left on the volume. |
 | 503 | `restore_image_unavailable` / `restore_image_unsupported` | The IPSW lookup failed, or the IPSW is not supported on this host. |
 | 503 | `hardware_model_unsupported` | The image's hardware model cannot run on this host. |
@@ -115,7 +119,8 @@ Host capabilities and permission status.
     "accessibility_trusted": false,
     "screen_recording_granted": false,
     "hints": ["Accessibility not granted: System Settings > Privacy & Security > Accessibility > add the macbox-host binary (...)"]
-  }
+  },
+  "workspaces": {"enabled": true, "xcodebuild_available": false, "max_upload_bytes": 67108864, "max_concurrent_builds": 1}
 }
 ```
 
@@ -123,6 +128,7 @@ Host capabilities and permission status.
 - `active_vms` counts sessions in any state that holds a VM slot (see *Session states*), plus image installs that are running.
 - `simulator.simctl_available` comes from `xcrun --find simctl` and is cached for 60 s.
 - `permissions.hints` is empty when everything is granted.
+- `workspaces.xcodebuild_available` comes from `xcrun --find xcodebuild` (cached 60 s). With only the Command Line Tools it is `false`: `xcrun` exits 72 with `unable to find utility "xcodebuild"` (observed on the build machine, 2026-12-10).
 
 ---
 
@@ -220,9 +226,11 @@ Responses:
  "image_id": "img_…", "error": "only on failure", "created_at": "…", "updated_at": "…"}
 ```
 
-`status` is one of `queued`, `running`, `succeeded`, `failed`. `progress` runs from 0.0 to 1.0 and is sampled every 2 s from `VZMacOSInstaller.progress`.
+Build jobs (`kind: "build"`) also carry `workspace_id`, `phase` (`archive`, `export`, `build`, `collect`, `done`), `exit_code` (of the last xcodebuild run) and, on success, `artifacts` (names).
 
-Jobs live in memory only. After a restart they are gone, and any image that was mid-install is marked `failed`.
+`status` is one of `queued`, `running`, `succeeded`, `failed`. `progress` runs from 0.0 to 1.0. For installs it is sampled every 2 s from `VZMacOSInstaller.progress`; for builds it steps per phase.
+
+Jobs live in memory only. After a restart they are gone, and any image that was mid-install is marked `failed`. Build logs and the latest successful build's artifacts stay on disk with their workspace.
 
 ### `GET /v1/jobs`
 
@@ -231,6 +239,22 @@ Jobs live in memory only. After a restart they are gone, and any image that was 
 ### `GET /v1/jobs/:id`
 
 `200` JobRecord, or `404`.
+
+### `GET /v1/jobs/:id/log`
+
+Build jobs only. Query: `offset` (byte offset, default 0), `limit` (default 1 MiB, max 8 MiB), `wait_ms` (0-25000).
+
+`200 text/plain; charset=utf-8`: the log bytes from `offset`. With `wait_ms`, the server waits up to that long for new bytes unless the job has finished (a long poll). Headers:
+- `X-Macbox-Log-Offset`: the offset of the first byte returned;
+- `X-Macbox-Next-Offset`: pass it as the next `offset`;
+- `X-Macbox-Log-Size`: current size of the log;
+- `X-Macbox-Job-Status`: the job status when the bytes were read. The log is complete once the status is `succeeded` or `failed` and a read returns no bytes.
+
+The log holds xcodebuild's stdout and stderr, plus `[macbox-host]` lines with each command line, the generated exportOptions.plist, exit statuses and artifacts. It is capped at 64 MiB per job. `404` for unknown jobs and install jobs.
+
+### `POST /v1/jobs/:id/cancel`
+
+Cancels a build job: xcodebuild gets SIGTERM, then SIGKILL after 2 s, and the job ends `failed` with `error: "cancelled"`. Returns `200` JobRecord (it may still read `running` for a moment). `409 invalid_state` for install jobs, `404` for unknown ids.
 
 ---
 
@@ -627,6 +651,132 @@ Captures one window with ScreenCaptureKit (`SCScreenshotManager`), at the displa
 - `X-Macbox-Window-Frame: <x>,<y>,<width>,<height>`, the window's frame in screen points, for mapping pixels back to the `screen` space. The scale is `png_width / frame.width`.
 
 For pixel-exact iOS device images, prefer `GET /v1/simulator/devices/:udid/screenshot`.
+
+---
+
+## Workspaces and builds (`xcodebuild`)
+
+A workspace is a source tree uploaded to the host plus its build outputs. The release flow is: create a workspace, send a manifest, upload the files the host is missing as tar archives, start a build job, follow its log, then download the artifacts.
+
+> **Security:** a build runs the project's build phases, scripts, Swift package plugins and macros as the daemon's user. Anyone with the bearer token can therefore execute code on this Mac. Run the daemon as a dedicated user on a dedicated Mac that holds nothing but the signing identity it needs. See docs/RELEASE.md.
+
+These routes need **full Xcode** for the build itself. Without it a build job fails with `xcodebuild_unavailable` (the other routes still work). xcodebuild has never been run against this code: the machine it was written on has only the Command Line Tools.
+
+**WorkspaceRecord**
+```json
+{"id": "ws_…", "name": "MyApp", "src_path": "/…/workspaces/ws_…/src", "state": "idle",
+ "last_job_id": "job_…", "created_at": "…", "updated_at": "…"}
+```
+`state` is `idle` or `building`. `src_path` is the host path of the uploaded tree.
+
+On disk (`<data-dir>/workspaces/<ws_id>/`): `src/` (uploads), `DerivedData/` (shared by the workspace's builds, so rebuilds are incremental), `jobs/<job_id>/` (archive, export and zipped apps of the **latest** build only; earlier ones are deleted when a build starts), `logs/<job_id>.log`, `workspace.json` and `artifacts.json`.
+
+### `GET /v1/workspaces`
+
+`200`: `{"workspaces": [WorkspaceRecord, …]}`
+
+### `POST /v1/workspaces`
+
+Request: `{"name": "MyApp"}` (optional, 1-128 printable characters). `201` WorkspaceRecord, or `429 workspace_limit_exceeded`.
+
+### `GET /v1/workspaces/:id`
+
+`200` WorkspaceRecord, or `404`.
+
+### `DELETE /v1/workspaces/:id`
+
+Deletes the workspace directory. `204`, `404`, or `409 build_in_progress`.
+
+### `POST /v1/workspaces/:id/manifest`
+
+Compares the client's file list with `src/` so that only changed files are uploaded.
+
+Request:
+```json
+{"files": [{"path": "MyApp/AppDelegate.swift", "size": 1234, "sha256": "<64 hex>"}], "delete_stale": true}
+```
+`200`:
+```json
+{"missing": ["MyApp/AppDelegate.swift"], "stale": ["Old.swift"], "deleted": 1, "unchanged": 0}
+```
+- `missing`: paths absent on the host, or whose size or SHA-256 differ. Upload these.
+- `stale`: regular files on the host that are not in the manifest. With `delete_stale: true` they are deleted (`deleted` counts them). Directories are left in place.
+- Paths follow the upload rules below. A file reached through a symlink on the host counts as missing.
+- Host hashes are cached by (size, mtime). The body limit is the upload limit, so large manifests fit.
+
+`400` for bad paths, hashes or duplicates; `409 build_in_progress`.
+
+### `PUT /v1/workspaces/:id/files`
+
+Body: a **plain tar** archive, `Content-Type: application/x-tar`, at most `--max-upload-bytes` (default 64 MiB). Larger trees are sent as several archives; each one is merged into `src/`. Compressed archives (tar.zst or tar.gz) are not accepted. The daemon has no third-party dependencies, and the macOS `bsdtar` on the build machine (`bsdtar 3.5.3 - libarchive 3.7.4 zlib liblzma bz2lib`) has no zstd support.
+
+`200`: `{"files_written": 12, "directories_created": 3, "bytes_written": 48213}`.
+
+**Upload rules.** The whole archive is validated before anything is written:
+- regular files and directories only, in POSIX ustar, pax (`path` records) or GNU long-name (`L`) form;
+- symlinks, hard links, devices and FIFOs get `400 invalid_archive` (the Rust client dereferences symlinks that stay inside the project);
+- absolute paths, `..` components, NUL bytes and backslashes are rejected, and so are header checksum errors, truncation, more than 200 000 entries or more than 8 GiB of content;
+- the permission bits are reduced to `0644`, or `0755` if any execute bit was set.
+
+While writing, every parent directory is checked with `lstat` and must be a real directory, never a symlink. Each file is written to a temp name with `O_NOFOLLOW|O_EXCL` and then renamed into place.
+
+`400 invalid_archive`, `409 build_in_progress`, `413`, `415` for any other content type, `503 disk_full`.
+
+### `POST /v1/workspaces/:id/build`
+
+Starts a build job and returns `202` JobRecord at once. Follow it with `GET /v1/jobs/:id` and `GET /v1/jobs/:id/log`.
+
+Request (only `scheme` and one of `project`/`workspace` are required):
+```json
+{"action": "archive", "project": "MyApp.xcodeproj", "scheme": "MyApp", "configuration": "Release",
+ "platform": "ios", "export_method": "app-store", "team_id": "ABCDE12345", "signing_style": "automatic",
+ "allow_provisioning_updates": true,
+ "authentication_key": {"path": "/Users/macbox/keys/AuthKey_ABC123.p8", "key_id": "ABC123", "issuer_id": "…"},
+ "provisioning_profiles": {"com.example.app": "MyApp AppStore"},
+ "build_settings": {"MARKETING_VERSION": "1.2.0", "CURRENT_PROJECT_VERSION": "42"},
+ "upload_symbols": true, "timeout_seconds": 3600}
+```
+
+The host builds argv lists from these fields; clients cannot pass raw xcodebuild arguments. Values must not start with `-` or contain control characters. `project`/`workspace` must be a real directory inside `src/`. `build_settings` names must match `[A-Z_][A-Z0-9_]*`, at most 64 of them. `team_id` must be 10 upper-case letters or digits. `authentication_key.path` must be an absolute path to an existing `.p8` **on the host**; keys are never uploaded.
+
+`action: "archive"` (default) runs:
+```
+xcrun xcodebuild (-project P | -workspace W) -scheme S -configuration C -destination generic/platform=iOS|macOS
+      -derivedDataPath <ws>/DerivedData -archivePath <job>/App.xcarchive [-allowProvisioningUpdates]
+      [-authenticationKeyPath … -authenticationKeyID … -authenticationKeyIssuerID …]
+      [DEVELOPMENT_TEAM=T] [CODE_SIGN_STYLE=Automatic|Manual] [KEY=VALUE …] archive
+xcrun xcodebuild -exportArchive -archivePath <job>/App.xcarchive -exportPath <job>/export
+      -exportOptionsPlist <job>/ExportOptions.plist [-allowProvisioningUpdates] [auth key flags]
+```
+The generated `ExportOptions.plist` has `method`, `destination: export`, and `teamID`, `signingStyle`, `uploadSymbols` and `provisioningProfiles` when those are given. `export_method` accepts `app-store`, `ad-hoc`, `development`, `enterprise`, `developer-id`, `mac-application`, `validation`, `package`, and the newer names `app-store-connect`, `release-testing`, `debugging`. The default is `app-store`, or `mac-application` for macOS. The plist gets the newer name on Xcode 15.3 or later and the older one before that, depending on the version `xcodebuild -version` reports. The rename comes from Apple forum posts and third-party tooling and was not checked against an installed Xcode.
+
+`action: "build"` runs `xcodebuild … -destination 'generic/platform=iOS Simulator' … build` (or `generic/platform=iOS` with `"simulator": false`, or macOS). Its `.app` products in `DerivedData/Build/Products/<Configuration>-iphonesimulator` become artifacts. Before the build starts, that one Products directory is deleted. An earlier build's `.app` (another scheme, or a renamed target) is therefore never reported as an artifact of this job. Intermediates and other configurations' products are kept, so builds stay incremental. `app_path` points into DerivedData, so the next build of the workspace replaces it. The artifact's `app_path` can then be passed to `POST /v1/simulator/devices/:udid/install`.
+
+The job first runs `xcrun xcodebuild -version` and fails with `xcodebuild_unavailable` if that fails. A failing xcodebuild ends the job with `error: "build_failed: …"`. `timeout_seconds` (60-14400, default 3600) covers the whole job.
+
+Responses: `202` JobRecord; `400`; `404`; `409 build_in_progress`; `429 build_limit_exceeded`.
+
+### `GET /v1/workspaces/:id/artifacts`
+
+The artifacts of the workspace's latest **successful** build.
+
+**ArtifactRecord**
+```json
+{"name": "MyApp.ipa", "size_bytes": 5242880, "kind": "ipa", "sha256": "<64 hex>", "job_id": "job_…",
+ "host_path": "/…/jobs/job_…/export/MyApp.ipa"}
+```
+`kind` is `ipa`, `pkg`, `dmg` or `zip` for files found in the export directory (or the products directory for `build`). It is `app_zip` for an `.app` directory that the host zipped with `/usr/bin/ditto -c -k --keepParent`; those records also carry `app_path`, the unzipped bundle on the host.
+
+`200`: `{"artifacts": [ArtifactRecord, …]}`
+
+### `GET /v1/workspaces/:id/artifacts/:name`
+
+Downloads one artifact in pieces. Query: `offset` (default 0) and `length` (default 16 MiB, max 64 MiB). `200 application/octet-stream` with:
+- `X-Macbox-Offset`;
+- `X-Macbox-Total-Size`;
+- `X-Macbox-Sha256`, the hash of the whole file, so the client can verify what it reassembled.
+
+`:name` must be a single file name (letters, digits, space, `.`, `_`, `-`). Responses: `404` for unknown names, `400` for an offset past the end.
 
 ---
 

@@ -1,0 +1,28 @@
+O_CREAT=0x200 O_EXCL=0x800 O_TRUNC=0x400 O_APPEND=0x8 sizeof(struct stat)=144
+ok   mkdir
+ok   open(O_CREAT|O_EXCL)
+ok   write 13 bytes
+ok   close
+ok   second O_EXCL open fails with EEXIST (errno=17)
+ok   stat
+ok   st_size == 13 (got 13)
+ok   S_ISREG
+ok   mode 0644 (got 0644)
+ok   st_nlink == 1 (got 1)
+ok   mtime is recent
+ok   read back content
+ok   fstat matches stat
+ok   lseek+read
+ok   O_APPEND write
+ok   size after append == 20 (got 20)
+ok   O_TRUNC empties file
+ok   missing file -> ENOENT (errno=2: No such file or directory)
+ok   S_ISDIR on directory
+ok   access R_OK|W_OK
+ok   opendir
+ok   readdir finds a.txt as DT_REG (found=2)
+ok   unlink
+ok   stat after unlink -> ENOENT
+ok   rmdir
+ok   rmdir again -> ENOENT
+FILES OK (0 failures)

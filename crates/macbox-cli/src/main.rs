@@ -12,6 +12,7 @@ mod cli;
 mod commands;
 mod exit;
 mod publish;
+mod release;
 mod serve;
 mod view;
 

@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# mac-cc -- compile C / Objective-C for macOS (Mach-O) on Linux, Apple-file-free.
+# SPDX-License-Identifier: MIT OR Apache-2.0
+#
+# Wraps the distro clang (e.g. Ubuntu clang-18) with:
+#   * --target=<arch>-apple-macos<min>        (default x86_64, macOS 11.0)
+#   * -nostdlibinc -isystem <macbox sdk>/include   (clean-room headers, no Apple SDK)
+#   * -fuse-ld=lld via ld64.lld (found under /usr/lib/llvm-*/bin if not on PATH)
+#   * links directly against Darling's real dylibs / frameworks:
+#       -Wl,-syslibroot,<darling root> -L<root>/usr/lib -F<root>/System/Library/Frameworks
+#     (syslibroot lets lld resolve libSystem's re-exported /usr/lib/system/*.dylib)
+#
+# The output runs under Darling:  darling shell /Volumes/SystemRoot/abs/path/to/binary
+#
+# Usage: mac-cc [clang args...]        e.g. mac-cc -O2 -o hello hello.c
+#        mac-cc -fobjc-arc -framework AppKit -o app app.m
+#        mac-cc --print-config
+#
+# Environment overrides:
+#   MACBOX_CLANG        clang driver (default: clang-18, then clang)
+#   MACBOX_LD64         path to ld64.lld
+#   MACBOX_DARLING_ROOT Darling's Darwin root (default /usr/libexec/darling)
+#   MACBOX_SDK          macbox SDK dir (default: <this script>/../sdk)
+#   MACBOX_ARCH         x86_64 (default) | arm64 (untested: Darling arm64 is immature)
+#   MACBOX_MACOS_MIN    deployment target (default 11.0, matching Darling's libSystem LC_BUILD_VERSION)
+#   MACBOX_CC_VERBOSE=1 print the final clang command line to stderr
+#
+# Test-build marker: every link adds a Mach-O section __TEXT,__macbox_test whose
+# contents are exactly the 21 bytes "MacboxTestBuild=true\n" (from
+# <sdk>/share/macbox_test_build.txt). Binaries linked against Darling's dylibs are
+# never shippable; publish tooling must refuse any Mach-O carrying this section.
+# It cannot be turned off. See runtime/sdk/README.md.
+set -euo pipefail
+
+self_dir="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+SDK="${MACBOX_SDK:-$(cd "$self_dir/../sdk" 2>/dev/null && pwd || echo "$self_dir/../sdk")}"
+DROOT="${MACBOX_DARLING_ROOT:-/usr/libexec/darling}"
+ARCH="${MACBOX_ARCH:-x86_64}"
+MIN="${MACBOX_MACOS_MIN:-11.0}"
+
+die() { echo "mac-cc: error: $*" >&2; exit 2; }
+
+find_clang() {
+  if [[ -n "${MACBOX_CLANG:-}" ]]; then echo "$MACBOX_CLANG"; return; fi
+  local c
+  for c in clang-18 clang-19 clang-20 clang-17 clang; do
+    if command -v "$c" >/dev/null 2>&1; then command -v "$c"; return; fi
+  done
+  for c in /usr/lib/llvm-*/bin/clang; do [[ -x "$c" ]] && { echo "$c"; return; }; done
+  die "no clang found (apt-get install clang-18 lld-18)"
+}
+
+find_ld64() {
+  if [[ -n "${MACBOX_LD64:-}" ]]; then echo "$MACBOX_LD64"; return; fi
+  if command -v ld64.lld >/dev/null 2>&1; then command -v ld64.lld; return; fi
+  local c
+  for c in /usr/lib/llvm-18/bin/ld64.lld /usr/lib/llvm-*/bin/ld64.lld; do
+    [[ -x "$c" ]] && { echo "$c"; return; }
+  done
+  die "ld64.lld not found (apt-get install lld-18; it lives in /usr/lib/llvm-18/bin)"
+}
+
+CLANG="$(find_clang)"
+LD64="$(find_ld64)"
+
+if [[ "${1:-}" == "--print-config" ]]; then
+  printf 'clang=%s\nld64=%s\nsdk=%s\ndarling_root=%s\ntarget=%s-apple-macos%s\n' \
+    "$CLANG" "$LD64" "$SDK" "$DROOT" "$ARCH" "$MIN"
+  exit 0
+fi
+
+[[ -d "$SDK/include" ]] || die "SDK headers not found at $SDK/include"
+MARKER="$SDK/share/macbox_test_build.txt"
+[[ -f "$MARKER" ]] || die "test-build marker file missing: $MARKER"
+
+# Decide whether this invocation links, and whether there is Objective-C input.
+# -lobjc is added on every link, because objects compiled earlier with
+# `mac-cc -c x.m` need it too. For pure C programs it only adds a load command
+# for /usr/lib/libobjc.A.dylib, which Darling always has.
+link=1
+for a in "$@"; do
+  case "$a" in
+    -c|-S|-E|-M|-MM|-fsyntax-only|--version|-###|--help|-print-*) link=0 ;;
+  esac
+done
+
+args=(
+  "--target=${ARCH}-apple-macos${MIN}"
+  -nostdlibinc
+  -isystem "$SDK/include"
+  -Wno-unused-command-line-argument
+)
+if (( link )); then
+  # clang picks the Mach-O lld flavour ("ld64.lld") itself for -fuse-ld=lld; -B
+  # makes the llvm-18 bin dir searchable when ld64.lld is not on PATH. clang then
+  # passes "-platform_version macos <min> <min>" which lld requires.
+  args+=(
+    -fuse-ld=lld -B "$(dirname "$LD64")"
+    "-Wl,-syslibroot,$DROOT"
+    -L "$DROOT/usr/lib"
+    -F "$DROOT/System/Library/Frameworks"
+    -lobjc
+    "-Wl,-sectcreate,__TEXT,__macbox_test,$MARKER"
+  )
+  # clang's Darwin driver adds -lSystem and "-platform_version macos <min> <min>"
+  # itself (verified with MACBOX_CC_VERBOSE / -### and llvm-otool -l).
+fi
+
+if [[ "${MACBOX_CC_VERBOSE:-0}" == 1 ]]; then
+  printf 'mac-cc: %q' "$CLANG" >&2; printf ' %q' "${args[@]}" "$@" >&2; echo >&2
+fi
+exec "$CLANG" "${args[@]}" "$@"

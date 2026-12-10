@@ -1,0 +1,43 @@
+SIZECHECK=0
+	.global	SZ_kvm_run
+	.global	SZ_write_protect
+	.global	SZ_pt_slot
+	.global	SZ_pt_header
+	.global	SZ_sync_padding
+	.global	SZ_apple_fast_end
+	.global	SZ_apple_fast
+	.global	SZ_sync_regs
+	.data
+--
+	.type	SZ_kvm_run, %object
+	.size	SZ_kvm_run, 8
+SZ_kvm_run:
+	.xword	2352
+	.type	SZ_write_protect, %object
+	.size	SZ_write_protect, 8
+SZ_write_protect:
+	.xword	32
+	.type	SZ_pt_slot, %object
+	.size	SZ_pt_slot, 8
+SZ_pt_slot:
+	.xword	128
+	.type	SZ_pt_header, %object
+	.size	SZ_pt_header, 8
+SZ_pt_header:
+	.xword	4112
+	.type	SZ_sync_padding, %object
+	.size	SZ_sync_padding, 8
+SZ_sync_padding:
+	.xword	2048
+	.type	SZ_apple_fast_end, %object
+	.size	SZ_apple_fast_end, 8
+SZ_apple_fast_end:
+	.xword	2032
+	.type	SZ_apple_fast, %object
+	.size	SZ_apple_fast, 8
+SZ_apple_fast:
+	.xword	1968
+	.type	SZ_sync_regs, %object
+	.size	SZ_sync_regs, 8
+SZ_sync_regs:
+	.xword	8

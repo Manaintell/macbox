@@ -1,0 +1,18 @@
+string: Hello, Darling len=14 upper=HELLO, DARLING
+hasPrefix=1 hasSuffix=1 range.loc=7
+split count=3 joined=a+b+c
+mutable: mut-7-x int=123
+array: count=3 first=1 last=3 sum=6
+mutable array: 1,4,9,16
+block enumerate sum=30 double=2.50 bool=1
+dict: count=3 two=2 keys=one,three,two
+mutable dict: count=1 k2=w missing=nil
+person: Ada is 36 class=Person
+arc: deallocs=1 weak=nil
+notification: MacboxNote value=99
+timer tick 1
+timer tick 2
+timer tick 3
+runloop: ticks=3
+processInfo: args=1 pid_ok=1
+done

@@ -27,6 +27,7 @@ macbox-darling.workspace = true
 macbox-server.workspace = true
 macbox-stream.workspace = true
 macbox-publish.workspace = true
+macbox-hostclient.workspace = true
 anyhow.workspace = true
 axum.workspace = true
 clap.workspace = true

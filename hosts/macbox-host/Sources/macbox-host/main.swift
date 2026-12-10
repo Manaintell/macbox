@@ -40,6 +40,11 @@ do {
 } catch {
     fatal("auth setup failed: \(error)")
 }
+// The token now lives only in `auth`; drop it from the process environment so no child
+// (xcodebuild, build scripts, package plugins) can inherit it. ChildEnvironment also
+// filters MACBOX_HOST_* for every spawned process.
+unsetenv("MACBOX_HOST_TOKEN")
+unsetenv("MACBOX_HOST_TOKEN_FILE")
 
 if !config.isLoopback {
     logger.warn("listening on a non-loopback address without TLS; front it with a TLS proxy, SSH tunnel or private network",
@@ -55,15 +60,28 @@ do {
     fatal("cannot open data dir \(config.dataDir): \(error)")
 }
 
-let services = Services(vm: vm, simctl: Simctl(), ui: UIController(), vzSupported: backend.isSupported)
+let workspaces: WorkspaceManager
+do {
+    workspaces = try WorkspaceManager(dataDir: URL(fileURLWithPath: config.dataDir, isDirectory: true),
+                                      limits: WorkspaceLimits(maxUploadBytes: config.maxUploadBytes,
+                                                              maxWorkspaces: config.maxWorkspaces,
+                                                              maxConcurrentBuilds: config.maxConcurrentBuilds),
+                                      logger: logger)
+} catch {
+    fatal("cannot open workspaces dir under \(config.dataDir): \(error)")
+}
+
+let services = Services(vm: vm, simctl: Simctl(), ui: UIController(), vzSupported: backend.isSupported,
+                        workspaces: workspaces)
 let app = HTTPApp(router: API.router(services), auth: auth, logger: logger,
                   handlerTimeout: .seconds(config.requestTimeoutSeconds))
 let server = HTTPServer(
     config: ServerConfig(host: config.host, port: config.port,
-                         limits: HTTPLimits(maxBodyBytes: config.maxBodyBytes),
+                         limits: HTTPLimits(maxBodyBytes: config.maxBodyBytes, maxUploadBytes: config.maxUploadBytes),
                          readTimeout: .seconds(config.readTimeoutSeconds),
                          headTimeout: .seconds(config.headTimeoutSeconds),
-                         maxConnectionsPerPeer: config.maxConnectionsPerPeer),
+                         maxConnectionsPerPeer: config.maxConnectionsPerPeer,
+                         uploadReadTimeout: .seconds(config.uploadTimeoutSeconds)),
     app: app, logger: logger)
 
 // Graceful shutdown: stop accepting, drain in-flight requests (10 s), power off VMs,
@@ -74,6 +92,7 @@ trap.install([SIGTERM, SIGINT], onFirst: { sig in
     logger.info("shutdown requested", ["signal": .int(Int(sig))])
     Task.detached {
         await server.shutdown(grace: .seconds(10))
+        await workspaces.shutdownAll()
         await vm.shutdownAll()
         logger.info("stopped")
         exit(0)

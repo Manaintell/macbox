@@ -1,0 +1,10 @@
+checking file arch/arm64/include/asm/kvm_host.h
+checking file arch/arm64/include/asm/kvm_mmu.h
+checking file arch/arm64/include/uapi/asm/kvm.h
+checking file arch/arm64/kvm/arch_timer.c
+checking file arch/arm64/kvm/arm.c
+checking file arch/arm64/kvm/handle_exit.c
+checking file arch/arm64/kvm/mmu.c
+checking file arch/arm64/kvm/sys_regs.c
+checking file include/uapi/linux/kvm.h
+PATCH_DRYRUN=0

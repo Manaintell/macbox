@@ -23,7 +23,8 @@ use serde_json::{json, Value};
 
 use crate::cli::{BackendKind, BuildArgs, Cli, Command, ConfigCmd, SnapshotCmd};
 use crate::exit;
-use crate::{bench, caps, publish, serve, view};
+use crate::{bench, caps, publish, release, serve, view};
+use macbox_hostclient::MacHostBackend;
 
 /// What a successful command prints, and its exit code.
 #[derive(Debug)]
@@ -76,6 +77,7 @@ enum Device {
     Sim(Arc<SimctlBackend>),
     Electron(Arc<ElectronBackend>),
     Darling(Arc<DarlingBackend>),
+    MacHost(Arc<MacHostBackend>),
 }
 
 impl Device {
@@ -85,6 +87,7 @@ impl Device {
             Device::Sim(b) => b.clone(),
             Device::Electron(b) => b.clone(),
             Device::Darling(b) => b.clone(),
+            Device::MacHost(b) => b.clone(),
         }
     }
 }
@@ -97,7 +100,11 @@ pub fn load_config(path: Option<&Path>) -> macbox_core::Result<MacboxConfig> {
     }
 }
 
-fn make_device(kind: BackendKind, cfg: &MacboxConfig) -> macbox_core::Result<Device> {
+fn make_device(
+    kind: BackendKind,
+    cfg: &MacboxConfig,
+    host: &release::HostOpts,
+) -> macbox_core::Result<Device> {
     Ok(match kind {
         BackendKind::Vphone => Device::Vphone(Arc::new(VphoneBackend::new(cfg.vphone.clone()))),
         BackendKind::Sim => {
@@ -108,6 +115,7 @@ fn make_device(kind: BackendKind, cfg: &MacboxConfig) -> macbox_core::Result<Dev
             ElectronBackendConfig::default(),
         ))),
         BackendKind::Darling => Device::Darling(Arc::new(DarlingBackend::new(darling_config()))),
+        BackendKind::Machost => Device::MacHost(Arc::new(release::machost_backend(host)?)),
     })
 }
 
@@ -160,7 +168,12 @@ fn electron_one_shot_error(cmd: &Command) -> Option<Error> {
 pub async fn run(cli: Cli) -> anyhow::Result<Outcome> {
     let config_path = cli.config.clone();
     let cfg = || load_config(config_path.as_deref());
-    let device = |cfg: &MacboxConfig| make_device(cli.backend, cfg);
+    let host = release::HostOpts {
+        url: cli.host_url.clone(),
+        udid: cli.host_udid.clone(),
+        window_title: cli.host_window_title.clone(),
+    };
+    let device = |cfg: &MacboxConfig| make_device(cli.backend, cfg, &host);
 
     let out = match cli.command {
         Command::Config(ConfigCmd::Init { output, force }) => {
@@ -216,6 +229,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<Outcome> {
         }
         Command::Serve(args) => serve::serve(config_path.as_deref(), &args, cli.json).await?,
         Command::Publish(args) => publish::run(&args).await?,
+        Command::Release(args) => release::run(&args, &host).await?,
         Command::Build(args) => build(&cfg()?, args).await?,
         Command::Sign { path, platform } => {
             let cfg = cfg()?;
@@ -797,7 +811,8 @@ async fn device_command(b: &dyn DeviceBackend, cmd: Command) -> anyhow::Result<O
         | Command::Bench(_)
         | Command::View(_)
         | Command::Serve(_)
-        | Command::Publish(_) => {
+        | Command::Publish(_)
+        | Command::Release(_) => {
             return Err(anyhow::anyhow!("internal error: not a device command"))
         }
     })
@@ -1361,19 +1376,19 @@ mod tests {
     #[test]
     fn sim_ssh_without_host_is_config_error() {
         let cfg = MacboxConfig::default();
-        assert!(make_device(BackendKind::SimSsh, &cfg).is_err());
-        assert!(make_device(BackendKind::Sim, &cfg).is_ok());
+        assert!(make_device(BackendKind::SimSsh, &cfg, &release::HostOpts::default()).is_err());
+        assert!(make_device(BackendKind::Sim, &cfg, &release::HostOpts::default()).is_ok());
         assert!(matches!(
-            make_device(BackendKind::Vphone, &cfg),
+            make_device(BackendKind::Vphone, &cfg, &release::HostOpts::default()),
             Ok(Device::Vphone(_))
         ));
         // Constructing the electron backend spawns nothing.
         assert!(matches!(
-            make_device(BackendKind::Electron, &cfg),
+            make_device(BackendKind::Electron, &cfg, &release::HostOpts::default()),
             Ok(Device::Electron(_))
         ));
         // Nor does constructing the darling backend; it runs in detached-session mode.
-        match make_device(BackendKind::Darling, &cfg) {
+        match make_device(BackendKind::Darling, &cfg, &release::HostOpts::default()) {
             Ok(Device::Darling(b)) => {
                 assert_eq!(b.name(), "darling");
                 assert!(b.config().state_dir.is_some());

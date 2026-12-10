@@ -274,10 +274,18 @@ impl UiTarget {
         UiTarget::Simulator { window_title: None }
     }
     pub fn app(bundle_id: impl Into<String>) -> Self {
-        UiTarget::App { bundle_id: Some(bundle_id.into()), pid: None, window_title: None }
+        UiTarget::App {
+            bundle_id: Some(bundle_id.into()),
+            pid: None,
+            window_title: None,
+        }
     }
     pub fn pid(pid: i64) -> Self {
-        UiTarget::App { bundle_id: None, pid: Some(pid), window_title: None }
+        UiTarget::App {
+            bundle_id: None,
+            pid: Some(pid),
+            window_title: None,
+        }
     }
 }
 
@@ -536,18 +544,31 @@ mod tests {
 
     #[test]
     fn target_wire_format() {
-        assert_eq!(serde_json::to_string(&UiTarget::simulator()).unwrap(), r#"{"kind":"simulator"}"#);
+        assert_eq!(
+            serde_json::to_string(&UiTarget::simulator()).unwrap(),
+            r#"{"kind":"simulator"}"#
+        );
         assert_eq!(
             serde_json::to_string(&UiTarget::app("com.apple.TextEdit")).unwrap(),
             r#"{"kind":"app","bundle_id":"com.apple.TextEdit"}"#
         );
-        assert_eq!(serde_json::to_string(&UiTarget::pid(42)).unwrap(), r#"{"kind":"app","pid":42}"#);
+        assert_eq!(
+            serde_json::to_string(&UiTarget::pid(42)).unwrap(),
+            r#"{"kind":"app","pid":42}"#
+        );
     }
 
     #[test]
     fn build_request_omits_unset_fields() {
-        let b = BuildRequest { scheme: "App".into(), project: Some("App.xcodeproj".into()), ..Default::default() };
-        assert_eq!(serde_json::to_string(&b).unwrap(), r#"{"project":"App.xcodeproj","scheme":"App"}"#);
+        let b = BuildRequest {
+            scheme: "App".into(),
+            project: Some("App.xcodeproj".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            serde_json::to_string(&b).unwrap(),
+            r#"{"project":"App.xcodeproj","scheme":"App"}"#
+        );
     }
 
     #[test]

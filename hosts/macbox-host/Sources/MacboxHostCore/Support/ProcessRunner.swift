@@ -15,6 +15,18 @@ public struct ProcessResult: Sendable, Equatable {
     public var stderrString: String { String(decoding: stderr, as: UTF8.self) }
 }
 
+/// The environment handed to every child process (simctl, xcodebuild and everything a build
+/// runs: script phases, package plugins, macros). The daemon's own secrets never reach them:
+/// every `MACBOX_HOST_*` variable (the bearer token, its file path and daemon settings) is
+/// removed. main.swift also unsets the token variables once they are loaded.
+public enum ChildEnvironment {
+    public static let strippedPrefix = "MACBOX_HOST_"
+
+    public static func sanitized(_ env: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
+        env.filter { !$0.key.hasPrefix(strippedPrefix) }
+    }
+}
+
 /// Abstraction over subprocess execution so simctl logic is unit-testable with fakes.
 public protocol ProcessRunning: Sendable {
     /// Runs `executable` with an argv array (never a shell string). Throws `APIError.timeout`
@@ -35,6 +47,7 @@ public struct SystemProcessRunner: ProcessRunning {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.standardInput = FileHandle.nullDevice
+        process.environment = ChildEnvironment.sanitized()
         let outPipe = Pipe(), errPipe = Pipe()
         process.standardOutput = outPipe
         process.standardError = errPipe

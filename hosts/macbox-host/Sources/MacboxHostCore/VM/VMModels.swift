@@ -127,12 +127,19 @@ public struct JobRecord: Codable, Sendable, Equatable {
     /// 0.0 ... 1.0
     public var progress: Double
     public var imageId: String?
+    /// Build jobs (`kind: "build"`): the workspace, current phase, last exit code and the
+    /// artifact names produced (see API.md "Workspaces and builds").
+    public var workspaceId: String?
+    public var phase: String?
+    public var exitCode: Int?
+    public var artifacts: [String]?
     public var error: String?
     public var createdAt: Date
     public var updatedAt: Date
 
     public init(id: String, kind: String, status: JobStatus = .queued, progress: Double = 0, imageId: String? = nil,
-                error: String? = nil, createdAt: Date = Date(), updatedAt: Date = Date()) {
+                workspaceId: String? = nil, error: String? = nil, createdAt: Date = Date(), updatedAt: Date = Date()) {
+        self.workspaceId = workspaceId
         self.id = id
         self.kind = kind
         self.status = status

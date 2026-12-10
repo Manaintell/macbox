@@ -1,0 +1,271 @@
++ echo '--- TIDCP in guest HCR flags'
+--- TIDCP in guest HCR flags
++ grep -n HCR_TIDCP arch/arm64/include/asm/kvm_arm.h
+58:#define HCR_TIDCP	__HCR(TIDCP)
+102:			 HCR_AMO | HCR_SWIO | HCR_TIDCP | HCR_RW | HCR_TLOR | \
++ echo '--- reset_clidr / set_clidr'
+--- reset_clidr / set_clidr
++ grep -n -A45 '^static u64 reset_clidr' arch/arm64/kvm/sys_regs.c
++ head -60
+2510:static u64 reset_clidr(struct kvm_vcpu *vcpu, const struct sys_reg_desc *r)
+2511-{
+2512-	u64 ctr_el0 = read_sanitised_ftr_reg(SYS_CTR_EL0);
+2513-	u64 clidr;
+2514-	u8 loc;
+2515-
+2516-	if ((ctr_el0 & CTR_EL0_IDC)) {
+2517-		/*
+2518-		 * Data cache clean to the PoU is not required so LoUU and LoUIS
+2519-		 * will not be set and a unified cache, which will be marked as
+2520-		 * LoC, will be added.
+2521-		 *
+2522-		 * If not DIC, let the unified cache L2 so that an instruction
+2523-		 * cache can be added as L1 later.
+2524-		 */
+2525-		loc = (ctr_el0 & CTR_EL0_DIC) ? 1 : 2;
+2526-		clidr = CACHE_TYPE_UNIFIED << CLIDR_CTYPE_SHIFT(loc);
+2527-	} else {
+2528-		/*
+2529-		 * Data cache clean to the PoU is required so let L1 have a data
+2530-		 * cache and mark it as LoUU and LoUIS. As L1 has a data cache,
+2531-		 * it can be marked as LoC too.
+2532-		 */
+2533-		loc = 1;
+2534-		clidr = 1 << CLIDR_LOUU_SHIFT;
+2535-		clidr |= 1 << CLIDR_LOUIS_SHIFT;
+2536-		clidr |= CACHE_TYPE_DATA << CLIDR_CTYPE_SHIFT(1);
+2537-	}
+2538-
+2539-	/*
+2540-	 * Instruction cache invalidation to the PoU is required so let L1 have
+2541-	 * an instruction cache. If L1 already has a data cache, it will be
+2542-	 * CACHE_TYPE_SEPARATE.
+2543-	 */
+2544-	if (!(ctr_el0 & CTR_EL0_DIC))
+2545-		clidr |= CACHE_TYPE_INST << CLIDR_CTYPE_SHIFT(1);
+2546-
+2547-	clidr |= loc << CLIDR_LOC_SHIFT;
+2548-
+2549-	/*
+2550-	 * Add tag cache unified to data cache. Allocation tags and data are
+2551-	 * unified in a cache line so that it looks valid even if there is only
+2552-	 * one cache line.
+2553-	 */
+2554-	if (kvm_has_mte(vcpu->kvm))
+2555-		clidr |= 2ULL << CLIDR_TTYPE_SHIFT(loc);
++ grep -n -A25 '^static int set_clidr' arch/arm64/kvm/sys_regs.c
++ head -30
+2562:static int set_clidr(struct kvm_vcpu *vcpu, const struct sys_reg_desc *rd,
+2563-		      u64 val)
+2564-{
+2565-	u64 ctr_el0 = read_sanitised_ftr_reg(SYS_CTR_EL0);
+2566-	u64 idc = !CLIDR_LOC(val) || (!CLIDR_LOUIS(val) && !CLIDR_LOUU(val));
+2567-
+2568-	if ((val & CLIDR_EL1_RES0) || (!(ctr_el0 & CTR_EL0_IDC) && idc))
+2569-		return -EINVAL;
+2570-
+2571-	__vcpu_assign_sys_reg(vcpu, rd->reg, val);
+2572-
+2573-	return 0;
+2574-}
+2575-
+2576-static bool access_csselr(struct kvm_vcpu *vcpu, struct sys_reg_params *p,
+2577-			  const struct sys_reg_desc *r)
+2578-{
+2579-	int reg = r->reg;
+2580-
+2581-	if (p->is_write)
+2582-		vcpu_write_sys_reg(vcpu, p->regval, reg);
+2583-	else
+2584-		p->regval = vcpu_read_sys_reg(vcpu, reg);
+2585-	return true;
+2586-}
+2587-
++ echo '--- FWB'
+--- FWB
++ grep -n -B2 -A8 'Stage-2 Force Write-Back' arch/arm64/kernel/cpufeature.c
+2847-	},
+2848-	{
+2849:		.desc = "Stage-2 Force Write-Back",
+2850-		.type = ARM64_CPUCAP_SYSTEM_FEATURE,
+2851-		.capability = ARM64_HAS_STAGE2_FWB,
+2852-		.matches = has_cpuid_feature,
+2853-		ARM64_CPUID_FIELDS(ID_AA64MMFR2_EL1, FWB, IMP)
+2854-	},
+2855-	{
+2856-		.desc = "ARMv8.4 Translation Table Level",
+2857-		.type = ARM64_CPUCAP_SYSTEM_FEATURE,
++ grep -n 'stage2_has_fwb\|KVM_PGTABLE_S2_NOFWB\|ARM64_HAS_STAGE2_FWB' arch/arm64/kvm/hyp/pgtable.c
++ head
+891:	return system_supports_tlb_range() && cpus_have_final_cap(ARM64_HAS_STAGE2_FWB);
+1178:		need_flush = !cpus_have_final_cap(ARM64_HAS_STAGE2_FWB);
+1412:	if (cpus_have_final_cap(ARM64_HAS_STAGE2_FWB))
++ echo '--- writable MIDR / impl id regs'
+--- writable MIDR / impl id regs
++ grep -n WRITABLE_IMP_ID_REGS -r arch/arm64/kvm include/uapi/linux/kvm.h
++ head
+arch/arm64/kvm/hyp/include/hyp/sysreg-sr.h:54:	      test_bit(KVM_ARCH_FLAG_WRITABLE_IMP_ID_REGS, &kvm->arch.flags)))
+arch/arm64/kvm/hyp/nvhe/pkvm.c:369:		if (test_bit(KVM_ARCH_FLAG_WRITABLE_IMP_ID_REGS, &host_arch_flags))
+arch/arm64/kvm/arm.c:193:	case KVM_CAP_ARM_WRITABLE_IMP_ID_REGS:
+arch/arm64/kvm/arm.c:197:			set_bit(KVM_ARCH_FLAG_WRITABLE_IMP_ID_REGS, &kvm->arch.flags);
+arch/arm64/kvm/arm.c:448:	case KVM_CAP_ARM_WRITABLE_IMP_ID_REGS:
+arch/arm64/kvm/sys_regs.c:3090:	if (test_bit(KVM_ARCH_FLAG_WRITABLE_IMP_ID_REGS, &vcpu->kvm->arch.flags))
+arch/arm64/kvm/sys_regs.c:3149:	if (!test_bit(KVM_ARCH_FLAG_WRITABLE_IMP_ID_REGS, &kvm->arch.flags))
+include/uapi/linux/kvm.h:1003:#define KVM_CAP_ARM_WRITABLE_IMP_ID_REGS 239
++ echo '--- __kvm_translate_va'
+--- __kvm_translate_va
++ head -5
+arch/arm64/include/asm/kvm_nested.h:420:int __kvm_translate_va(struct kvm_vcpu *vcpu, struct s1_walk_info *wi,
+arch/arm64/kvm/at.c:1664:int __kvm_translate_va(struct kvm_vcpu *vcpu, struct s1_walk_info *wi,
++ echo '--- caps near top'
+--- caps near top
++ grep -n '#define KVM_CAP_' include/uapi/linux/kvm.h
++ tail -10
+1010:#define KVM_CAP_S390_USER_OPEREXEC 246
+1011:#define KVM_CAP_S390_KEYOP 247
+1012:#define KVM_CAP_S390_VSIE_ESAMODE 248
+1013:#define KVM_CAP_S390_HPAGE_2G 249
+1014:#define KVM_CAP_ARM_HVC_TO_USER 253
+1015:#define KVM_CAP_ARM_IMPDEF_SYSREG_TO_USER 254
+1016:#define KVM_CAP_ARM_FAULT_TO_USER 255
+1017:#define KVM_CAP_ARM_TIMER_TO_USER 256
+1018:#define KVM_CAP_ARM_GIC_SYSREG_TO_USER 257
+1019:#define KVM_CAP_ARM_APPLE_FAST 258
++ echo '--- SYNC_REGS padding'
+--- SYNC_REGS padding
++ grep -n -B2 -A6 SYNC_REGS_SIZE_BYTES include/uapi/linux/kvm.h
++ head -20
+519-	 * of the union that holds sync regs.
+520-	 */
+521:	#define SYNC_REGS_SIZE_BYTES 2048
+522-	/*
+523-	 * shared registers between kvm and userspace.
+524-	 * kvm_valid_regs specifies the register classes set by the host
+525-	 * kvm_dirty_regs specified the register classes dirtied by userspace
+526-	 * struct kvm_sync_regs is architecture specific, as well as the
+527-	 * bits for kvm_valid_regs and kvm_dirty_regs
+--
+531-	union {
+532-		struct kvm_sync_regs regs;
+533:		char padding[SYNC_REGS_SIZE_BYTES];
+534-	} s;
+535-};
+536-
+537-/* for KVM_REGISTER_COALESCED_MMIO / KVM_UNREGISTER_COALESCED_MMIO */
+538-
+539-struct kvm_coalesced_mmio_zone {
++ echo '--- GIC sysreg path w/o irqchip'
+--- GIC sysreg path w/o irqchip
++ grep -n 'ICC_\|vgic_v3_has_cpu_sysregs_attr\|irqchip_in_kernel' arch/arm64/kvm/sys_regs.c
++ head -30
+615:	 * In a system where GICD_CTLR.DS=1, a ICC_SGI0R_EL1 access generates
+616:	 * Group0 SGIs only, while ICC_SGI1R_EL1 can generate either group,
+617:	 * depending on the SGI configuration. ICC_ASGI1R_EL1 is effectively
+618:	 * equivalent to ICC_SGI0R_EL1, as there is no "alternative" secure
+624:		case 0:			/* ICC_SGI1R */
+627:		case 1:			/* ICC_ASGI1R */
+628:		case 2:			/* ICC_SGI0R */
+635:		case 5:			/* ICC_SGI1R_EL1 */
+638:		case 6:			/* ICC_ASGI1R_EL1 */
+639:		case 7:			/* ICC_SGI0R_EL1 */
+660:	if (p->Op1 == 4) {	/* ICC_SRE_EL2 */
+661:		p->regval = KVM_ICC_SRE_EL2;
+662:	} else {		/* ICC_SRE_EL1 */
+700:	p->regval = FIELD_PREP(ICC_IDR0_EL1_PRI_BITS, vcpu->arch.vgic_cpu.num_pri_bits - 1) |
+701:		    FIELD_PREP(ICC_IDR0_EL1_ID_BITS, vcpu->arch.vgic_cpu.num_id_bits);
+716:	p->regval = FIELD_PREP(ICC_IAFFIDR_EL1_IAFFID, vcpu->vcpu_id);
+985:	 * limitation to 16 CPUs in that level in the ICC_SGIxR registers
+3406:	{ SYS_DESC(SYS_ICC_PMR_EL1), undef_access },
+3477:	{ SYS_DESC(SYS_ICC_IAR0_EL1), undef_access },
+3478:	{ SYS_DESC(SYS_ICC_EOIR0_EL1), undef_access },
+3479:	{ SYS_DESC(SYS_ICC_HPPIR0_EL1), undef_access },
+3480:	{ SYS_DESC(SYS_ICC_BPR0_EL1), undef_access },
+3481:	{ SYS_DESC(SYS_ICC_AP0R0_EL1), undef_access },
+3482:	{ SYS_DESC(SYS_ICC_AP0R1_EL1), undef_access },
+3483:	{ SYS_DESC(SYS_ICC_AP0R2_EL1), undef_access },
+3484:	{ SYS_DESC(SYS_ICC_AP0R3_EL1), undef_access },
+3485:	{ SYS_DESC(SYS_ICC_AP1R0_EL1), undef_access },
+3486:	{ SYS_DESC(SYS_ICC_AP1R1_EL1), undef_access },
+3487:	{ SYS_DESC(SYS_ICC_AP1R2_EL1), undef_access },
+3488:	{ SYS_DESC(SYS_ICC_AP1R3_EL1), undef_access },
++ echo '--- GICv3 cpuif traps with no vgic'
+--- GICv3 cpuif traps with no vgic
++ grep -rn 'TALL0\|TALL1\|ICH_HCR_EL2_TC\b' arch/arm64/kvm
++ head -20
+arch/arm64/kvm/hyp/vgic-v3-sr.c:1102:		return ich_hcr & ICH_HCR_EL2_TALL0;
+arch/arm64/kvm/hyp/vgic-v3-sr.c:1123:		return ich_hcr & ICH_HCR_EL2_TALL1;
+arch/arm64/kvm/hyp/vgic-v3-sr.c:1134:		return ich_hcr & ICH_HCR_EL2_TC;
+arch/arm64/kvm/emulate-nested.c:98:	CGT_ICH_HCR_TALL0,
+arch/arm64/kvm/emulate-nested.c:99:	CGT_ICH_HCR_TALL1,
+arch/arm64/kvm/emulate-nested.c:430:		.value		= ICH_HCR_EL2_TC,
+arch/arm64/kvm/emulate-nested.c:431:		.mask		= ICH_HCR_EL2_TC,
+arch/arm64/kvm/emulate-nested.c:434:	[CGT_ICH_HCR_TALL0] = {
+arch/arm64/kvm/emulate-nested.c:436:		.value		= ICH_HCR_EL2_TALL0,
+arch/arm64/kvm/emulate-nested.c:437:		.mask		= ICH_HCR_EL2_TALL0,
+arch/arm64/kvm/emulate-nested.c:440:	[CGT_ICH_HCR_TALL1] = {
+arch/arm64/kvm/emulate-nested.c:442:		.value		= ICH_HCR_EL2_TALL1,
+arch/arm64/kvm/emulate-nested.c:443:		.mask		= ICH_HCR_EL2_TALL1,
+arch/arm64/kvm/emulate-nested.c:1274:	SR_TRAP(SYS_ICC_AP0R0_EL1,	CGT_ICH_HCR_TALL0),
+arch/arm64/kvm/emulate-nested.c:1275:	SR_TRAP(SYS_ICC_AP0R1_EL1,	CGT_ICH_HCR_TALL0),
+arch/arm64/kvm/emulate-nested.c:1276:	SR_TRAP(SYS_ICC_AP0R2_EL1,	CGT_ICH_HCR_TALL0),
+arch/arm64/kvm/emulate-nested.c:1277:	SR_TRAP(SYS_ICC_AP0R3_EL1,	CGT_ICH_HCR_TALL0),
+arch/arm64/kvm/emulate-nested.c:1278:	SR_TRAP(SYS_ICC_AP1R0_EL1,	CGT_ICH_HCR_TALL1),
+arch/arm64/kvm/emulate-nested.c:1279:	SR_TRAP(SYS_ICC_AP1R1_EL1,	CGT_ICH_HCR_TALL1),
+arch/arm64/kvm/emulate-nested.c:1280:	SR_TRAP(SYS_ICC_AP1R2_EL1,	CGT_ICH_HCR_TALL1),
++ grep -n -B3 -A20 'Force GICv3 trap\|no irqchip\|!irqchip_in_kernel' arch/arm64/kvm/vgic/vgic-v3.c arch/arm64/kvm/hyp/vgic-v3-sr.c
++ head -60
+arch/arm64/kvm/vgic/vgic-v3.c-26-{
+arch/arm64/kvm/vgic/vgic-v3.c-27-	struct vgic_v3_cpu_if *cpuif = &vcpu->arch.vgic_cpu.vgic_v3;
+arch/arm64/kvm/vgic/vgic-v3.c-28-
+arch/arm64/kvm/vgic/vgic-v3.c:29:	if (!irqchip_in_kernel(vcpu->kvm))
+arch/arm64/kvm/vgic/vgic-v3.c-30-		return;
+arch/arm64/kvm/vgic/vgic-v3.c-31-
+arch/arm64/kvm/vgic/vgic-v3.c-32-	cpuif->vgic_hcr = ICH_HCR_EL2_En;
+arch/arm64/kvm/vgic/vgic-v3.c-33-
+arch/arm64/kvm/vgic/vgic-v3.c-34-	if (irqs_pending_outside_lrs(als))
+arch/arm64/kvm/vgic/vgic-v3.c-35-		cpuif->vgic_hcr |= ICH_HCR_EL2_NPIE;
+arch/arm64/kvm/vgic/vgic-v3.c-36-	if (irqs_active_outside_lrs(als))
+arch/arm64/kvm/vgic/vgic-v3.c-37-		cpuif->vgic_hcr |= ICH_HCR_EL2_LRENPIE;
+arch/arm64/kvm/vgic/vgic-v3.c-38-	if (irqs_outside_lrs(als))
+arch/arm64/kvm/vgic/vgic-v3.c-39-		cpuif->vgic_hcr |= ICH_HCR_EL2_UIE;
+arch/arm64/kvm/vgic/vgic-v3.c-40-
+arch/arm64/kvm/vgic/vgic-v3.c-41-	if (!als->nr_sgi)
+arch/arm64/kvm/vgic/vgic-v3.c-42-		cpuif->vgic_hcr |= ICH_HCR_EL2_vSGIEOICount;
+arch/arm64/kvm/vgic/vgic-v3.c-43-
+arch/arm64/kvm/vgic/vgic-v3.c-44-	cpuif->vgic_hcr |= (cpuif->vgic_vmcr & ICH_VMCR_EL2_VENG0_MASK) ?
+arch/arm64/kvm/vgic/vgic-v3.c-45-		ICH_HCR_EL2_VGrp0DIE : ICH_HCR_EL2_VGrp0EIE;
+arch/arm64/kvm/vgic/vgic-v3.c-46-	cpuif->vgic_hcr |= (cpuif->vgic_vmcr & ICH_VMCR_EL2_VENG1_MASK) ?
+arch/arm64/kvm/vgic/vgic-v3.c-47-		ICH_HCR_EL2_VGrp1DIE : ICH_HCR_EL2_VGrp1EIE;
+arch/arm64/kvm/vgic/vgic-v3.c-48-
+arch/arm64/kvm/vgic/vgic-v3.c-49-	/*
+--
+arch/arm64/kvm/vgic/vgic-v3.c-512-
+arch/arm64/kvm/vgic/vgic-v3.c-513-	/* Hide GICv3 sysreg if necessary */
+arch/arm64/kvm/vgic/vgic-v3.c-514-	if (vcpu->kvm->arch.vgic.vgic_model == KVM_DEV_TYPE_ARM_VGIC_V2 ||
+arch/arm64/kvm/vgic/vgic-v3.c:515:	    !irqchip_in_kernel(vcpu->kvm))
+arch/arm64/kvm/vgic/vgic-v3.c-516-		vgic_v3->vgic_hcr |= (ICH_HCR_EL2_TALL0 | ICH_HCR_EL2_TALL1 |
+arch/arm64/kvm/vgic/vgic-v3.c-517-				      ICH_HCR_EL2_TC);
+arch/arm64/kvm/vgic/vgic-v3.c-518-}
+arch/arm64/kvm/vgic/vgic-v3.c-519-
+arch/arm64/kvm/vgic/vgic-v3.c-520-int vgic_v3_lpi_sync_pending_status(struct kvm *kvm, struct vgic_irq *irq)
+arch/arm64/kvm/vgic/vgic-v3.c-521-{
+arch/arm64/kvm/vgic/vgic-v3.c-522-	struct kvm_vcpu *vcpu;
+arch/arm64/kvm/vgic/vgic-v3.c-523-	int byte_offset, bit_nr;
+arch/arm64/kvm/vgic/vgic-v3.c-524-	gpa_t pendbase, ptr;
+arch/arm64/kvm/vgic/vgic-v3.c-525-	bool status;
+arch/arm64/kvm/vgic/vgic-v3.c-526-	u8 val;
+arch/arm64/kvm/vgic/vgic-v3.c-527-	int ret;
+arch/arm64/kvm/vgic/vgic-v3.c-528-	unsigned long flags;
+arch/arm64/kvm/vgic/vgic-v3.c-529-
+arch/arm64/kvm/vgic/vgic-v3.c-530-retry:
+arch/arm64/kvm/vgic/vgic-v3.c-531-	vcpu = irq->target_vcpu;
+arch/arm64/kvm/vgic/vgic-v3.c-532-	if (!vcpu)
+arch/arm64/kvm/vgic/vgic-v3.c-533-		return 0;
+arch/arm64/kvm/vgic/vgic-v3.c-534-
+arch/arm64/kvm/vgic/vgic-v3.c-535-	pendbase = GICR_PENDBASER_ADDRESS(vcpu->arch.vgic_cpu.pendbaser);
++ echo '--- TIDCP1'
+--- TIDCP1
++ head
+arch/arm64/kvm/config.c:221:#define FEAT_TIDCP1		ID_AA64MMFR1_EL1, TIDCP1, IMP
+arch/arm64/kvm/config.c:1111:	NEEDS_FEAT(SCTLR_EL1_TIDCP, FEAT_TIDCP1),
+arch/arm64/kvm/config.c:1188:	NEEDS_FEAT_FLAG(SCTLR_EL2_TIDCP, REQUIRES_E2H1, FEAT_TIDCP1),

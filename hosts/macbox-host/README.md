@@ -13,6 +13,8 @@
    - take window screenshots (ScreenCaptureKit);
    - drive `simctl` to boot, install, launch and screenshot simulators.
 
+3. **Workspaces and release builds**: incremental source upload (manifest + plain tar), `xcodebuild archive` + `-exportArchive` jobs with streamed logs, and chunked artifact downloads. See API.md "Workspaces and builds" and [docs/RELEASE.md](../../docs/RELEASE.md).
+
 It is a Swift package with **zero third-party dependencies**: only Foundation, Network, Virtualization, ApplicationServices, AppKit, CoreGraphics, ImageIO and ScreenCaptureKit.
 
 The full HTTP contract is in [API.md](API.md). The UI tree JSON is identical to the Rust `macbox_core::UiNode` (`crates/macbox-core/src/types.rs:169-185`), so a Rust client can deserialize it directly.
@@ -25,6 +27,7 @@ Sources/MacboxHostCore/
   Simulator/   simctl wrapper (argv only, timeouts)
   UI/          UiNode, AX tree/query/refs (generic, unit-tested), AXUIElement adapter,
                CGEvent input, ScreenCaptureKit capture, UIController
+  Workspace/   tar extractor (path-safe), workspace manager, xcodebuild plan + runner
   API/         route table, /v1/info, CLI/env config
 Sources/macbox-host/main.swift      executable: config, auth, wiring, graceful shutdown
 Tests/MacboxHostCoreTests/          swift-testing suites with fakes for VZ, simctl, AX
@@ -60,7 +63,7 @@ sudo scripts/sign.sh /usr/local/libexec/macbox-host
 **Tests with only the Command Line Tools (Swift 6.4, observed 2026-12-10):**
 - On a clean scratch directory, plain `swift test` (also after a plain `swift build`) fails with `external macro implementation type 'TestingMacros…' could not be found … plugin for module 'TestingMacros' not found`.
 - The frontend command lines show that the default build system passes `-load-resolved-plugin` only for the Observation and SwiftMacros plugins.
-- Loading the plugin by hand works: 107 tests pass.
+- Loading the plugin by hand works: 107 tests passed then; 152 after the workspace/build routes were added (2026-12-10).
 
 ```sh
 swift test -Xswiftc -load-plugin-library \
@@ -114,11 +117,15 @@ The example plist is in [`launchd/dev.macbox.host.plist`](launchd/dev.macbox.hos
 | `--head-timeout secs` | n/a | `10` (capped at the read timeout) |
 | `--max-connections-per-peer n` | n/a | `16` (non-loopback IPs only) |
 | `--request-timeout secs` | n/a | `300` |
+| `--max-upload-bytes n` | n/a | `67108864` (upload and manifest routes only) |
+| `--upload-timeout secs` | n/a | `600` (upload and manifest routes, after auth) |
+| `--max-concurrent-builds n` | n/a | `1` |
+| `--max-workspaces n` | n/a | `32` |
 | `--log-level debug\|info\|warn\|error` | `MACBOX_HOST_LOG_LEVEL` | `info` |
 
 Flags override environment variables.
 
-The token is looked up in this order: `--token-file`, then `MACBOX_HOST_TOKEN`, then `MACBOX_HOST_TOKEN_FILE`.
+The token is looked up in this order: `--token-file`, then `MACBOX_HOST_TOKEN`, then `MACBOX_HOST_TOKEN_FILE`. After it is loaded, the daemon unsets `MACBOX_HOST_TOKEN` and `MACBOX_HOST_TOKEN_FILE`. Every child process (simctl, xcodebuild, and the script phases, package plugins and macros a build runs) gets an environment with all `MACBOX_HOST_*` variables removed. The token never reaches build code or a job log.
 
 The daemon **refuses to start** (exit code 78) in these cases:
 - there is no token and `--insecure-dev` is not set;
@@ -132,6 +139,8 @@ The daemon **refuses to start** (exit code 78) in these cases:
 <data-dir>/images/<img_id>/         installed bundles: disk.img, aux.img, hardware-model.bin
 <data-dir>/sessions/<ses_id>/       disk.img + aux.img (APFS clones), machine-identifier.bin,
                                     state.vzvmsave (when saved)
+<data-dir>/workspaces/<ws_id>/      workspace.json, src/ (uploads), DerivedData/, jobs/<job_id>/
+                                    (latest build's archive/export), logs/, artifacts.json
 ```
 
 Keep the data dir and any registered image bundles **on the same APFS volume**. `clonefile(2)` returns `EXDEV` across volumes and `ENOTSUP` on non-APFS filesystems; the API reports both as `503 clone_unsupported`. A clone uses no extra space at first, but the guest's later writes can still hit `ENOSPC`, so monitor free space.
@@ -163,11 +172,13 @@ Keep the data dir and any registered image bundles **on the same APFS volume**. 
   - Server-generated ids (`img_…`, `ses_…`, `job_…`) are validated before they are used in a path.
   - Deleting a session removes only paths inside `<data-dir>/sessions/`.
   - The registry and the bundles are created `0600`/`0700`.
+- **Uploads.** Tar archives are fully validated before anything is written: regular files and directories only (no symlinks, hard links or devices), no absolute paths or `..`, checksums verified, entry and size caps. Every parent directory is `lstat`-checked so nothing is written through a symlink a build left behind, and files land via `O_NOFOLLOW|O_EXCL` temp files plus `rename`. See API.md "Upload rules".
 - **Subprocesses.** `simctl` runs through `/usr/bin/xcrun` with an argv array and no shell. UDIDs and bundle ids are validated against strict patterns, output is capped at 64 MiB per stream, and every call has a timeout (SIGTERM, then SIGKILL after 2 s).
 - **Trust boundary.** Any holder of the token gets broad power on this host:
   - control of the GUI session (it can click and type into any app the service user can see);
   - screenshots of any window;
-  - creating VMs.
+  - creating VMs;
+  - **running arbitrary code**: `POST /v1/workspaces/:id/build` runs xcodebuild on uploaded projects, and a project's Run Script phases, Swift package plugins and macros execute as the service user. The build arguments are typed and validated, but the project itself is code.
 
   Treat the token like root on the host. Run the service user with nothing else in its session, and use one host or user per tenant (see the licensing notes).
 - **Guests.** VMs use NAT (`VZNATNetworkDeviceAttachment`), so guests can reach the host's networks. Per-tenant egress policy is not implemented (see Roadmap).

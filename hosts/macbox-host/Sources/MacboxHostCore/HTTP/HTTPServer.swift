@@ -18,10 +18,14 @@ public struct ServerConfig: Sendable {
     /// SSH-tunnel / local-proxy client) shares 127.0.0.1, so a per-IP cap there would just
     /// be a smaller global cap.
     public var maxConnectionsPerPeer: Int
+    /// Replaces `readTimeout` for authorized requests to the upload routes
+    /// (`HTTPLimits.isUploadRoute`), whose bodies can be tens of MiB.
+    public var uploadReadTimeout: Duration
 
     public init(host: String = "127.0.0.1", port: UInt16 = 7420, limits: HTTPLimits = HTTPLimits(),
                 readTimeout: Duration = .seconds(30), headTimeout: Duration = .seconds(10),
-                maxConnections: Int = 64, maxConnectionsPerPeer: Int = 16) {
+                maxConnections: Int = 64, maxConnectionsPerPeer: Int = 16, uploadReadTimeout: Duration = .seconds(600)) {
+        self.uploadReadTimeout = uploadReadTimeout
         self.host = host
         self.port = port
         self.limits = limits
@@ -200,6 +204,10 @@ public final class HTTPServer: @unchecked Sendable {
                                 self.respond(rejection)
                                 return
                             }
+                            if let head = self.parser.pendingHead,
+                               HTTPLimits.isUploadRoute(method: head.method, target: head.target) {
+                                self.extendReadTimeout(self.server.config.uploadReadTimeout)
+                            }
                             if expectContinue {
                                 self.connection.send(content: Data("HTTP/1.1 100 Continue\r\n\r\n".utf8),
                                                      completion: .contentProcessed { _ in })
@@ -230,6 +238,17 @@ public final class HTTPServer: @unchecked Sendable {
             }
         }
 
+        /// Re-arms the whole-request timer (upload routes only, after auth passed).
+        private func extendReadTimeout(_ d: Duration) {
+            timeoutItem?.cancel()
+            let item = DispatchWorkItem { [weak self] in
+                guard let self, !self.done else { return }
+                self.reject(.requestTimeout())
+            }
+            timeoutItem = item
+            server.queue.asyncAfter(deadline: .now() + Self.interval(d), execute: item)
+        }
+
         private func dispatch(_ req: HTTPRequest) {
             let app = server.app
             let remote = remote
@@ -257,7 +276,14 @@ public final class HTTPServer: @unchecked Sendable {
             done = true
             timeoutItem?.cancel()
             headTimeoutItem?.cancel()
-            connection.send(content: resp.serialize(omitBody: omitBody), isComplete: true,
+            if omitBody || resp.body.isEmpty {
+                connection.send(content: resp.serialize(omitBody: true), isComplete: true,
+                                completion: .contentProcessed { [weak self] _ in self?.close() })
+                return
+            }
+            // Head and body are sent separately so large bodies (artifacts) are not copied.
+            connection.send(content: resp.serialize(omitBody: true), isComplete: false, completion: .contentProcessed { _ in })
+            connection.send(content: resp.body, isComplete: true,
                             completion: .contentProcessed { [weak self] _ in self?.close() })
         }
 

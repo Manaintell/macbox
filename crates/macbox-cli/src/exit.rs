@@ -52,7 +52,7 @@ pub fn hint(err: &anyhow::Error) -> &'static str {
             "run `macbox doctor` to see every missing tool and how to install it"
         }
         Some(Error::Unsupported { .. }) => {
-            "this backend cannot do that; try another --backend (vphone | sim | sim-ssh | electron)"
+            "this backend cannot do that; try another --backend (vphone | sim | sim-ssh | electron | darling | machost)"
         }
         Some(Error::Config(_)) => "check macbox.toml (`macbox config show`, `macbox config init`)",
         Some(Error::Timeout(..)) => {

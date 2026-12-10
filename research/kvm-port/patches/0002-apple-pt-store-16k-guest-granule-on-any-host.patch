@@ -1,0 +1,64 @@
+diff --git a/arch/arm64/kvm/sys_regs.c b/arch/arm64/kvm/sys_regs.c
+index e02f9eb16..5fc8f545e 100644
+--- a/arch/arm64/kvm/sys_regs.c
++++ b/arch/arm64/kvm/sys_regs.c
+@@ -5677,6 +5677,13 @@ static bool apple_pt_insn(struct kvm_vcpu *vcpu, struct kvm_arm_apple_fast *f, u
+ 	return true;
+ }
+ 
++/*
++ * iOS's stage-1 translation granule: leaf tables are 16 KiB pages, whatever the host's PAGE_SIZE.
++ * The table key, its hash and an entry's offset use it (on a 16 KiB host it equals PAGE_SIZE).
++ */
++#define APPLE_PT_GRANULE	SZ_16K
++#define APPLE_PT_MASK		(~((u64)APPLE_PT_GRANULE - 1))
++
+ /* A store kvm_arm_apple_pt_store leaves to userspace, counted by why. */
+ static int apple_pt_why(struct kvm_arm_apple_fast *f, int why)
+ {
+@@ -5697,7 +5704,7 @@ int kvm_arm_apple_pt_store(struct kvm_vcpu *vcpu, phys_addr_t ipa, u64 far, u64
+ 		(void *)vcpu->run->s.padding + KVM_ARM_APPLE_FAST_OFFSET;
+ 	struct kvm_arm_apple_pt_slot slot;
+ 	struct kvm_host_map map;
+-	u64 cpsr = *vcpu_cpsr(vcpu), page = ipa & PAGE_MASK, leaf[8][16];
++	u64 cpsr = *vcpu_cpsr(vcpu), page = ipa & APPLE_PT_MASK, leaf[8][16];
+ 	u64 pc = *vcpu_pc(vcpu), base, va, cmp = 0, val, cur, sh, h, slots;
+ 	u32 insn, rn, rt, rs = 31, seq, i, k, probe;
+ 	bool cas, ok = true, resync = false, shadow_w;
+@@ -5736,7 +5743,7 @@ int kvm_arm_apple_pt_store(struct kvm_vcpu *vcpu, phys_addr_t ipa, u64 far, u64
+ 
+ 	/* The page's slot: an even sequence number, the same before and after reading it. */
+ 	slots = f->pt_table + KVM_ARM_APPLE_PT_SLOTS_OFFSET;
+-	h = ((page >> PAGE_SHIFT) * 0x9e3779b97f4a7c15ULL) >> (64 - ilog2(f->pt_nslots));
++	h = ((page >> ilog2(APPLE_PT_GRANULE)) * 0x9e3779b97f4a7c15ULL) >> (64 - ilog2(f->pt_nslots));
+ 	for (probe = 0; probe < 32; probe++, h = (h + 1) & (f->pt_nslots - 1)) {
+ 		if (kvm_read_guest(vcpu->kvm, slots + h * sizeof(slot), &slot, sizeof(slot)))
+ 			return apple_pt_why(f, 5);
+@@ -5760,7 +5767,8 @@ int kvm_arm_apple_pt_store(struct kvm_vcpu *vcpu, phys_addr_t ipa, u64 far, u64
+ 		if (slot.shadow[k] && kvm_is_error_hva(hva[k]))
+ 			return apple_pt_why(f, 10);
+ 	}
+-	if (kvm_vcpu_map(vcpu, page >> PAGE_SHIFT, &map))
++	/* Only the host page that holds the entry. */
++	if (kvm_vcpu_map(vcpu, (ipa & PAGE_MASK) >> PAGE_SHIFT, &map))
+ 		return apple_pt_why(f, 11);
+ 
+ 	/* Userspace reuses no shadow page while this runs, and the slot it published still stands. */
+@@ -5791,7 +5799,7 @@ int kvm_arm_apple_pt_store(struct kvm_vcpu *vcpu, phys_addr_t ipa, u64 far, u64
+ 				resync |= sh != 0;
+ 				continue;
+ 			}
+-			if (put_user(sh, (u64 __user *)(hva[k] + (va & ~PAGE_MASK))))
++			if (put_user(sh, (u64 __user *)(hva[k] + (va & ~APPLE_PT_MASK))))
+ 				resync = true;
+ 		}
+ 		smp_mb();
+@@ -5807,7 +5815,7 @@ int kvm_arm_apple_pt_store(struct kvm_vcpu *vcpu, phys_addr_t ipa, u64 far, u64
+ 	f->pt_handled++;
+ 	if (!resync)
+ 		return 1;
+-	f->pt_resync = page | (va & ~PAGE_MASK);
++	f->pt_resync = page | (va & ~APPLE_PT_MASK);
+ 	vcpu->run->exit_reason = KVM_EXIT_HYPERCALL;
+ 	vcpu->run->hypercall = (typeof(vcpu->run->hypercall)) { .nr = KVM_ARM_APPLE_PT_RESYNC };
+ 	return 0;

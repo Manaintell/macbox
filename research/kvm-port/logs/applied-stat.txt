@@ -1,0 +1,10 @@
+ arch/arm64/include/asm/kvm_host.h |  33 ++
+ arch/arm64/include/asm/kvm_mmu.h  |   1 +
+ arch/arm64/include/uapi/asm/kvm.h | 192 ++++++++++
+ arch/arm64/kvm/arch_timer.c       |  10 +-
+ arch/arm64/kvm/arm.c              |  59 ++-
+ arch/arm64/kvm/handle_exit.c      |  12 +
+ arch/arm64/kvm/mmu.c              |  98 ++++-
+ arch/arm64/kvm/sys_regs.c         | 753 +++++++++++++++++++++++++++++++++++++-
+ include/uapi/linux/kvm.h          |  22 ++
+ 9 files changed, 1167 insertions(+), 13 deletions(-)

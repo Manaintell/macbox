@@ -1,0 +1,10 @@
+# Applied on top of `make ARCH=arm64 defconfig` (linux-aurora bed544bd, 7.2.11) for the E2B build.
+CONFIG_VIRTUALIZATION=y
+CONFIG_KVM=y
+# CONFIG_DEBUG_INFO_DWARF_TOOLCHAIN_DEFAULT is not set
+CONFIG_DEBUG_INFO_NONE=y
+# CONFIG_ARM64_4K_PAGES is not set
+CONFIG_ARM64_16K_PAGES=y
+CONFIG_ARM64_VA_BITS_48=y
+# Result after olddefconfig: VA_BITS=48, PA_BITS=48, PGTABLE_LEVELS=4 (same page/VA/PA as the
+# upstream linux-aurora-kvm config, kvm/linux-aurora-kvm/config:462-471,796-797)
