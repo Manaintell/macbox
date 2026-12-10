@@ -53,6 +53,9 @@ Examples:
 
 To bake the osxcross toolchain into a PRIVATE image afterwards:
   docker buildx build -f docker/Dockerfile --build-context sdk=/srv/sdk -t <private-registry>/macbox .
+  (A macOS SDK 27+ needs ld64.lld >= 23.1.3; the image's default LLVM_VERSION=18 is older, so
+  that build stops with an error. Use an SDK from Xcode 26 or older for osxcross, or pass a
+  newer --build-arg LLVM_VERSION. See docker/README.md.)
 EOF
 }
 

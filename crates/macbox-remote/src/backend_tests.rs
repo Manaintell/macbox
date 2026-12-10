@@ -618,3 +618,163 @@ fn ssh_constructor() {
     assert_eq!(local.name(), "local-sim");
     assert!(Path::new(local.remote_dir()).ends_with("macbox"));
 }
+
+// ---- accessibility-cli helper ----
+
+const AX: &str = "/opt/axcli/accessibility-cli";
+
+fn ax_backend(setting: crate::AxCliSetting) -> (SimctlBackend, MockRunner) {
+    let (b, m) = backend(Some(U2));
+    (b.with_axcli(setting), m)
+}
+
+/// Queue a successful probe and the device listing.
+fn ax_found(m: &MockRunner) {
+    m.push(CommandOutput::ok(format!("{AX}\n")));
+    m.push(CommandOutput::ok(LIST_JSON));
+}
+
+fn ax(rest: &[&str]) -> Vec<String> {
+    let mut a = v(&[AX, "--platform", "ios", "--udid", U2]);
+    a.extend(v(rest));
+    a
+}
+
+#[tokio::test]
+async fn axcli_probe_argv_and_caching() {
+    let (b, m) = ax_backend(crate::AxCliSetting::Path(AX.into()));
+    ax_found(&m);
+    m.push(CommandOutput::ok(
+        "HID tap at (10, 20)...\nHID tap successful!\n",
+    ));
+    b.tap(Point { x: 10.0, y: 20.0 }).await.unwrap();
+    let a = m.argvs();
+    assert_eq!(&a[0][..2], &v(&["sh", "-c"])[..]);
+    assert_eq!(a[0][3..], v(&["sh", AX]));
+    assert_eq!(a[1], list());
+    assert_eq!(a[2], ax(&["--hid-tap=10,20"]));
+    // Path and UDID are cached: the second tap runs one command.
+    b.tap(Point { x: 1.5, y: -2.0 }).await.unwrap();
+    let a = m.argvs();
+    assert_eq!(a.len(), 4);
+    assert_eq!(a[3], ax(&["--hid-tap=1.5,-2"]));
+}
+
+#[tokio::test]
+async fn axcli_auto_probes_name_and_missing_is_unsupported_with_hint() {
+    let (b, m) = ax_backend(crate::AxCliSetting::Auto);
+    m.push(CommandOutput::fail(1, ""));
+    let e = b.ui_tree().await.unwrap_err();
+    assert_eq!(m.argvs()[0].last().unwrap(), "accessibility-cli");
+    match e {
+        Error::Unsupported { operation, .. } => {
+            assert!(
+                operation.contains("not found in the target's PATH"),
+                "{operation}"
+            );
+            assert!(operation.contains("MACBOX_AXCLI"), "{operation}");
+            assert!(
+                operation.contains("bf169cfc76e3ef0d1ea7a0d9875db0bfeb42475f"),
+                "{operation}"
+            );
+            assert!(operation.contains("WebDriverAgent"), "{operation}");
+        }
+        other => panic!("{other:?}"),
+    }
+    // Exit 0 with empty stdout (the mock's default) is also "not found"; misses are not
+    // cached, so it is probed again.
+    assert!(matches!(
+        b.tap(Point { x: 0.0, y: 0.0 }).await,
+        Err(Error::Unsupported { .. })
+    ));
+    assert_eq!(m.argvs().len(), 2);
+    // A probe that cannot run (SSH down) is an error, not Unsupported.
+    m.push_err(Error::Timeout(
+        std::time::Duration::from_secs(1),
+        "ssh".into(),
+    ));
+    assert!(matches!(b.ui_tree().await, Err(Error::Timeout(..))));
+}
+
+#[tokio::test]
+async fn axcli_ui_tree_parses_json() {
+    let (b, m) = ax_backend(crate::AxCliSetting::Auto);
+    ax_found(&m);
+    m.push(CommandOutput::ok(crate::axcli::tests::TREE_JSON));
+    let tree = b.ui_tree().await.unwrap();
+    assert_eq!(m.argvs()[2], ax(&["--json"]));
+    assert_eq!(tree.count(), 5);
+    assert_eq!(tree.find("increment").unwrap().role, "Button");
+    // Non-zero exit surfaces as a process error with stderr.
+    m.push(CommandOutput::fail(
+        1,
+        "Failed to create iOS Simulator adapter: no booted device",
+    ));
+    match b.ui_tree().await.unwrap_err() {
+        Error::Process { stderr, .. } => assert!(stderr.contains("no booted device")),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn axcli_swipe_buttons_and_type() {
+    let (b, m) = ax_backend(crate::AxCliSetting::Auto);
+    ax_found(&m);
+    b.swipe(Swipe {
+        from: Point { x: 200.0, y: 700.0 },
+        to: Point { x: 200.0, y: 200.0 },
+        duration: 0.4,
+    })
+    .await
+    .unwrap();
+    assert_eq!(m.argvs()[2], ax(&["--hid-swipe=200,700,200,200,400"]));
+
+    for (name, flag) in [
+        ("home", "--hid-home"),
+        ("lock", "--hid-lock"),
+        ("siri", "--hid-siri"),
+        ("side", "--hid-side"),
+    ] {
+        b.press_button(name).await.unwrap();
+        assert_eq!(m.argvs().last().unwrap(), &ax(&[flag]));
+    }
+    let n = m.argvs().len();
+    match b.press_button("volume-up").await.unwrap_err() {
+        Error::Unsupported { operation, .. } => {
+            assert!(operation.contains("--hid-home"), "{operation}")
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(m.argvs().len(), n, "unknown buttons run nothing");
+
+    m.push(CommandOutput::ok(
+        "Set value on [4294967300] to \"hello\"\n",
+    ));
+    b.type_text("hello").await.unwrap();
+    let call = m.calls().last().unwrap().clone();
+    assert_eq!(
+        call.argv,
+        ax(&["--timeout", "5000", "--type", ":focused", "hello"])
+    );
+    assert!(call.timeout > std::time::Duration::from_secs(5));
+    // Exit 0 without the success line (e.g. nothing matched) is not success.
+    m.push(CommandOutput::ok("No element found for: :focused\n"));
+    assert!(matches!(b.type_text("x").await, Err(Error::Process { .. })));
+    m.push(CommandOutput::fail(
+        1,
+        "Timeout after 5003ms: No element found for: :focused",
+    ));
+    assert!(matches!(b.type_text("x").await, Err(Error::Process { .. })));
+    let n = m.argvs().len();
+    assert!(matches!(b.type_text("-x").await, Err(Error::Config(_))));
+    assert_eq!(m.argvs().len(), n);
+}
+
+#[tokio::test]
+async fn axcli_off_runs_nothing() {
+    let (b, m) = ax_backend(crate::AxCliSetting::Off);
+    assert!(b.ui_tree().await.is_err());
+    assert!(b.press_button("home").await.is_err());
+    assert!(m.argvs().is_empty());
+    assert_eq!(b.axcli_setting(), &crate::AxCliSetting::Off);
+}

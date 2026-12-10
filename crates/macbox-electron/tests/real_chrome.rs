@@ -15,7 +15,7 @@ use macbox_core::{Artifact, DeviceBackend, ImageFormat, LogQuery, Platform, Poin
 use macbox_electron::{DisplayMode, ElectronBackend, ElectronBackendConfig};
 use serde_json::json;
 
-const PAGE: &str = "data:text/html,<title>Probe</title><button id=b style='position:absolute;left:40px;top:50px;width:120px;height:40px' onclick=\"console.log('clicked',1+1)\">Login</button><input id=i aria-label=Name style='position:absolute;left:40px;top:120px;width:200px;height:30px'>";
+const PAGE: &str = "data:text/html,<title>Probe</title><button id=b style='position:absolute;left:40px;top:50px;width:120px;height:40px' onclick=\"console.log('clicked',1+1)\">Login</button><input id=i aria-label=Name style='position:absolute;left:40px;top:120px;width:200px;height:30px'><div style='height:5000px'></div>";
 
 #[tokio::test]
 #[ignore = "needs a real Chromium: set MACBOX_CHROME"]
@@ -112,13 +112,25 @@ async fn real_chrome_cdp_round_trip() {
         .unwrap();
     assert_eq!(v["result"]["value"], "héllo");
 
+    // A swipe upward scrolls the page down (default SwipeMode::Scroll, mouseWheel events).
+    assert_eq!(scroll_y(&b).await, 0.0);
     b.swipe(macbox_core::Swipe {
-        from: Point { x: 10.0, y: 10.0 },
-        to: Point { x: 300.0, y: 300.0 },
+        from: Point { x: 400.0, y: 500.0 },
+        to: Point { x: 400.0, y: 100.0 },
         duration: 0.2,
     })
     .await
     .unwrap();
+    let mut y = 0.0;
+    for _ in 0..30 {
+        y = scroll_y(&b).await;
+        if y > 0.0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    println!("scrollY after swipe up: {y}");
+    assert!(y > 100.0, "swipe did not scroll the page (scrollY {y})");
     let main = b
         .logs(&LogQuery {
             process: Some("main".into()),
@@ -129,4 +141,15 @@ async fn real_chrome_cdp_round_trip() {
         .unwrap();
     println!("main-process lines: {main:?}");
     b.shutdown().await.unwrap();
+}
+
+async fn scroll_y(b: &ElectronBackend) -> f64 {
+    b.cdp_call(
+        "Runtime.evaluate",
+        json!({"expression":"window.scrollY","returnByValue":true}),
+    )
+    .await
+    .unwrap()["result"]["value"]
+        .as_f64()
+        .unwrap()
 }

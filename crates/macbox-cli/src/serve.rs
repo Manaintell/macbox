@@ -2,12 +2,33 @@
 
 use std::io::Write as _;
 use std::path::Path;
+use std::sync::Mutex;
 
 use macbox_server::{DaemonOptions, ServerConfig, TokenStore};
 use serde_json::json;
 
 use crate::cli::ServeArgs;
 use crate::commands::{load_config, Outcome};
+
+/// Tokens read by [`preload_tokens`] before the runtime started.
+static PRELOADED: Mutex<Option<macbox_core::Result<TokenStore>>> = Mutex::new(None);
+
+/// Read the API tokens and remove `MACBOXD_TOKEN` from the environment (see
+/// [`TokenStore::from_env_scrubbed`]). Call from `main` before any thread starts; [`serve`]
+/// then uses the result.
+pub fn preload_tokens() {
+    let tokens = TokenStore::from_env_scrubbed();
+    if let Ok(mut slot) = PRELOADED.lock() {
+        *slot = Some(tokens);
+    }
+}
+
+fn tokens() -> macbox_core::Result<TokenStore> {
+    let pre = PRELOADED.lock().ok().and_then(|mut s| s.take());
+    // Not preloaded (e.g. called as a library): scrub now; less safe with threads running,
+    // but still keeps the token away from the builds this server will spawn.
+    pre.unwrap_or_else(TokenStore::from_env_scrubbed)
+}
 
 /// The server configuration for `args`: `--server-config`, else defaults with the session
 /// defaults taken from macbox.toml (`--config` / discovery), then `--listen` / `--data-dir`.
@@ -38,7 +59,7 @@ pub async fn serve(
     json_out: bool,
 ) -> anyhow::Result<Outcome> {
     let config = server_config(macbox_config, args)?;
-    let tokens = TokenStore::from_env()?;
+    let tokens = tokens()?;
     let daemon = macbox_server::daemon::bind(DaemonOptions {
         config,
         tokens,

@@ -37,12 +37,12 @@ start_xvfb() {
   esac
   # -nolisten tcp: local clients only. The process is reparented to tini when we exec.
   Xvfb "$DISPLAY" -screen 0 "$screen" -nolisten tcp >/dev/null 2>&1 &
-  local pid=$! i
+  local pid=$!
   # Wait up to ~5 s for the X socket (display [host]:N[.screen] -> /tmp/.X11-unix/XN).
   local num="${DISPLAY#*:}"
   num="${num%%.*}"
   local sock="/tmp/.X11-unix/X${num}"
-  for i in $(seq 1 50); do
+  for _ in $(seq 1 50); do
     [ -S "$sock" ] && break
     kill -0 "$pid" 2>/dev/null || { log "macbox-entrypoint: Xvfb exited early"; return 0; }
     sleep 0.1

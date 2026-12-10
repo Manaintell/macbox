@@ -127,6 +127,8 @@ pub(crate) async fn build(cfg: &MacboxConfig, req: &BuildRequest) -> Result<Arti
     let info = parse_cargo_toml(&manifest)?;
 
     let mut c = Command::new(&cargo);
+    // Builds run project code (build scripts, manifests): never hand them macboxd's token.
+    c.env_remove("MACBOXD_TOKEN");
     c.args(cargo_build_args(triple, req.release));
     c.current_dir(&req.project_dir);
     // On a macOS host the native Apple toolchain links darwin targets; elsewhere use osxcross.

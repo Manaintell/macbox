@@ -6,8 +6,10 @@
 //! - `macboxd_sessions_created_total`, `macboxd_sessions_reaped_total` counters
 //! - `macboxd_builds{state}` gauge (filled in at render time)
 //!
-//! Routes are labelled by their matched pattern (`/v1/sessions/{id}/tap`), never by the raw
-//! URI, so label cardinality stays bounded.
+//! Label cardinality is bounded no matter what clients send (even unauthenticated ones):
+//! routes are labelled by their matched pattern (`/v1/sessions/{id}/tap`, or `unmatched`),
+//! never by the raw URI, and methods outside the standard set (HTTP allows arbitrary
+//! extension tokens) are all labelled `other` (see [`method_label`]).
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -66,11 +68,29 @@ fn escape(v: &str) -> String {
         .replace('\n', "\\n")
 }
 
+/// The `method` label for a request method: the standard methods (RFC 9110 plus `PATCH`)
+/// map to themselves, anything else to `other`, so clients cannot mint new series.
+pub fn method_label(method: &str) -> &'static str {
+    match method {
+        "GET" => "GET",
+        "HEAD" => "HEAD",
+        "POST" => "POST",
+        "PUT" => "PUT",
+        "DELETE" => "DELETE",
+        "CONNECT" => "CONNECT",
+        "OPTIONS" => "OPTIONS",
+        "TRACE" => "TRACE",
+        "PATCH" => "PATCH",
+        _ => "other",
+    }
+}
+
 impl Metrics {
-    /// Record one finished HTTP request.
+    /// Record one finished HTTP request. `method` is normalised with [`method_label`];
+    /// `route` must already be a bounded label (a matched route pattern).
     pub fn observe_request(&self, method: &str, route: &str, status: u16, elapsed: Duration) {
         if let Ok(mut m) = self.requests.lock() {
-            *m.entry((method.to_string(), route.to_string(), status))
+            *m.entry((method_label(method).to_string(), route.to_string(), status))
                 .or_default() += 1;
         }
         if let Ok(mut h) = self.latency.lock() {
@@ -203,5 +223,23 @@ mod tests {
         assert!(s.contains("macboxd_sessions_active{backend=\"vphone\"} 1"));
         assert!(s.contains("macboxd_builds{state=\"running\"} 2"));
         assert_eq!(escape("a\"b\\"), "a\\\"b\\\\");
+    }
+
+    #[test]
+    fn extension_methods_share_one_label() {
+        assert_eq!(method_label("GET"), "GET");
+        assert_eq!(method_label("PATCH"), "PATCH");
+        assert_eq!(method_label("get"), "other");
+        let m = Metrics::default();
+        for i in 0..100 {
+            m.observe_request(&format!("FOO{i}"), "unmatched", 404, Duration::ZERO);
+        }
+        assert_eq!(m.requests.lock().unwrap().len(), 1);
+        let s = m.render(&[], &[]);
+        assert!(
+            s.contains("macboxd_http_requests_total{method=\"other\",route=\"unmatched\",status=\"404\"} 100"),
+            "{s}"
+        );
+        assert!(!s.contains("FOO"));
     }
 }

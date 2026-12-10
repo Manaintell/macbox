@@ -11,6 +11,7 @@ mod caps;
 mod cli;
 mod commands;
 mod exit;
+mod publish;
 mod serve;
 mod view;
 
@@ -21,8 +22,26 @@ use tracing_subscriber::EnvFilter;
 
 use crate::cli::Cli;
 
-#[tokio::main]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
+    // `macbox serve` reads MACBOXD_TOKEN and removes it from the environment here, while the
+    // process is still single-threaded, so builds it runs never inherit the token.
+    // (Any `serve` argument triggers it; scrubbing the variable is harmless for other commands.)
+    if std::env::args_os().skip(1).any(|a| a == "serve") {
+        serve::preload_tokens();
+    }
+    match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(rt) => rt.block_on(async_main()),
+        Err(e) => {
+            eprintln!("error: cannot start the async runtime: {e}");
+            exit::exit(exit::ERROR)
+        }
+    }
+}
+
+async fn async_main() -> ExitCode {
     let cli = match Cli::try_parse() {
         Ok(c) => c,
         Err(e) => {

@@ -1,8 +1,20 @@
 [package]
 name = "macbox-darling"
+publish = false
+description = "DeviceBackend that runs macOS apps under Darling on Linux, displayed on Xvfb and driven with xdotool"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
 macbox-core.workspace = true
+async-trait.workspace = true
+libc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tracing-subscriber.workspace = true

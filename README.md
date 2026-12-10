@@ -172,7 +172,7 @@ vphone|sim|sim-ssh|electron` (or `MACBOX_BACKEND`), `--json`, `-v`.
 | `macbox mcp` | Serve all of the above as MCP tools over stdio |
 | `macbox bench [--runs N] [--warmup W] [--scenario S]... [--artifact P] [--bundle-id ID] [--tap X,Y] [--project DIR] [--out r.json] [--markdown r.md]` | Hyperfine-style benchmark of the selected backend ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)); exit 1 if a scenario failed |
 | `macbox bench --compare a.json b.json ...` | Side-by-side Markdown comparison of saved reports |
-| `macbox view [--listen 127.0.0.1:7701] [--install P] [--launch ID]` | Live viewer (HTML, MJPEG, WebSocket with input) for the selected backend; prints the URL. No auth: non-loopback needs `--allow-remote` |
+| `macbox view [--listen 127.0.0.1:7701] [--install P] [--launch ID]` | Live viewer (HTML, MJPEG, WebSocket with input) for the selected backend; prints the URL. No auth: non-loopback needs `--allow-remote`; requests from other web origins (and, on loopback without `--allow-remote`, with a non-loopback `Host`) get 403; a proxy in front must forward `Host` |
 | `macbox serve [--server-config macboxd.toml] [--listen ADDR] [--data-dir DIR] [--insecure-dev]` | Run the `macboxd` multi-session HTTP API in-process ([docs/SERVER.md](docs/SERVER.md)) |
 
 ## Use from Claude Code (MCP)

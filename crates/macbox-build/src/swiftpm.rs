@@ -51,6 +51,8 @@ pub(crate) async fn build(cfg: &MacboxConfig, req: &BuildRequest) -> Result<Arti
     let sdk = swift_sdk_for(req.triple.as_deref(), cfg!(target_os = "macos"));
     let product = (names.len() > 1).then_some(name.as_str());
     let mut c = Command::new(&swift);
+    // Builds run project code (build scripts, manifests): never hand them macboxd's token.
+    c.env_remove("MACBOXD_TOKEN");
     c.args(swift_build_args(
         req.release,
         sdk.as_deref(),
@@ -61,6 +63,8 @@ pub(crate) async fn build(cfg: &MacboxConfig, req: &BuildRequest) -> Result<Arti
     run(c, BUILD_TIMEOUT).await?;
 
     let mut c = Command::new(&swift);
+    // Builds run project code (build scripts, manifests): never hand them macboxd's token.
+    c.env_remove("MACBOXD_TOKEN");
     c.args(swift_build_args(req.release, sdk.as_deref(), None, true));
     c.current_dir(&req.project_dir);
     let out = run(c, Duration::from_secs(300)).await?;

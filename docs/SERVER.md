@@ -65,7 +65,9 @@ Where tokens come from (both sources may be used together):
 - `MACBOXD_TOKENS_FILE`: one `<sha256-hex> [label]` per line. `#` comments and blank lines are
   ignored. The label (1-64 chars of `[A-Za-z0-9-_.@]`) names the **owner**. Without a label, the
   owner is `token<line>`.
-- `MACBOXD_TOKEN`: one plaintext token, hashed at startup. Its owner is `default`.
+- `MACBOXD_TOKEN`: one plaintext token, hashed at startup. Its owner is `default`. `macboxd`
+  and `macbox serve` remove it from their environment before starting any thread, so builds and
+  other child processes do not inherit it.
 
 ```sh
 printf %s "$TOKEN" | macboxd --hash-token        # or: printf %s "$TOKEN" | sha256sum
@@ -196,8 +198,11 @@ An unset simulator means "the first booted one", which is a single shared device
 for the same device returns `409 conflict`. Pass a different `config.remote.simulator`, for example
 `{"remote":{"simulator":"iPhone 17 Pro"}}`, to run several simulator sessions side by side.
 
-Errors: `400 config` (unknown backend, override not allowed), `409 conflict` (device already in
-use), `429 limit_exceeded`, `501 unsupported`, `503 unavailable` (shutting down).
+Errors: `400 config` (unknown backend, override not allowed, numeric override out of range:
+`vphone.boot_timeout_secs` 1..86400, `vphone.memory_mb` 256..1048576, `vphone.cpus` 1..256,
+`vphone.tb_size_mb` 1..65536), `409 conflict` (device in use, or still shutting down after its
+previous session was deleted or reaped), `429 limit_exceeded`, `501 unsupported`,
+`503 unavailable` (shutting down).
 
 ```sh
 curl -sX POST $M/v1/sessions -H "$AUTH" -d '{"backend":"vphone"}'
@@ -218,7 +223,12 @@ Returns the session object, or `404`. Reading it does not reset the idle clock.
 #### `DELETE /v1/sessions/{id}`
 
 Shuts the backend down (bounded to 120 s) and deletes the session directory. The session is
-removed even if the shutdown fails:
+removed even if the shutdown fails. The session disappears from the API at once; requests still
+running on it (a boot, an install) are cancelled and answer `409 conflict`, and the backend is
+shut down only after they have returned (bounded to 30 s). The teardown runs on its own, so it
+completes even if the client disconnects or the request times out; until it has, the device
+stays reserved (a new session for it gets `409`) and counts against the limits. The idle reaper
+and daemon shutdown work the same way, and daemon shutdown waits for teardowns in progress.
 
 ```json
 { "id": "...", "deleted": true, "shutdown": { "ok": false, "error": "..." } }
@@ -474,6 +484,9 @@ macboxd_sessions_reaped_total 2
 macboxd_builds{state="running"} 1
 ```
 
+Label values are bounded whatever clients send: `route` is the matched route pattern (or
+`unmatched`), and `method` is one of the standard methods or `other` for any extension method.
+
 Buckets (in seconds) are 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300 and
 +Inf. Routes are labelled by pattern, so session ids never become labels. Requests that match no
 route are labelled `route="unmatched"`.
@@ -498,8 +511,8 @@ Wants=network-online.target
 [Service]
 User=macbox
 Group=macbox
-# Prefer the tokens file: MACBOXD_TOKEN would be inherited by every child process
-# (builds, ssh, QEMU).
+# Prefer the tokens file: it holds only hashes. (MACBOXD_TOKEN is removed from the daemon's
+# environment at startup, but stays readable in the process's initial environment.)
 # vphone needs KVM / vhost-vsock access when enabled:
 SupplementaryGroups=kvm
 Environment=MACBOXD_TOKENS_FILE=/etc/macboxd/tokens
@@ -622,8 +635,10 @@ server {
   - `sign.*`: it reads arbitrary key files.
 - Session directories and uploads are under `data_dir` and are deleted with the session, and at
   startup.
-- `MACBOXD_TOKEN` is convenient but is inherited by every child process (builds, `ssh`, QEMU).
-  Use `MACBOXD_TOKENS_FILE` in production.
+- `MACBOXD_TOKEN` is convenient. The daemon removes it from its environment at startup (and
+  build commands drop it explicitly), so children no longer inherit it, but code running as the
+  daemon's Unix user can still read the environment the process was started with (`ps -E`,
+  `/proc/<pid>/environ`). Use `MACBOXD_TOKENS_FILE` (hashes only) in production.
 - The viewer cookie is `HttpOnly; SameSite=Strict` but not `Secure` (so it also works over plain
   `http://127.0.0.1`). Behind TLS, the proxy can add `Secure`, for example with nginx's
   `proxy_cookie_flags macboxd_token secure;`.

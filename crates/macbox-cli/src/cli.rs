@@ -42,6 +42,11 @@ pub enum BackendKind {
     /// private Xvfb and driven over CDP. The app lives inside this macbox process, so use it
     /// with `mcp`, `view --install`, `bench --artifact` or `serve`; points are CSS pixels.
     Electron,
+    /// macOS (x86_64) apps under Darling on this Linux machine, shown on a private Xvfb and
+    /// driven with xdotool. Xvfb and apps are detached and survive between `macbox` commands
+    /// (state in `$MACBOX_DARLING_STATE`, default `$XDG_RUNTIME_DIR/macbox-darling` or
+    /// `/tmp/macbox-darling-<uid>`); `shutdown` stops them. Points are X screen pixels.
+    Darling,
 }
 
 /// Target platform override for `build` / `sign` / `install`.
@@ -159,6 +164,99 @@ pub enum Command {
     View(ViewArgs),
     /// Run the macboxd multi-session HTTP API in this process (same as the `macboxd` binary).
     Serve(ServeArgs),
+    /// Package, preflight and upload an iOS app to App Store Connect / TestFlight
+    /// (see docs/PUBLISHING.md).
+    Publish(Box<PublishArgs>),
+}
+
+/// `macbox publish`. Secrets are never taken on the command line: the p12 password and the
+/// App Store Connect key are read from files and environment variables.
+#[derive(Debug, Args)]
+pub struct PublishArgs {
+    /// The device-built .app (e.g. from `xtool dev build --configuration release`).
+    #[arg(value_name = "APP_PATH")]
+    pub app: PathBuf,
+    /// App Store provisioning profile (.mobileprovision) for the app's bundle ID.
+    #[arg(long, value_name = "FILE")]
+    pub profile: PathBuf,
+    /// "Apple Distribution" certificate and private key (.p12).
+    #[arg(long, value_name = "FILE")]
+    pub p12: PathBuf,
+    /// Name of the environment variable that holds the .p12 password (not the password).
+    #[arg(long, value_name = "VAR")]
+    pub p12_password_env: String,
+    /// 1024x1024 PNG app icon; macbox compiles it into Assets.car and sets CFBundleIconName.
+    /// Without it (or --assets-car) the app must already contain Assets.car and
+    /// CFBundleIconName.
+    #[arg(long, value_name = "PNG", conflicts_with = "assets_car")]
+    pub icon: Option<PathBuf>,
+    /// Use an Assets.car compiled by your own Xcode's actool (on any Mac) instead of --icon.
+    #[arg(long, value_name = "FILE")]
+    pub assets_car: Option<PathBuf>,
+    /// actool's --output-partial-info-plist output, merged into Info.plist (with --assets-car).
+    #[arg(long, value_name = "FILE", requires = "assets_car")]
+    pub partial_info_plist: Option<PathBuf>,
+    /// A loose icon file actool wrote next to Assets.car, e.g. AppIcon60x60@2x.png
+    /// (repeatable; with --assets-car).
+    #[arg(long = "icon-file", value_name = "FILE", requires = "assets_car")]
+    pub icon_files: Vec<PathBuf>,
+    /// Your Xcode: Xcode.app, an xtool SDK bundle, an iPhoneOS SDK directory or a
+    /// macbox-xcode-identity.json. Default: the darwin SDK installed by `xtool sdk install`.
+    #[arg(long, value_name = "PATH")]
+    pub xcode: Option<PathBuf>,
+    /// Set ITSAppUsesNonExemptEncryption in Info.plist (false = only exempt encryption,
+    /// e.g. HTTPS). Without it, an app lacking the key gets an export-compliance warning.
+    #[arg(long, value_name = "BOOL", action = ArgAction::Set)]
+    pub uses_non_exempt_encryption: Option<bool>,
+    /// Package and preflight only: no network access, no App Store Connect key needed.
+    #[arg(long)]
+    pub dry_run: bool,
+    /// Output .ipa (default: <AppName>.ipa next to the .app).
+    #[arg(short, long, value_name = "FILE")]
+    pub output: Option<PathBuf>,
+    /// rcodesign program (default: found on PATH).
+    #[arg(long, value_name = "PATH")]
+    pub rcodesign: Option<PathBuf>,
+    /// App Store Connect API key ID (default: $MACBOX_ASC_KEY_ID).
+    #[arg(long, value_name = "ID")]
+    pub asc_key_id: Option<String>,
+    /// App Store Connect issuer ID for a team key (default: $MACBOX_ASC_ISSUER_ID; omit both
+    /// for an individual key).
+    #[arg(long, value_name = "ID")]
+    pub asc_issuer_id: Option<String>,
+    /// App Store Connect private key, AuthKey_<id>.p8 (default: $MACBOX_ASC_KEY_PATH, or the
+    /// PEM itself in $MACBOX_ASC_KEY_P8).
+    #[arg(long, value_name = "FILE")]
+    pub asc_key_file: Option<PathBuf>,
+    /// App Store Connect app ID (the numeric Apple ID of the app record).
+    #[arg(long, value_name = "ID", conflicts_with = "bundle_id")]
+    pub app_id: Option<String>,
+    /// Find the App Store Connect app record by bundle ID (default: CFBundleIdentifier of
+    /// the app). The record must already exist.
+    #[arg(long, value_name = "ID")]
+    pub bundle_id: Option<String>,
+    /// Add the processed build to this TestFlight group (repeatable).
+    #[arg(long = "testflight-group", value_name = "NAME")]
+    pub testflight_groups: Vec<String>,
+    /// TestFlight "What to Test" text.
+    #[arg(long, value_name = "TEXT")]
+    pub what_to_test: Option<String>,
+    /// Locale of --what-to-test.
+    #[arg(long, value_name = "LOCALE", default_value = "en-US")]
+    pub what_to_test_locale: String,
+    /// Submit the build for Beta App Review (needed for external TestFlight testers).
+    #[arg(long)]
+    pub submit_beta_review: bool,
+    /// Submit the build for App Store review (creates the App Store version if needed).
+    #[arg(long)]
+    pub submit_for_review: bool,
+    /// Return after the upload instead of waiting for Apple to process the build. Not
+    /// allowed with TestFlight or review options, which need the processed build.
+    #[arg(long, conflicts_with_all = ["testflight_groups", "what_to_test", "submit_beta_review", "submit_for_review"])]
+    pub no_wait: bool,
+    /// App Store Connect API base URL (testing against a mock server).
+    #[arg(long, value_name = "URL", hide = true)]
+    pub asc_base_url: Option<String>,
 }
 
 /// `macbox bench`. Scenario names: boot, status, install, launch, screenshot,
@@ -207,8 +305,10 @@ pub struct ViewArgs {
     /// Address to serve the viewer on.
     #[arg(long, default_value = "127.0.0.1:7701")]
     pub listen: SocketAddr,
-    /// Allow a non-loopback --listen address. The viewer has no authentication and accepts
-    /// input (tap, swipe, text) for the device: put it behind an authenticating proxy.
+    /// Allow a non-loopback --listen address (or a proxy/tunnel in front of a loopback one).
+    /// The viewer has no authentication and accepts input (tap, swipe, text) for the device:
+    /// put it behind an authenticating proxy that forwards the original Host header (browser
+    /// requests whose Origin does not match Host are refused).
     #[arg(long)]
     pub allow_remote: bool,
     /// Install this artifact before serving (with --backend electron: required to see an app).
@@ -326,6 +426,10 @@ mod tests {
             assert_eq!(parse(&["boot"]).backend, BackendKind::Vphone);
         }
         assert!(Cli::try_parse_from(["macbox", "--backend", "android", "boot"]).is_err());
+        assert_eq!(
+            parse(&["--backend", "darling", "boot"]).backend,
+            BackendKind::Darling
+        );
     }
 
     #[test]
@@ -521,5 +625,159 @@ mod tests {
             Command::Build(b) => assert_eq!(b.platform, Some(PlatformArg::Linux)),
             other => panic!("{other:?}"),
         }
+    }
+
+    const PUBLISH_REQUIRED: [&str; 8] = [
+        "publish",
+        "My.app",
+        "--profile",
+        "a.mobileprovision",
+        "--p12",
+        "d.p12",
+        "--p12-password-env",
+        "P12_PW",
+    ];
+
+    fn publish(extra: &[&str]) -> PublishArgs {
+        let args: Vec<&str> = PUBLISH_REQUIRED.iter().chain(extra).copied().collect();
+        match parse(&args).command {
+            Command::Publish(p) => *p,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn publish_minimal_defaults() {
+        let p = publish(&[]);
+        assert_eq!(p.app, PathBuf::from("My.app"));
+        assert_eq!(p.profile, PathBuf::from("a.mobileprovision"));
+        assert_eq!(p.p12, PathBuf::from("d.p12"));
+        assert_eq!(p.p12_password_env, "P12_PW");
+        assert!(p.icon.is_none() && p.xcode.is_none() && p.output.is_none());
+        assert_eq!(p.uses_non_exempt_encryption, None);
+        assert!(!p.dry_run && !p.submit_for_review && !p.submit_beta_review && !p.no_wait);
+        assert!(p.app_id.is_none() && p.bundle_id.is_none());
+        assert!(p.testflight_groups.is_empty());
+        assert_eq!(p.what_to_test_locale, "en-US");
+    }
+
+    #[test]
+    fn publish_all_flags() {
+        let p = publish(&[
+            "--icon",
+            "icon.png",
+            "--xcode",
+            "Xcode.app",
+            "--uses-non-exempt-encryption",
+            "false",
+            "--dry-run",
+            "-o",
+            "out.ipa",
+            "--rcodesign",
+            "/opt/rcodesign",
+            "--asc-key-id",
+            "KEY123",
+            "--asc-issuer-id",
+            "ISS",
+            "--asc-key-file",
+            "AuthKey_KEY123.p8",
+            "--bundle-id",
+            "com.example.app",
+            "--testflight-group",
+            "Internal",
+            "--testflight-group",
+            "QA team",
+            "--what-to-test",
+            "Login flow",
+            "--what-to-test-locale",
+            "de-DE",
+            "--submit-beta-review",
+            "--submit-for-review",
+            "--json",
+        ]);
+        assert_eq!(p.icon, Some(PathBuf::from("icon.png")));
+        assert_eq!(p.xcode, Some(PathBuf::from("Xcode.app")));
+        assert_eq!(p.uses_non_exempt_encryption, Some(false));
+        assert!(p.dry_run && p.submit_beta_review && p.submit_for_review);
+        assert_eq!(p.output, Some(PathBuf::from("out.ipa")));
+        assert_eq!(p.rcodesign, Some(PathBuf::from("/opt/rcodesign")));
+        assert_eq!(p.asc_key_id.as_deref(), Some("KEY123"));
+        assert_eq!(p.asc_issuer_id.as_deref(), Some("ISS"));
+        assert_eq!(p.asc_key_file, Some(PathBuf::from("AuthKey_KEY123.p8")));
+        assert_eq!(p.bundle_id.as_deref(), Some("com.example.app"));
+        assert_eq!(p.testflight_groups, ["Internal", "QA team"]);
+        assert_eq!(p.what_to_test.as_deref(), Some("Login flow"));
+        assert_eq!(p.what_to_test_locale, "de-DE");
+        assert_eq!(
+            publish(&["--uses-non-exempt-encryption", "true", "--app-id", "123"])
+                .uses_non_exempt_encryption,
+            Some(true)
+        );
+    }
+
+    #[test]
+    fn publish_rejects_bad_combinations() {
+        let try_publish = |extra: &[&str]| {
+            let args: Vec<&str> = std::iter::once("macbox")
+                .chain(PUBLISH_REQUIRED)
+                .chain(extra.iter().copied())
+                .collect();
+            Cli::try_parse_from(args)
+        };
+        assert!(try_publish(&[]).is_ok());
+        // Required inputs.
+        assert!(Cli::try_parse_from(["macbox", "publish", "My.app"]).is_err());
+        assert!(Cli::try_parse_from([
+            "macbox",
+            "publish",
+            "My.app",
+            "--profile",
+            "a",
+            "--p12",
+            "b"
+        ])
+        .is_err());
+        // --app-id and --bundle-id select the same thing.
+        assert!(try_publish(&["--app-id", "1", "--bundle-id", "com.x"]).is_err());
+        // Only true/false.
+        assert!(try_publish(&["--uses-non-exempt-encryption", "maybe"]).is_err());
+        assert!(try_publish(&["--uses-non-exempt-encryption"]).is_err());
+        // TestFlight / review steps need the processed build.
+        for extra in [
+            &["--no-wait", "--submit-for-review"][..],
+            &["--no-wait", "--testflight-group", "G"],
+            &["--no-wait", "--what-to-test", "x"],
+            &["--no-wait", "--submit-beta-review"],
+        ] {
+            assert!(try_publish(extra).is_err(), "{extra:?}");
+        }
+        assert!(try_publish(&["--no-wait"]).is_ok());
+        // Icon sources: a PNG or a precompiled catalog, not both; extras need the catalog.
+        assert!(try_publish(&["--icon", "i.png", "--assets-car", "A.car"]).is_err());
+        assert!(try_publish(&["--partial-info-plist", "p.plist"]).is_err());
+        assert!(try_publish(&["--icon-file", "AppIcon60x60@2x.png"]).is_err());
+        let p =
+            match Cli::try_parse_from(std::iter::once("macbox").chain(PUBLISH_REQUIRED).chain([
+                "--assets-car",
+                "A.car",
+                "--partial-info-plist",
+                "p.plist",
+                "--icon-file",
+                "a.png",
+                "--icon-file",
+                "b.png",
+            ]))
+            .unwrap()
+            .command
+            {
+                Command::Publish(p) => p,
+                other => panic!("{other:?}"),
+            };
+        assert_eq!(p.assets_car, Some(PathBuf::from("A.car")));
+        assert_eq!(p.partial_info_plist, Some(PathBuf::from("p.plist")));
+        assert_eq!(
+            p.icon_files,
+            [PathBuf::from("a.png"), PathBuf::from("b.png")]
+        );
     }
 }

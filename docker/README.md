@@ -84,6 +84,21 @@ xtool (`darwinToolsVersion` / `oamVersion` in `Sources/XToolSupport/SDKBuilder.s
 installs the offline tarballs as-is but stamps the SDK with its own versions, so change the
 release, both versions and all three checksums together.
 
+`REQUIRE_PINNED=1` turns all of this into hard errors: the build fails unless `XTOOL_RELEASE` is
+a tag with its three checksums, `NODE_VERSION` is set and `RUST_TOOLCHAIN` names a version (not
+`stable`). The release workflow always passes `REQUIRE_PINNED=1` and reads the values from
+repository variables (listed at the top of `.github/workflows/release.yml`), so a release cannot
+publish an image built from moving inputs. rustup-init itself is always pinned (`RUSTUP_VERSION`,
+per-arch `RUSTUP_INIT_SHA256_*` from the `rustup-init.sha256` files on static.rust-lang.org) and
+checksum-verified before it runs.
+
+The private osxcross build refuses a macOS SDK 27 or newer while `ld64.lld` is older than 23.1.3
+(`LLVM_VERSION=18` ships lld 18): upstream osxcross (build.sh:219-232) warns that older ld64.lld
+cannot parse the `arm64e.x1` targets in those SDKs' `.tbd` files. Use an SDK from Xcode 26 or
+earlier, or a newer `LLVM_VERSION`; `OSXCROSS_ALLOW_OLD_LLD=1` downgrades the error to a warning.
+When the image contains an osxcross toolchain, the build-time smoke test links a hello-world with
+`oa64-clang` and `o64-clang`.
+
 ## Apple software: public image vs. private image
 
 The default image contains **no Apple software**, so you may push it to a public registry. Every

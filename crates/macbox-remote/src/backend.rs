@@ -11,6 +11,7 @@ use macbox_core::{
     RemoteConfig, Result, Screenshot, Swipe, UiNode,
 };
 
+use crate::axcli::{self, AxCliSetting, AXCLI_INSTALL_HINT};
 use crate::runner::{CommandOutput, CommandRunner, LocalRunner, SshRunner};
 use crate::simctl::{
     log_show_argv, parse_device_list, parse_log_ndjson, select_device, simctl, SimDevice,
@@ -41,14 +42,17 @@ chmod 700 "$d" && mkdir -m 700 "$d/$2""#;
 /// Hint returned for operations simctl cannot do.
 const WDA_HINT: &str = "`xcrun simctl` has no touch, keyboard or accessibility-tree commands (`simctl io` only \
 captures screenshots/video and cannot inject touches). Run WebDriverAgent on this simulator and use the WDA \
-backend (macbox-wda) for this.";
+backend (macbox-wda) for this, or install the optional accessibility-cli helper (set MACBOX_AXCLI or put \
+accessibility-cli on the target's PATH).";
 
 /// iOS Simulator backend over `xcrun simctl`, run locally ([`SimctlBackend::local`]) or on a
 /// shared remote Mac over SSH ([`SimctlBackend::ssh`]).
 ///
 /// Supported: boot, status, install (.app / .ipa), launch, terminate, screenshot, logs,
-/// shutdown. `tap`, `swipe`, `type_text`, `press_button` and `ui_tree` return
-/// [`Error::Unsupported`]: simctl cannot do them (use WebDriverAgent).
+/// shutdown. `tap`, `swipe`, `type_text`, `press_button` and `ui_tree` need the optional
+/// [accessibility-cli](crate::axcli) helper on the target Mac (see [`AxCliSetting`]); without
+/// it they return [`Error::Unsupported`] with an install hint (simctl cannot do them; the
+/// other route is WebDriverAgent).
 pub struct SimctlBackend {
     runner: Box<dyn CommandRunner>,
     simulator: Option<String>,
@@ -56,6 +60,11 @@ pub struct SimctlBackend {
     name: &'static str,
     /// UDID resolved by the last boot/lookup.
     udid: Mutex<Option<String>>,
+    /// Whether/where to look for accessibility-cli.
+    axcli: AxCliSetting,
+    /// accessibility-cli path resolved by a successful probe (only successes are cached, so
+    /// installing it later takes effect without a restart).
+    axcli_path: Mutex<Option<String>>,
 }
 
 impl std::fmt::Debug for SimctlBackend {
@@ -64,6 +73,7 @@ impl std::fmt::Debug for SimctlBackend {
             .field("name", &self.name)
             .field("simulator", &self.simulator)
             .field("remote_dir", &self.remote_dir)
+            .field("axcli", &self.axcli)
             .finish_non_exhaustive()
     }
 }
@@ -72,6 +82,7 @@ impl SimctlBackend {
     /// Drive simulators on this Mac. `simulator` is a UDID or device name; `None` picks the
     /// first booted device (else an available iPhone on the newest iOS runtime).
     /// Scratch files (screenshots, extracted .ipa) go under `$TMPDIR/macbox`.
+    /// accessibility-cli is configured from [`axcli::AXCLI_ENV`] ([`AxCliSetting::from_env`]).
     pub fn local(simulator: Option<String>) -> Self {
         let dir = std::env::temp_dir().join("macbox");
         Self::with_runner(
@@ -79,25 +90,27 @@ impl SimctlBackend {
             simulator,
             dir.to_string_lossy().into_owned(),
         )
+        .with_axcli(AxCliSetting::from_env())
     }
 
     /// Drive simulators on a remote Mac over SSH per [`RemoteConfig`]. Fails if `host` is
     /// unset or `remote_dir` is not an absolute path (a `~` would not be expanded: every
-    /// remote argument is shell-quoted).
+    /// remote argument is shell-quoted). accessibility-cli is configured from
+    /// [`axcli::AXCLI_ENV`] in *this* process, naming a binary on the remote Mac.
     pub fn ssh(cfg: RemoteConfig) -> Result<Self> {
         validate_remote_dir(&cfg.remote_dir)?;
         let runner = SshRunner::new(&cfg)?;
-        Ok(Self::with_runner(
-            Box::new(runner),
-            cfg.simulator,
-            cfg.remote_dir,
-        ))
+        Ok(
+            Self::with_runner(Box::new(runner), cfg.simulator, cfg.remote_dir)
+                .with_axcli(AxCliSetting::from_env()),
+        )
     }
 
     /// Use any [`CommandRunner`]; `remote_dir` is the scratch/upload directory on the target
     /// and must be an absolute path (operations that need it fail with [`Error::Config`]
     /// otherwise). It is created mode 0700 and must be owned by the target user; every
     /// upload, extraction and scratch file goes into its own fresh subdirectory.
+    /// The accessibility-cli helper starts [`AxCliSetting::Off`]; see [`Self::with_axcli`].
     pub fn with_runner(
         runner: Box<dyn CommandRunner>,
         simulator: Option<String>,
@@ -118,6 +131,62 @@ impl SimctlBackend {
             remote_dir,
             name,
             udid: Mutex::new(None),
+            axcli: AxCliSetting::Off,
+            axcli_path: Mutex::new(None),
+        }
+    }
+
+    /// Use (or not) the optional accessibility-cli helper for `tap`, `swipe`, `type_text`,
+    /// `press_button` and `ui_tree`.
+    pub fn with_axcli(mut self, setting: AxCliSetting) -> Self {
+        self.axcli = setting;
+        *self.axcli_path.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        self
+    }
+
+    /// The accessibility-cli setting in effect.
+    pub fn axcli_setting(&self) -> &AxCliSetting {
+        &self.axcli
+    }
+
+    /// Resolve the accessibility-cli binary on the target: `Ok(None)` if it is disabled or
+    /// not found. A probe that cannot run at all (e.g. SSH down) is an error.
+    pub async fn axcli_path(&self) -> Result<Option<String>> {
+        let Some(candidate) = self.axcli.candidate() else {
+            return Ok(None);
+        };
+        if let Some(p) = self
+            .axcli_path
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+        {
+            return Ok(Some(p));
+        }
+        let out = self
+            .runner
+            .run(&axcli::probe_argv(candidate), None, FS_TIMEOUT)
+            .await?;
+        let found = if out.success() {
+            axcli::parse_probe(&out.stdout_str())
+        } else {
+            None
+        };
+        match &found {
+            Some(p) => {
+                tracing::debug!(path = %p, "found accessibility-cli");
+                *self.axcli_path.lock().unwrap_or_else(|p| p.into_inner()) = Some(p.clone());
+            }
+            None => tracing::debug!(candidate, "accessibility-cli not found on target"),
+        }
+        Ok(found)
+    }
+
+    /// The helper path, or the `Unsupported` error for `op` when it is off or absent.
+    async fn require_axcli(&self, op: &str) -> Result<String> {
+        match self.axcli_path().await? {
+            Some(p) => Ok(p),
+            None => Err(self.unsupported(op)),
         }
     }
 
@@ -276,7 +345,20 @@ impl SimctlBackend {
     }
 
     fn unsupported(&self, op: &str) -> Error {
-        Error::unsupported(self.name, format!("{op}: {WDA_HINT}"))
+        let why = match &self.axcli {
+            AxCliSetting::Off => "accessibility-cli helper disabled".to_string(),
+            AxCliSetting::Auto => format!(
+                "accessibility-cli not found in the target's PATH ({})",
+                axcli::AXCLI_NAME
+            ),
+            AxCliSetting::Path(p) => {
+                format!("accessibility-cli {p:?} not found or not executable on the target")
+            }
+        };
+        Error::unsupported(
+            self.name,
+            format!("{op}: {WDA_HINT} ({why}.) {AXCLI_INSTALL_HINT}"),
+        )
     }
 }
 
@@ -463,31 +545,79 @@ impl DeviceBackend for SimctlBackend {
         }
     }
 
-    async fn tap(&self, _at: Point) -> Result<()> {
-        Err(self.unsupported("tap"))
+    async fn tap(&self, at: Point) -> Result<()> {
+        let bin = self.require_axcli("tap").await?;
+        let udid = self.udid().await?;
+        self.run_ok(axcli::tap_argv(&bin, &udid, at)?, axcli::INPUT_TIMEOUT)
+            .await?;
+        Ok(())
     }
 
-    async fn swipe(&self, _swipe: Swipe) -> Result<()> {
-        Err(self.unsupported("swipe"))
+    async fn swipe(&self, swipe: Swipe) -> Result<()> {
+        let bin = self.require_axcli("swipe").await?;
+        let udid = self.udid().await?;
+        let timeout = axcli::INPUT_TIMEOUT
+            + Duration::from_secs_f64(if swipe.duration.is_finite() {
+                swipe.duration.clamp(0.0, 600.0)
+            } else {
+                0.0
+            });
+        self.run_ok(axcli::swipe_argv(&bin, &udid, &swipe)?, timeout)
+            .await?;
+        Ok(())
     }
 
-    async fn type_text(&self, _text: &str) -> Result<()> {
-        Err(self.unsupported("type_text"))
+    async fn type_text(&self, text: &str) -> Result<()> {
+        let bin = self.require_axcli("type_text").await?;
+        let udid = self.udid().await?;
+        let argv = axcli::type_argv(&bin, &udid, text)?;
+        let out = self.run_ok(argv.clone(), axcli::TYPE_TIMEOUT).await?;
+        if !axcli::type_succeeded(&out.stdout_str()) {
+            return Err(Error::Process {
+                command: crate::runner::join_quoted(&argv),
+                code: out.code,
+                stderr: format!(
+                    "accessibility-cli did not report setting a value on the focused element: {}",
+                    crate::runner::truncate(out.stdout_str().trim(), 1000)
+                ),
+            });
+        }
+        Ok(())
     }
 
     async fn press_button(&self, button: &str) -> Result<()> {
-        Err(Error::unsupported(
-            self.name,
-            format!(
-                "press_button('{button}'): `xcrun simctl` has no hardware-button command (`simctl ui` only changes \
-                 appearance/accessibility settings). Use the WDA backend (POST /wda/homescreen or \
-                 /session/:id/wda/pressButton)."
-            ),
-        ))
+        let no_simctl = format!(
+            "press_button('{button}'): `xcrun simctl` has no hardware-button command (`simctl ui` only changes \
+             appearance/accessibility settings). Use the WDA backend (POST /wda/homescreen or \
+             /session/:id/wda/pressButton)"
+        );
+        let Some(flag) = axcli::button_flag(button) else {
+            return Err(Error::unsupported(
+                self.name,
+                format!(
+                    "{no_simctl}; accessibility-cli only has --hid-home, --hid-lock, --hid-siri and --hid-side."
+                ),
+            ));
+        };
+        let Some(bin) = self.axcli_path().await? else {
+            return Err(Error::unsupported(
+                self.name,
+                format!("{no_simctl}, or install the optional helper. {AXCLI_INSTALL_HINT}"),
+            ));
+        };
+        let udid = self.udid().await?;
+        self.run_ok(axcli::button_argv(&bin, &udid, flag), axcli::INPUT_TIMEOUT)
+            .await?;
+        Ok(())
     }
 
     async fn ui_tree(&self) -> Result<UiNode> {
-        Err(self.unsupported("ui_tree"))
+        let bin = self.require_axcli("ui_tree").await?;
+        let udid = self.udid().await?;
+        let out = self
+            .run_ok(axcli::tree_argv(&bin, &udid), axcli::TREE_TIMEOUT)
+            .await?;
+        axcli::parse_tree_json(&out.stdout_str())
     }
 
     async fn logs(&self, query: &LogQuery) -> Result<Vec<LogLine>> {

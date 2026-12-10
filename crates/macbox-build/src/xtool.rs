@@ -99,6 +99,8 @@ pub(crate) async fn build(req: &BuildRequest) -> Result<Artifact> {
     }
 
     let mut c = Command::new(&xtool);
+    // Builds run project code (build scripts, manifests): never hand them macboxd's token.
+    c.env_remove("MACBOXD_TOKEN");
     c.args(xtool_build_args(
         req.release,
         req.ipa,

@@ -196,8 +196,46 @@ impl ServerConfig {
                 )));
             }
         }
-        Ok(())
+        validate_session_config(&self.macbox).map_err(|e| match e {
+            Error::Config(m) => Error::Config(format!("[macbox]: {m}")),
+            other => other,
+        })
     }
+}
+
+/// Largest accepted `vphone.boot_timeout_secs` (one day).
+pub const MAX_BOOT_TIMEOUT_SECS: u64 = 24 * 60 * 60;
+/// Accepted `vphone.memory_mb` range (256 MiB .. 1 TiB).
+pub const MEMORY_MB_RANGE: std::ops::RangeInclusive<u32> = 256..=1024 * 1024;
+/// Accepted `vphone.cpus` range.
+pub const CPUS_RANGE: std::ops::RangeInclusive<u32> = 1..=256;
+/// Accepted `vphone.tb_size_mb` range (QEMU TCG translation cache).
+pub const TB_SIZE_MB_RANGE: std::ops::RangeInclusive<u32> = 1..=64 * 1024;
+
+/// Range-check the numeric session settings a client can override, so absurd values are
+/// refused with [`Error::Config`] (400) before they reach timeout arithmetic or QEMU.
+pub fn validate_session_config(cfg: &MacboxConfig) -> Result<()> {
+    let v = &cfg.vphone;
+    if v.boot_timeout_secs == 0 || v.boot_timeout_secs > MAX_BOOT_TIMEOUT_SECS {
+        return Err(Error::Config(format!(
+            "vphone.boot_timeout_secs must be between 1 and {MAX_BOOT_TIMEOUT_SECS} (got {})",
+            v.boot_timeout_secs
+        )));
+    }
+    for (name, value, range) in [
+        ("vphone.memory_mb", v.memory_mb, &MEMORY_MB_RANGE),
+        ("vphone.cpus", v.cpus, &CPUS_RANGE),
+        ("vphone.tb_size_mb", v.tb_size_mb, &TB_SIZE_MB_RANGE),
+    ] {
+        if !range.contains(&value) {
+            return Err(Error::Config(format!(
+                "{name} must be between {} and {} (got {value})",
+                range.start(),
+                range.end()
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// Merge client-supplied `overrides` into `base`.
@@ -238,8 +276,11 @@ pub fn apply_overrides(
     }
     let mut merged = serde_json::to_value(base)?;
     deep_merge(&mut merged, overrides);
-    serde_json::from_value(merged)
-        .map_err(|e| Error::Config(format!("invalid config override: {e}")))
+    let cfg: MacboxConfig = serde_json::from_value(merged)
+        .map_err(|e| Error::Config(format!("invalid config override: {e}")))?;
+    validate_session_config(&cfg)
+        .map_err(|e| Error::Config(format!("invalid config override: {e}")))?;
+    Ok(cfg)
 }
 
 fn collect_leaves(v: &serde_json::Value, prefix: String, out: &mut Vec<String>) {
@@ -325,5 +366,32 @@ mod tests {
             apply_overrides(&base, &serde_json::Value::Null, &all).unwrap(),
             base
         );
+    }
+
+    #[test]
+    fn numeric_overrides_are_range_checked() {
+        let base = MacboxConfig::default();
+        let allowed = ServerConfig::default().allowed_config_overrides;
+        for bad in [
+            json!({"vphone": {"boot_timeout_secs": u64::MAX}}),
+            json!({"vphone": {"boot_timeout_secs": MAX_BOOT_TIMEOUT_SECS + 1}}),
+            json!({"vphone": {"boot_timeout_secs": 0}}),
+            json!({"vphone": {"memory_mb": u32::MAX}}),
+            json!({"vphone": {"memory_mb": 1}}),
+            json!({"vphone": {"cpus": 0}}),
+            json!({"vphone": {"cpus": 100_000}}),
+        ] {
+            let e = apply_overrides(&base, &bad, &allowed).unwrap_err();
+            assert!(matches!(e, Error::Config(_)), "{bad}: {e}");
+        }
+        let ok = apply_overrides(
+            &base,
+            &json!({"vphone": {"boot_timeout_secs": MAX_BOOT_TIMEOUT_SECS, "cpus": 8, "memory_mb": 8192}}),
+            &allowed,
+        )
+        .unwrap();
+        assert_eq!(ok.vphone.boot_timeout_secs, MAX_BOOT_TIMEOUT_SECS);
+        // The operator's own [macbox] table is held to the same ranges.
+        assert!(ServerConfig::from_toml("[macbox.vphone]\ncpus = 0\n").is_err());
     }
 }

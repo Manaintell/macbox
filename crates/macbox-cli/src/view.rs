@@ -2,7 +2,12 @@
 //!
 //! The viewer (`GET /`), `/frame`, `/mjpeg` and `/ws` come from macbox-stream; this module only
 //! binds, optionally installs/launches an app first, prints the URL and serves until Ctrl-C.
-//! There is no authentication: non-loopback addresses need `--allow-remote`.
+//! There is no authentication: non-loopback addresses need `--allow-remote`. Browser attacks
+//! are refused by [`macbox_stream::guarded_router`]: requests with a foreign `Origin` (cross-site
+//! WebSocket hijacking) and, on loopback, requests whose `Host` is not a loopback name (DNS
+//! rebinding) get 403. `--allow-remote` drops the loopback-Host rule (a proxy or tunnel serves
+//! it under another name), but the Origin rule stays: the proxy must forward the browser's
+//! `Host` header unchanged (nginx: `proxy_set_header Host $host;`).
 
 use std::io::Write as _;
 use std::net::SocketAddr;
@@ -30,6 +35,8 @@ pub fn check_listen(addr: SocketAddr, allow_remote: bool) -> Result<(), Error> {
     Err(Error::Config(format!(
         "refusing to serve the viewer on {addr}: it has no authentication and accepts device input. \
          Use a loopback address (127.0.0.1) or pass --allow-remote behind an authenticating proxy \
+         that forwards the original Host header (browser requests whose Origin does not match \
+         Host are refused) \
          (or use `macbox serve`, which has tokens)"
     )))
 }
@@ -71,7 +78,14 @@ pub async fn view(
     prepare(backend.as_ref(), args).await?;
     let name = backend.name().to_string();
     let hub = Arc::new(StreamHub::new(backend, StreamConfig::default()));
-    let app = macbox_stream::router(hub);
+    // No tokens here: refuse cross-site browser requests (any web page could otherwise drive
+    // the device through /ws) and, on loopback, DNS-rebound Host names.
+    // `--allow-remote` means "reachable through something else" (a proxy or tunnel), whose
+    // public Host name is then legitimately not a loopback name.
+    let guard = macbox_stream::ViewerGuard {
+        loopback_host_only: args.listen.ip().is_loopback() && !args.allow_remote,
+    };
+    let app = macbox_stream::guarded_router(hub, guard);
     let listener = tokio::net::TcpListener::bind(args.listen)
         .await
         .map_err(|e| {

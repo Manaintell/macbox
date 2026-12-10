@@ -15,6 +15,7 @@ use macbox_core::{
     Artifact, DeviceBackend, Error, ImageFormat, LogLine, LogQuery, MacboxConfig, Platform, Point,
     Swipe, UiNode,
 };
+use macbox_darling::{DarlingBackend, DarlingConfig};
 use macbox_electron::{ElectronBackend, ElectronBackendConfig};
 use macbox_remote::SimctlBackend;
 use macbox_vphone::VphoneBackend;
@@ -22,7 +23,7 @@ use serde_json::{json, Value};
 
 use crate::cli::{BackendKind, BuildArgs, Cli, Command, ConfigCmd, SnapshotCmd};
 use crate::exit;
-use crate::{bench, caps, serve, view};
+use crate::{bench, caps, publish, serve, view};
 
 /// What a successful command prints, and its exit code.
 #[derive(Debug)]
@@ -74,6 +75,7 @@ enum Device {
     Vphone(Arc<VphoneBackend>),
     Sim(Arc<SimctlBackend>),
     Electron(Arc<ElectronBackend>),
+    Darling(Arc<DarlingBackend>),
 }
 
 impl Device {
@@ -82,6 +84,7 @@ impl Device {
             Device::Vphone(b) => b.clone(),
             Device::Sim(b) => b.clone(),
             Device::Electron(b) => b.clone(),
+            Device::Darling(b) => b.clone(),
         }
     }
 }
@@ -104,7 +107,21 @@ fn make_device(kind: BackendKind, cfg: &MacboxConfig) -> macbox_core::Result<Dev
         BackendKind::Electron => Device::Electron(Arc::new(ElectronBackend::new(
             ElectronBackendConfig::default(),
         ))),
+        BackendKind::Darling => Device::Darling(Arc::new(DarlingBackend::new(darling_config()))),
     })
+}
+
+/// The darling backend in detached-session mode: every `macbox` command is its own process, so
+/// Xvfb, apps and their logs live outside it (see `macbox_darling::session`).
+/// `MACBOX_DARLING_DISPLAY` selects an existing X display (it must run without MIT-SHM).
+fn darling_config() -> DarlingConfig {
+    DarlingConfig {
+        state_dir: Some(macbox_darling::default_state_dir()),
+        display: std::env::var("MACBOX_DARLING_DISPLAY")
+            .ok()
+            .filter(|d| !d.trim().is_empty()),
+        ..DarlingConfig::default()
+    }
 }
 
 /// The electron backend keeps the app inside this process (installing only records the
@@ -198,6 +215,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<Outcome> {
             out?
         }
         Command::Serve(args) => serve::serve(config_path.as_deref(), &args, cli.json).await?,
+        Command::Publish(args) => publish::run(&args).await?,
         Command::Build(args) => build(&cfg()?, args).await?,
         Command::Sign { path, platform } => {
             let cfg = cfg()?;
@@ -778,7 +796,10 @@ async fn device_command(b: &dyn DeviceBackend, cmd: Command) -> anyhow::Result<O
         | Command::Mcp
         | Command::Bench(_)
         | Command::View(_)
-        | Command::Serve(_) => return Err(anyhow::anyhow!("internal error: not a device command")),
+        | Command::Serve(_)
+        | Command::Publish(_) => {
+            return Err(anyhow::anyhow!("internal error: not a device command"))
+        }
     })
 }
 
@@ -1351,6 +1372,14 @@ mod tests {
             make_device(BackendKind::Electron, &cfg),
             Ok(Device::Electron(_))
         ));
+        // Nor does constructing the darling backend; it runs in detached-session mode.
+        match make_device(BackendKind::Darling, &cfg) {
+            Ok(Device::Darling(b)) => {
+                assert_eq!(b.name(), "darling");
+                assert!(b.config().state_dir.is_some());
+            }
+            _ => panic!("expected the darling backend"),
+        }
     }
 
     #[test]

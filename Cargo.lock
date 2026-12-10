@@ -1210,11 +1210,14 @@ dependencies = [
  "macbox-darling",
  "macbox-electron",
  "macbox-mcp",
+ "macbox-publish",
  "macbox-remote",
  "macbox-server",
  "macbox-stream",
  "macbox-vphone",
+ "p256",
  "predicates",
+ "rand_core 0.6.4",
  "serde_json",
  "tempfile",
  "tokio",
@@ -1275,7 +1278,19 @@ dependencies = [
 name = "macbox-hostclient"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "axum",
  "macbox-core",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "urlencoding",
+ "uuid",
 ]
 
 [[package]]

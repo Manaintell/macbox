@@ -12,6 +12,7 @@
 #                scripts/ci/check-image-policy.sh: no Apple files, clean stdout, healthcheck
 #
 # Actions are pinned by major version. Every job has a timeout.
+# release.yml runs this whole workflow (workflow_call) before building anything for a tag.
 
 name: CI
 
@@ -20,6 +21,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # release.yml calls this workflow and gates every release job on it.
+  workflow_call:
 
 permissions:
   contents: read

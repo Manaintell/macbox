@@ -529,23 +529,55 @@ impl<S: Send + Sync, T: DeserializeOwned> FromRequest<S> for JsonBody<T> {
                 ApiError::bad_request(e.body_text())
             }
         })?;
-        let slice: &[u8] = if bytes.iter().all(u8::is_ascii_whitespace) {
-            b"{}"
-        } else {
-            &bytes
-        };
-        serde_json::from_slice(slice)
-            .map(JsonBody)
-            .map_err(|e| ApiError::bad_request(format!("invalid JSON body: {e}")))
+        parse_json_body(&bytes).map(JsonBody)
     }
 }
 
+/// Parse a JSON request body; an empty (all-whitespace) body is read as `{}`.
+fn parse_json_body<T: DeserializeOwned>(bytes: &[u8]) -> ApiResult<T> {
+    let slice: &[u8] = if bytes.iter().all(u8::is_ascii_whitespace) {
+        b"{}"
+    } else {
+        bytes
+    };
+    serde_json::from_slice(slice)
+        .map_err(|e| ApiError::bad_request(format!("invalid JSON body: {e}")))
+}
+
+/// Read a whole request body, failing with 413 as soon as it exceeds `limit` bytes (checked
+/// against `Content-Length` first, then while streaming, so nothing larger is buffered).
+async fn read_capped(req: Request, limit: usize) -> ApiResult<Bytes> {
+    let too_large = || ApiError::payload_too_large(limit as u64);
+    if let Some(len) = req
+        .headers()
+        .get(header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok()?.parse::<u64>().ok())
+    {
+        if len > limit as u64 {
+            return Err(too_large());
+        }
+    }
+    let mut stream = req.into_body().into_data_stream();
+    let mut buf = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|e| ApiError::bad_request(format!("body interrupted: {e}")))?;
+        if buf.len() + chunk.len() > limit {
+            return Err(too_large());
+        }
+        buf.extend_from_slice(&chunk);
+    }
+    Ok(Bytes::from(buf))
+}
+
+/// Run a device operation of session `s` with a time limit. The operation is cancelled (and
+/// 409 returned) if the session starts closing meanwhile, so teardown never races it.
 async fn bounded<T>(
+    s: &Session,
     what: &str,
     limit: Duration,
     fut: impl Future<Output = macbox_core::Result<T>>,
 ) -> ApiResult<T> {
-    match tokio::time::timeout(limit, fut).await {
+    match s.until_closed(tokio::time::timeout(limit, fut)).await? {
         Ok(r) => r.map_err(|e| {
             tracing::warn!(op = what, error = %e, "device operation failed");
             ApiError::from(e)
@@ -554,13 +586,18 @@ async fn bounded<T>(
     }
 }
 
+/// Look up `id` for `p` and mark it busy for the rest of the request (atomically; see
+/// [`SessionManager::acquire`]).
 fn session(st: &AppState, p: &Principal, id: &str) -> ApiResult<(Arc<Session>, ActivityGuard)> {
-    let s = st
-        .sessions
-        .get(id, &p.owner)
-        .ok_or_else(|| ApiError::not_found(format!("no session '{id}'")))?;
-    let g = s.activity();
-    Ok((s, g))
+    st.sessions
+        .acquire(id, &p.owner)
+        .ok_or_else(|| ApiError::not_found(format!("no session '{id}'")))
+}
+
+/// Time allowed for `POST .../boot`: the configured vphone boot timeout (at least 60 s) plus
+/// two minutes for QEMU start and restore. Saturates instead of overflowing.
+pub fn boot_request_limit(boot_timeout_secs: u64) -> Duration {
+    Duration::from_secs(boot_timeout_secs.max(60).saturating_add(120))
 }
 
 fn ok() -> Json<Value> {
@@ -669,9 +706,9 @@ async fn boot(
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let (s, _g) = session(&st, &p, &id)?;
-    let limit = Duration::from_secs(s.config.vphone.boot_timeout_secs.max(60) + 120);
-    bounded("boot", limit, s.backend.boot()).await?;
-    let status = bounded("status", OP_TIMEOUT, s.backend.status()).await?;
+    let limit = boot_request_limit(s.config.vphone.boot_timeout_secs);
+    bounded(&s, "boot", limit, s.backend.boot()).await?;
+    let status = bounded(&s, "status", OP_TIMEOUT, s.backend.status()).await?;
     Ok(Json(json!({ "ok": true, "status": status })))
 }
 
@@ -681,7 +718,7 @@ async fn shutdown_device(
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let (s, _g) = session(&st, &p, &id)?;
-    bounded("shutdown", OP_TIMEOUT, s.backend.shutdown()).await?;
+    bounded(&s, "shutdown", OP_TIMEOUT, s.backend.shutdown()).await?;
     Ok(ok())
 }
 
@@ -691,7 +728,7 @@ async fn status(
     Path(id): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let (s, _g) = session(&st, &p, &id)?;
-    let status = bounded("status", OP_TIMEOUT, s.backend.status()).await?;
+    let status = bounded(&s, "status", OP_TIMEOUT, s.backend.status()).await?;
     Ok(Json(
         serde_json::to_value(status).map_err(|e| ApiError::internal(e.to_string()))?,
     ))
@@ -711,7 +748,7 @@ async fn launch(
 ) -> ApiResult<Json<Value>> {
     let (s, _g) = session(&st, &p, &id)?;
     let bid = non_empty("bundle_id", &b.bundle_id)?;
-    bounded("launch", OP_TIMEOUT, s.backend.launch(bid)).await?;
+    bounded(&s, "launch", OP_TIMEOUT, s.backend.launch(bid)).await?;
     Ok(Json(json!({ "ok": true, "bundle_id": bid })))
 }
 
@@ -723,7 +760,7 @@ async fn terminate(
 ) -> ApiResult<Json<Value>> {
     let (s, _g) = session(&st, &p, &id)?;
     let bid = non_empty("bundle_id", &b.bundle_id)?;
-    bounded("terminate", OP_TIMEOUT, s.backend.terminate(bid)).await?;
+    bounded(&s, "terminate", OP_TIMEOUT, s.backend.terminate(bid)).await?;
     Ok(Json(json!({ "ok": true, "bundle_id": bid })))
 }
 
@@ -733,7 +770,7 @@ async fn screenshot(
     Path(id): Path<String>,
 ) -> ApiResult<Response> {
     let (s, _g) = session(&st, &p, &id)?;
-    let shot = bounded("screenshot", OP_TIMEOUT, s.backend.screenshot()).await?;
+    let shot = bounded(&s, "screenshot", OP_TIMEOUT, s.backend.screenshot()).await?;
     if shot.data.is_empty() {
         return Err(ApiError::from(Error::protocol(
             "backend returned an empty screenshot",
@@ -779,7 +816,7 @@ async fn tap(
         x: check_coord("x", b.x)?,
         y: check_coord("y", b.y)?,
     };
-    bounded("tap", OP_TIMEOUT, s.backend.tap(at)).await?;
+    bounded(&s, "tap", OP_TIMEOUT, s.backend.tap(at)).await?;
     Ok(ok())
 }
 
@@ -817,6 +854,7 @@ async fn swipe(
     }
     let limit = OP_TIMEOUT + Duration::from_secs_f64(duration);
     bounded(
+        &s,
         "swipe",
         limit,
         s.backend.swipe(Swipe { from, to, duration }),
@@ -848,7 +886,7 @@ async fn type_text(
             "`text` exceeds {MAX_TYPE_CHARS} characters"
         ))));
     }
-    bounded("type_text", OP_TIMEOUT, s.backend.type_text(&b.text)).await?;
+    bounded(&s, "type_text", OP_TIMEOUT, s.backend.type_text(&b.text)).await?;
     Ok(Json(json!({ "ok": true, "chars": b.text.chars().count() })))
 }
 
@@ -866,7 +904,7 @@ async fn button(
 ) -> ApiResult<Json<Value>> {
     let (s, _g) = session(&st, &p, &id)?;
     let name = non_empty("name", &b.name)?;
-    bounded("press_button", OP_TIMEOUT, s.backend.press_button(name)).await?;
+    bounded(&s, "press_button", OP_TIMEOUT, s.backend.press_button(name)).await?;
     Ok(ok())
 }
 
@@ -884,7 +922,7 @@ async fn ui_tree(
     Query(q): Query<UiTreeQuery>,
 ) -> ApiResult<Json<Value>> {
     let (s, _g) = session(&st, &p, &id)?;
-    let tree = bounded("ui_tree", OP_TIMEOUT, s.backend.ui_tree()).await?;
+    let tree = bounded(&s, "ui_tree", OP_TIMEOUT, s.backend.ui_tree()).await?;
     if q.raw.unwrap_or(false) {
         return Ok(Json(json!({ "total": tree.count(), "tree": tree })));
     }
@@ -935,6 +973,7 @@ async fn logs(
         limit,
     };
     let lines = bounded(
+        &s,
         "logs",
         OP_TIMEOUT + Duration::from_secs_f64(seconds),
         s.backend.logs(&query),
@@ -1070,7 +1109,10 @@ async fn receive_artifact(
         .unwrap_or("")
         .to_ascii_lowercase();
     if ct.starts_with("application/json") {
-        let JsonBody(b) = JsonBody::<InstallJson>::from_request(req, &()).await?;
+        // The route's body limit is the (large) upload limit; a JSON body only names a build,
+        // so it is read under the JSON limit instead.
+        let bytes = read_capped(req, st.cfg.limits.max_json_bytes).await?;
+        let b: InstallJson = parse_json_body(&bytes)?;
         let job = st
             .builds
             .get(&b.build_id, &p.owner)
@@ -1142,7 +1184,7 @@ async fn receive_artifact(
     let path = uploads.join(&name);
     let platform = match infer_platform(&path) {
         Some(p) => p,
-        None => bounded("status", OP_TIMEOUT, s.backend.status())
+        None => bounded(s, "status", OP_TIMEOUT, s.backend.status())
             .await
             .map(|st| st.platform)
             .unwrap_or(Platform::Ios),
@@ -1166,8 +1208,8 @@ async fn install(
     req: Request,
 ) -> ApiResult<Json<Value>> {
     let (s, _g) = session(&st, &p, &id)?;
-    let (artifact, mut info) = receive_artifact(&st, &p, &s, req).await?;
-    bounded("install", INSTALL_TIMEOUT, s.backend.install(&artifact)).await?;
+    let (artifact, mut info) = s.until_closed(receive_artifact(&st, &p, &s, req)).await??;
+    bounded(&s, "install", INSTALL_TIMEOUT, s.backend.install(&artifact)).await?;
     info["platform"] = json!(artifact.platform);
     info["bundle_id"] = json!(artifact.bundle_id);
     Ok(Json(json!({ "ok": true, "installed": info })))
@@ -1304,6 +1346,13 @@ mod tests {
         assert_eq!(cookie(&h, STREAM_COOKIE), Some("tt"));
         assert!(valid_request_id(&HeaderValue::from_static("abc-123")).is_some());
         assert!(valid_request_id(&HeaderValue::from_static("a b")).is_none());
+    }
+
+    #[test]
+    fn boot_limit_saturates() {
+        assert_eq!(boot_request_limit(0), Duration::from_secs(180));
+        assert_eq!(boot_request_limit(1800), Duration::from_secs(1920));
+        assert_eq!(boot_request_limit(u64::MAX), Duration::from_secs(u64::MAX));
     }
 
     #[test]

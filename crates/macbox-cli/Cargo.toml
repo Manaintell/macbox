@@ -23,8 +23,10 @@ macbox-remote.workspace = true
 macbox-mcp = { workspace = true, optional = true }
 macbox-bench.workspace = true
 macbox-electron.workspace = true
+macbox-darling.workspace = true
 macbox-server.workspace = true
 macbox-stream.workspace = true
+macbox-publish.workspace = true
 anyhow.workspace = true
 axum.workspace = true
 clap.workspace = true
@@ -38,3 +40,6 @@ async-trait.workspace = true
 assert_cmd = "2"
 predicates = "3"
 tempfile.workspace = true
+# publish.rs tests: a throwaway P-256 key for App Store Connect auth parsing.
+p256 = { version = "0.13", features = ["ecdsa", "pem", "pkcs8"] }
+rand_core = { version = "0.6", features = ["getrandom"] }

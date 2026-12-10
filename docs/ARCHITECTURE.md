@@ -184,12 +184,24 @@ into `remote_dir`.
 - screenshot: `Page.captureScreenshot` (PNG); tap/swipe: `Input.dispatchMouseEvent` in CSS pixels;
   type: `Input.insertText`; UI tree: `Accessibility.getFullAXTree` plus `DOM.getBoxModel` frames;
   logs: console/exception events and the app's stdout/stderr, kept in a ring buffer.
+- swipe scrolls by default (`SwipeMode::Scroll`: `mouseWheel` events at the start point with
+  `delta = from - to`, so "swipe up" scrolls down as on iOS); a desktop page does not scroll on
+  a mouse drag. `SwipeMode::Drag` (left-button press, moves, release) is a config option for
+  sliders and drag-and-drop; macboxd uses the default.
+- `--no-sandbox` is passed by default on Linux (as Playwright does) and as root; set
+  `no_sandbox = Some(false)` to keep Chromium's sandbox. If the app dies because the sandbox
+  cannot start, launch returns a config error naming that option.
+- Xvfb is stopped with SIGTERM (then SIGKILL after `kill_grace`) so it removes its lock and
+  socket; a lock left by a killed server (its pid no longer exists) is reclaimed on the next boot.
 - `press_button` is `Unsupported`; `launch` ignores the bundle id (it starts the installed exe).
 - State (the installed exe, the running app, Xvfb) lives in the process that owns the backend.
 
 ## Streaming, benchmarks and the daemon
 
-- `macbox view` and each `macboxd` session mount `macbox_stream::router` over one `StreamHub`.
+- `macbox view` mounts `macbox_stream::guarded_router` (it has no tokens: a foreign `Origin` gets
+  403, which stops cross-site WebSocket hijacking, and on loopback so does a non-loopback `Host`,
+  which stops DNS rebinding); each `macboxd` session mounts the plain `macbox_stream::router`
+  behind macboxd's own auth. Each uses one `StreamHub`.
   The hub polls `screenshot()` only while a viewer is connected, with backoff on unchanged frames.
   macboxd applies no request timeout to stream routes (they are long-lived).
 - `macbox bench` / macbox-bench time each scenario with warmups, prepare steps and per-run

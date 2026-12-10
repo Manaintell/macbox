@@ -37,7 +37,8 @@ pub mod entitlements;
 pub mod logs;
 
 pub use backend::{
-    find_app_executable, launch_args, DisplayMode, ElectronBackend, ElectronBackendConfig,
+    find_app_executable, inspect_x_lock, launch_args, resolve_no_sandbox, DisplayMode,
+    ElectronBackend, ElectronBackendConfig, SwipeMode, XLock,
 };
 pub use build::{
     build, build_with, builder_args, builder_command_argv, ElectronBuildOptions,

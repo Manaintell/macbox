@@ -7,7 +7,7 @@ use std::time::Duration;
 use macbox_core::{
     Artifact, DeviceBackend, Error, ImageFormat, LogQuery, Platform, Point, Rect, Swipe,
 };
-use macbox_electron::{DisplayMode, ElectronBackend, ElectronBackendConfig};
+use macbox_electron::{DisplayMode, ElectronBackend, ElectronBackendConfig, SwipeMode};
 
 fn linux_artifact(path: std::path::PathBuf) -> Artifact {
     Artifact {
@@ -74,7 +74,8 @@ async fn launch_drive_observe_terminate() {
     );
     assert_eq!(mouse[2]["buttons"], 0);
 
-    // Swipe: press at from, mouseMoved steps with the button held, release at to.
+    // Swipe (default SwipeMode::Scroll): pointer to `from`, then mouseWheel events at `from`
+    // whose deltas add up to from - to (finger down => content scrolls up => negative deltaY).
     b.swipe(Swipe {
         from: Point { x: 10.0, y: 10.0 },
         to: Point { x: 10.0, y: 110.0 },
@@ -85,16 +86,22 @@ async fn launch_drive_observe_terminate() {
     let mouse = m.calls_of("Input.dispatchMouseEvent");
     let sw = &mouse[3..];
     assert_eq!(sw[0]["type"], "mouseMoved");
-    assert_eq!(sw[1]["type"], "mousePressed");
-    let last = sw.last().unwrap();
-    assert_eq!(last["type"], "mouseReleased");
-    assert_eq!(last["y"].as_f64(), Some(110.0));
-    let moves = &sw[2..sw.len() - 1];
-    assert!(moves.len() >= 5);
-    assert!(moves
-        .iter()
-        .all(|p| p["type"] == "mouseMoved" && p["buttons"] == 1));
-    assert_eq!(moves.last().unwrap()["y"].as_f64(), Some(110.0));
+    let wheels = &sw[1..];
+    assert!(wheels.len() >= 5, "{wheels:?}");
+    assert!(wheels.iter().all(|p| p["type"] == "mouseWheel"
+        && p["x"].as_f64() == Some(10.0)
+        && p["y"].as_f64() == Some(10.0)));
+    let total = |k: &str| wheels.iter().map(|p| p[k].as_f64().unwrap()).sum::<f64>();
+    assert!(
+        (total("deltaY") + 100.0).abs() < 1e-6,
+        "{}",
+        total("deltaY")
+    );
+    assert!(total("deltaX").abs() < 1e-6);
+    assert!(
+        !sw.iter().any(|p| p["type"] == "mousePressed"),
+        "a scroll must not press a button"
+    );
 
     // Typing.
     b.type_text("héllo").await.unwrap();
@@ -282,4 +289,85 @@ async fn missing_xvfb_is_tool_missing() {
         ..cfg()
     });
     assert!(matches!(b.boot().await, Err(Error::ToolMissing { .. })));
+}
+
+#[tokio::test]
+async fn swipe_drag_mode_presses_moves_and_releases() {
+    let m = common::start().await;
+    let dir = tempfile::tempdir().unwrap();
+    let app = common::fake_app(dir.path(), m.port);
+    let b = ElectronBackend::new(ElectronBackendConfig {
+        swipe_mode: SwipeMode::Drag,
+        ..cfg()
+    });
+    b.install(&linux_artifact(app)).await.unwrap();
+    b.launch("x").await.unwrap();
+    b.swipe(Swipe {
+        from: Point { x: 10.0, y: 10.0 },
+        to: Point { x: 10.0, y: 110.0 },
+        duration: 0.1,
+    })
+    .await
+    .unwrap();
+    let sw = m.calls_of("Input.dispatchMouseEvent");
+    assert_eq!(sw[0]["type"], "mouseMoved");
+    assert_eq!(sw[1]["type"], "mousePressed");
+    let last = sw.last().unwrap();
+    assert_eq!(last["type"], "mouseReleased");
+    assert_eq!(last["y"].as_f64(), Some(110.0));
+    let moves = &sw[2..sw.len() - 1];
+    assert!(moves.len() >= 5);
+    assert!(moves
+        .iter()
+        .all(|p| p["type"] == "mouseMoved" && p["buttons"] == 1));
+    assert!(!sw.iter().any(|p| p["type"] == "mouseWheel"));
+    b.shutdown().await.unwrap();
+}
+
+/// An "app" that dies the way Chromium does when its sandbox cannot be set up.
+fn sandbox_crash_app(dir: &std::path::Path) -> std::path::PathBuf {
+    common::write_exec(
+        &dir.join("sandbox-crash"),
+        "#!/bin/sh\n\
+         echo \"[1:1:FATAL:setuid_sandbox_host.cc(158)] The SUID sandbox helper binary was found, \
+         but is not configured correctly. Rather than run without sandboxing I'm aborting now.\" >&2\n\
+         exit 133\n",
+    )
+}
+
+#[tokio::test]
+async fn sandbox_abort_names_the_no_sandbox_option() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = sandbox_crash_app(dir.path());
+    // Sandbox kept on (as an operator might configure): the failure says how to fix it.
+    let b = ElectronBackend::new(cfg());
+    b.install(&linux_artifact(app.clone())).await.unwrap();
+    match b.launch("x").await {
+        Err(Error::Config(m)) => {
+            assert!(m.contains("no_sandbox"), "{m}");
+            assert!(m.contains("SUID sandbox helper"), "{m}");
+        }
+        other => panic!("expected a Config error, got {other:?}"),
+    }
+    // With --no-sandbox already passed, the same exit is a plain process failure.
+    let b = ElectronBackend::new(ElectronBackendConfig {
+        no_sandbox: Some(true),
+        ..cfg()
+    });
+    b.install(&linux_artifact(app)).await.unwrap();
+    assert!(matches!(b.launch("x").await, Err(Error::Process { .. })));
+}
+
+#[test]
+fn no_sandbox_defaults() {
+    use macbox_electron::resolve_no_sandbox;
+    // Linux: on by default (Playwright's default), root or not.
+    assert!(resolve_no_sandbox(None, true, false));
+    assert!(resolve_no_sandbox(None, true, true));
+    // Elsewhere only as root.
+    assert!(!resolve_no_sandbox(None, false, false));
+    assert!(resolve_no_sandbox(None, false, true));
+    // An explicit setting always wins.
+    assert!(!resolve_no_sandbox(Some(false), true, true));
+    assert!(resolve_no_sandbox(Some(true), false, false));
 }

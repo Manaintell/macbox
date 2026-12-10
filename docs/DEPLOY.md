@@ -157,6 +157,8 @@ vphone = 1
 
 [macbox.vphone]                     # same schema as macbox.toml (README.md)
 vm_dir = "/var/lib/macbox/vphone/vm"
+vsock = "vhost"                     # REQUIRED with stock vphone-linux QEMU (section 5.1); the
+                                    # default "uds" needs QEMU from the unmerged vsock-uds branch
 ```
 
 Tokens (one per client; the label becomes the session owner):
@@ -379,7 +381,19 @@ scripts/vphone-setup.sh build && scripts/vphone-setup.sh check && scripts/vphone
 ```
 
 Give the `macbox` user access to `/dev/vhost-vsock` (a udev rule or group), and point
-`[macbox.vphone]` in `macboxd.toml` at the VM. One vphone session per macboxd (default
+`[macbox.vphone]` in `macboxd.toml` at the VM **with `vsock = "vhost"`**. The built-in default
+is `vsock = "uds"`, for which macbox passes `-device virtio-vsock-uds-pci`; that device exists
+only in QEMU built from the unmerged `vsock-uds` branch (scripts/vphone-setup.sh,
+docs/research/vphone-linux.md:23), so the stock QEMU built above does not have it and QEMU
+would refuse to start:
+
+```toml
+[macbox.vphone]
+vm_dir = "/var/lib/macbox/vphone/vm"
+vsock = "vhost"
+```
+
+One vphone session per macboxd (default
 `max_sessions_per_backend.vphone = 1`): run one macboxd per VM host.
 
 ### 5.2 Apple Silicon running Linux (Asahi), M1/M2: vphone under KVM

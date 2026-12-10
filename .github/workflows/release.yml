@@ -1,15 +1,32 @@
 # Release pipeline, triggered by pushing a tag `v*` (e.g. v0.2.0, v0.2.0-rc.1).
 #
+#   ci              the whole CI workflow (ci.yml via workflow_call: fmt, clippy, tests, shellcheck,
+#                   hadolint, cargo-deny, docker policy check) on the tagged commit. Every other
+#                   job depends on it, so an untested tag publishes nothing.
 #   binaries        macbox + macboxd for x86_64-unknown-linux-gnu (ubuntu-24.04),
 #                   aarch64-unknown-linux-gnu (ubuntu-24.04-arm, native) and aarch64-apple-darwin
 #                   (macos-15); one tar.gz + .sha256 per target (scripts/ci/package-release.sh)
 #   github-release  SHA256SUMS over all archives, GitHub Release with the archives attached
 #                   (tags containing '-' are marked as pre-releases)
-#   image           docker/Dockerfile built NATIVELY per arch (amd64 on ubuntu-24.04, arm64 on
-#                   ubuntu-24.04-arm), policy-checked (scripts/ci/check-image-policy.sh), then
-#                   pushed by digest to ghcr.io/<owner>/<repo>
-#   image-manifest  merges the two digests into one multi-arch tag set with
-#                   `docker buildx imagetools create`
+#   image           docker/Dockerfile built ONCE, NATIVELY per arch (amd64 on ubuntu-24.04, arm64
+#                   on ubuntu-24.04-arm) with REQUIRE_PINNED=1 and pushed by digest (untagged) to
+#                   ghcr.io/<owner>/<repo>; that exact digest is then pulled back and
+#                   policy-checked (scripts/ci/check-image-policy.sh). Only a digest that passed
+#                   is handed to image-manifest, so the published bytes are the checked bytes.
+#   image-manifest  needs image AND binaries: merges the two digests into one multi-arch tag set
+#                   with `docker buildx imagetools create`. Public tags therefore move only when
+#                   every artifact of the release was produced.
+#
+# Pinned build inputs (REQUIRE_PINNED=1 makes the image build FAIL if any is missing). Set these
+# repository variables (Settings > Secrets and variables > Actions > Variables) before tagging;
+# the values must come from the upstream releases (never guessed):
+#   XTOOL_RELEASE                                    xtool release tag (not "latest")
+#   XTOOL_SHA256_AMD64 / XTOOL_SHA256_ARM64          sha256 of xtool-<arch>.AppImage
+#   XTOOL_TOOLSET_SHA256_AMD64 / _ARM64              sha256 of toolset-<arch>.tar.gz
+#   XTOOL_OAM_SHA256_AMD64 / _ARM64                  sha256 of OpenAppleMacrosServer-<arch>.tar.gz
+#   (XTOOL_DARWIN_TOOLS_VERSION / XTOOL_OAM_VERSION  optional; must match the xtool release)
+#   NODE_VERSION                                     exact Node.js release, e.g. 24.11.1
+#   RUST_TOOLCHAIN                                   exact Rust version, e.g. 1.92.0
 #
 # Apple policy: the public image is built WITHOUT any build context other than the repository
 # (never `--build-context sdk=...`), and check-image-policy.sh fails the release if an Apple
@@ -35,8 +52,15 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  ci:
+    name: CI (gate)
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   binaries:
     name: binaries (${{ matrix.target }})
+    needs: [ci]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -110,6 +134,7 @@ jobs:
 
   image:
     name: image (${{ matrix.platform }})
+    needs: [ci]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     permissions:
@@ -121,8 +146,10 @@ jobs:
         include:
           - platform: linux/amd64
             os: ubuntu-24.04
+            arch: AMD64
           - platform: linux/arm64
             os: ubuntu-24.04-arm
+            arch: ARM64
     steps:
       - uses: actions/checkout@v4
       - name: Image name (lower case, as OCI requires)
@@ -145,23 +172,9 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      # 1. Build and load locally so the policy check inspects exactly what will be pushed.
-      - name: Build (load)
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/Dockerfile
-          platforms: ${{ matrix.platform }}
-          labels: ${{ steps.meta.outputs.labels }}
-          load: true
-          push: false
-          tags: macbox-sandbox:release-check
-          cache-from: type=gha,scope=image-${{ env.PLATFORM_PAIR }}
-          cache-to: type=gha,mode=max,scope=image-${{ env.PLATFORM_PAIR }}
-      - name: Image policy (no Apple files) and smoke checks
-        run: scripts/ci/check-image-policy.sh macbox-sandbox:release-check
-      # 2. Same inputs, fully cached: push by digest only (tags are added in image-manifest).
-      - name: Push by digest
+      # 1. Build ONCE and push by digest only (no tag yet). Every moving input is pinned
+      #    (REQUIRE_PINNED=1 fails the build otherwise; see the header).
+      - name: Build and push by digest
         id: build
         uses: docker/build-push-action@v6
         with:
@@ -170,8 +183,29 @@ jobs:
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
+          build-args: |
+            REQUIRE_PINNED=1
+            XTOOL_RELEASE=${{ vars.XTOOL_RELEASE }}
+            XTOOL_SHA256=${{ vars[format('XTOOL_SHA256_{0}', matrix.arch)] }}
+            XTOOL_TOOLSET_SHA256=${{ vars[format('XTOOL_TOOLSET_SHA256_{0}', matrix.arch)] }}
+            XTOOL_OAM_SHA256=${{ vars[format('XTOOL_OAM_SHA256_{0}', matrix.arch)] }}
+            XTOOL_DARWIN_TOOLS_VERSION=${{ vars.XTOOL_DARWIN_TOOLS_VERSION || '1.1.0' }}
+            XTOOL_OAM_VERSION=${{ vars.XTOOL_OAM_VERSION || '1.4.1' }}
+            NODE_VERSION=${{ vars.NODE_VERSION }}
+            RUST_TOOLCHAIN=${{ vars.RUST_TOOLCHAIN }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=image-${{ env.PLATFORM_PAIR }}
+          cache-to: type=gha,mode=max,scope=image-${{ env.PLATFORM_PAIR }}
+      # 2. Pull back exactly the pushed digest and check THAT. A digest that fails stays
+      #    untagged in the registry (nothing references it) and is never exported below.
+      - name: Image policy (no Apple files) and smoke checks on the pushed digest
+        run: |
+          set -euo pipefail
+          digest="${{ steps.build.outputs.digest }}"
+          case "$digest" in sha256:*) ;; *) echo "::error::unexpected digest '$digest'"; exit 1 ;; esac
+          ref="${IMAGE}@${digest}"
+          docker pull "$ref"
+          scripts/ci/check-image-policy.sh "$ref"
       - name: Export digest
         run: |
           set -euo pipefail
@@ -188,7 +222,7 @@ jobs:
 
   image-manifest:
     name: image (multi-arch manifest)
-    needs: [image]
+    needs: [image, binaries]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

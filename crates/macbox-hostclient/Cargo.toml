@@ -1,8 +1,25 @@
 [package]
 name = "macbox-hostclient"
+publish = false
+description = "Rust client for the macbox-host daemon (hosts/macbox-host): VMs, simulator, UI automation, workspaces and xcodebuild release builds"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
 macbox-core.workspace = true
+async-trait.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+urlencoding.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tempfile.workspace = true
+tokio.workspace = true

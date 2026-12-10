@@ -96,6 +96,11 @@ Cause, measured in E2B on 2026-12-10:
   a cold start. With script's stdio on the `commands.run` pipes the call timed out at 60 s; that
   cause was not isolated.
 - Later commands are fast because the server already exists, so nothing new inherits the pipe.
+- Re-measured in a fresh sandbox (2026-12-10, `ihaz0oqitrztpwljr9ctr`): after `/usr/bin/darling shutdown`,
+  `( /usr/bin/darling shell echo hi | cat >/tmp/p.out ) &` left, 10 s later, the launcher exited,
+  `cat` still running, darlingserver with `fd/1 -> pipe:[13839]` (the same pipe as `cat`'s
+  `fd/0`), `fd/2` on the caller's stderr file, ppid 1 and the caller's session id (no `setsid`).
+  `cat` exited only after `darling shutdown`.
 
 Fix, two layers:
 

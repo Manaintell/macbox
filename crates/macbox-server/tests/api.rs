@@ -42,16 +42,38 @@ fn jpeg() -> Vec<u8> {
 }
 
 /// Records calls; `launch` bundle ids of the form `err:<kind>` fail with that error kind.
+/// Devices whose simulator name starts with `gate-boot` / `gate-shutdown` block in
+/// `boot` / `shutdown` until the factory's gate gets a permit.
 #[derive(Default)]
 struct FakeDevice {
     jpeg: bool,
     calls: Mutex<Vec<String>>,
     shutdowns: Arc<AtomicUsize>,
+    mode: String,
+    gate: Option<Arc<tokio::sync::Semaphore>>,
+    events: Arc<Mutex<Vec<String>>>,
 }
 
 impl FakeDevice {
     fn log(&self, s: String) {
         self.calls.lock().unwrap().push(s);
+    }
+    fn event(&self, e: &str) {
+        self.events.lock().unwrap().push(e.to_string());
+    }
+    async fn wait_gate(&self) {
+        if let Some(g) = &self.gate {
+            g.acquire().await.unwrap().forget();
+        }
+    }
+}
+
+/// Pushes `boot-end` when the boot future finishes or is dropped (cancelled).
+struct BootEnd(Arc<Mutex<Vec<String>>>);
+
+impl Drop for BootEnd {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().push("boot-end".into());
     }
 }
 
@@ -62,6 +84,11 @@ impl DeviceBackend for FakeDevice {
     }
     async fn boot(&self) -> Result<()> {
         self.log("boot".into());
+        if self.mode.starts_with("gate-boot") {
+            self.event("boot-start");
+            let _end = BootEnd(self.events.clone());
+            self.wait_gate().await;
+        }
         Ok(())
     }
     async fn status(&self) -> Result<BackendStatus> {
@@ -163,15 +190,34 @@ impl DeviceBackend for FakeDevice {
             .collect())
     }
     async fn shutdown(&self) -> Result<()> {
+        if self.mode.starts_with("gate-shutdown") {
+            self.event("shutdown-start");
+            self.wait_gate().await;
+        }
+        self.event("shutdown");
         self.shutdowns.fetch_add(1, Ordering::SeqCst);
         Ok(())
     }
 }
 
-#[derive(Default)]
 struct FakeFactory {
     devices: Mutex<Vec<Arc<FakeDevice>>>,
     shutdowns: Arc<AtomicUsize>,
+    /// Releases gated `boot` / `shutdown` calls (starts with no permits).
+    gate: Arc<tokio::sync::Semaphore>,
+    /// Ordered `boot-start` / `boot-end` / `shutdown-start` / `shutdown` events of all devices.
+    events: Arc<Mutex<Vec<String>>>,
+}
+
+impl Default for FakeFactory {
+    fn default() -> Self {
+        FakeFactory {
+            devices: Mutex::default(),
+            shutdowns: Arc::default(),
+            gate: Arc::new(tokio::sync::Semaphore::new(0)),
+            events: Arc::default(),
+        }
+    }
 }
 
 #[async_trait]
@@ -186,9 +232,13 @@ impl BackendFactory for FakeFactory {
         if kind == BackendKind::Electron {
             return Err(Error::unsupported("electron", "not wired"));
         }
+        let mode = cfg.remote.simulator.clone().unwrap_or_default();
         let d = Arc::new(FakeDevice {
-            jpeg: cfg.remote.simulator.as_deref() == Some("jpeg"),
+            jpeg: mode == "jpeg",
             shutdowns: self.shutdowns.clone(),
+            gate: Some(self.gate.clone()),
+            events: self.events.clone(),
+            mode,
             ..Default::default()
         });
         self.devices.lock().unwrap().push(d.clone());
@@ -869,8 +919,8 @@ async fn reaper_removes_idle_sessions() {
     );
     let idle = new_session(&h, ALICE, "sim").await;
     let busy = new_session(&h, BOB, "sim").await;
-    let busy_session = h.app.state().sessions.get(&busy, "bob").unwrap();
-    let guard = busy_session.activity();
+    // `acquire` marks the session busy under the table lock, as request handlers do.
+    let (_busy_session, guard) = h.app.state().sessions.acquire(&busy, "bob").unwrap();
     assert!(h.app.state().sessions.reap_once().await.is_empty());
     tokio::time::advance(Duration::from_secs(61)).await;
     let reaped = h.app.state().sessions.reap_once().await;
@@ -1485,4 +1535,275 @@ async fn one_session_per_device() {
     )
     .await;
     assert_eq!(r.status, StatusCode::CREATED);
+}
+
+// ------------------------------------------------------------------------------ teardown races
+
+/// Poll `cond` every 10 ms for up to 10 s.
+async fn wait_until(what: &str, cond: impl Fn() -> bool) {
+    for _ in 0..1000 {
+        if cond() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("timed out waiting for {what}");
+}
+
+fn has_event(h: &Harness, e: &str) -> bool {
+    h.factory.events.lock().unwrap().iter().any(|x| x == e)
+}
+
+fn spawn_call(
+    h: &Harness,
+    method: Method,
+    uri: String,
+    body: Option<Value>,
+) -> tokio::task::JoinHandle<Resp> {
+    let router = h.router.clone();
+    tokio::spawn(async move { call(&router, method, &uri, Some(ALICE), body).await })
+}
+
+async fn create_on(h: &Harness, token: &str, sim: &str) -> Resp {
+    call(
+        &h.router,
+        Method::POST,
+        "/v1/sessions",
+        Some(token),
+        Some(json!({"backend": "sim", "config": {"remote": {"simulator": sim}}})),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn device_stays_reserved_until_shutdown_finishes() {
+    let h = harness();
+    let r = create_on(&h, ALICE, "gate-shutdown-a").await;
+    assert_eq!(r.status, StatusCode::CREATED);
+    let id = r.json()["id"].as_str().unwrap().to_string();
+    let del = spawn_call(&h, Method::DELETE, format!("/v1/sessions/{id}"), None);
+    wait_until("shutdown to start", || has_event(&h, "shutdown-start")).await;
+    // The session is gone from the API at once, and cannot be used any more ...
+    let r = call(
+        &h.router,
+        Method::GET,
+        &format!("/v1/sessions/{id}"),
+        Some(ALICE),
+        None,
+    )
+    .await;
+    assert_envelope(&r, StatusCode::NOT_FOUND, "not_found");
+    let r = call(
+        &h.router,
+        Method::POST,
+        &format!("/v1/sessions/{id}/tap"),
+        Some(ALICE),
+        Some(json!({"x": 1, "y": 1})),
+    )
+    .await;
+    assert_envelope(&r, StatusCode::NOT_FOUND, "not_found");
+    assert!(h.app.state().sessions.acquire(&id, "alice").is_none());
+    // ... but its device stays reserved while the old shutdown is still running.
+    let r = create_on(&h, BOB, "gate-shutdown-a").await;
+    assert_envelope(&r, StatusCode::CONFLICT, "conflict");
+    assert!(
+        r.json()["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("still shutting down"),
+        "{:?}",
+        r.body
+    );
+    h.factory.gate.add_permits(1);
+    let r = del.await.unwrap();
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.json()["shutdown"]["ok"], true);
+    // Released once the teardown is complete.
+    let r = create_on(&h, BOB, "gate-shutdown-a").await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+}
+
+#[tokio::test]
+async fn dropped_delete_still_completes_teardown() {
+    let h = harness();
+    let r = create_on(&h, ALICE, "gate-shutdown-b").await;
+    let id = r.json()["id"].as_str().unwrap().to_string();
+    let dir = h.tmp.path().join("data/sessions").join(&id);
+    assert!(dir.is_dir());
+    let del = spawn_call(&h, Method::DELETE, format!("/v1/sessions/{id}"), None);
+    wait_until("shutdown to start", || has_event(&h, "shutdown-start")).await;
+    // The client goes away: the handler future is dropped mid-teardown.
+    del.abort();
+    assert!(matches!(del.await, Err(e) if e.is_cancelled()));
+    let r = create_on(&h, BOB, "gate-shutdown-b").await;
+    assert_envelope(&r, StatusCode::CONFLICT, "conflict");
+    // The detached teardown still finishes: device shut down, directory removed, slot freed.
+    h.factory.gate.add_permits(1);
+    wait_until("teardown to finish", || {
+        !dir.exists() && h.factory.shutdowns.load(Ordering::SeqCst) == 1
+    })
+    .await;
+    wait_until("device to be released", || {
+        h.app.state().sessions.is_empty()
+    })
+    .await;
+    let mut created = false;
+    for _ in 0..100 {
+        if create_on(&h, BOB, "gate-shutdown-b").await.status == StatusCode::CREATED {
+            created = true;
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(created, "device never released after the detached teardown");
+}
+
+#[tokio::test]
+async fn delete_during_boot_cancels_boot_before_shutdown() {
+    let h = harness();
+    let r = create_on(&h, ALICE, "gate-boot-a").await;
+    let id = r.json()["id"].as_str().unwrap().to_string();
+    let boot = spawn_call(&h, Method::POST, format!("/v1/sessions/{id}/boot"), None);
+    wait_until("boot to start", || has_event(&h, "boot-start")).await;
+    // DELETE does not wait for the (gated, endless) boot: closing cancels it.
+    let r = tokio::time::timeout(
+        Duration::from_secs(10),
+        call(
+            &h.router,
+            Method::DELETE,
+            &format!("/v1/sessions/{id}"),
+            Some(ALICE),
+            None,
+        ),
+    )
+    .await
+    .expect("DELETE hung behind the in-flight boot");
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let b = boot.await.unwrap();
+    assert_envelope(&b, StatusCode::CONFLICT, "conflict");
+    // The boot was over before the device was shut down, so nothing is left running.
+    let ev = h.factory.events.lock().unwrap().clone();
+    let pos = |e: &str| ev.iter().position(|x| x == e).unwrap();
+    assert!(pos("boot-end") < pos("shutdown"), "{ev:?}");
+}
+
+#[tokio::test]
+async fn shutdown_waits_for_detached_teardowns() {
+    let h = harness();
+    let r = create_on(&h, ALICE, "gate-shutdown-c").await;
+    let id = r.json()["id"].as_str().unwrap().to_string();
+    let del = spawn_call(&h, Method::DELETE, format!("/v1/sessions/{id}"), None);
+    wait_until("shutdown to start", || has_event(&h, "shutdown-start")).await;
+    del.abort();
+    let app = Arc::new(h.app);
+    let a = app.clone();
+    let stop = tokio::spawn(async move { a.shutdown().await });
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(
+        !stop.is_finished(),
+        "daemon shutdown did not wait for the teardown"
+    );
+    h.factory.gate.add_permits(1);
+    tokio::time::timeout(Duration::from_secs(10), stop)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(h.factory.shutdowns.load(Ordering::SeqCst), 1);
+}
+
+// ------------------------------------------------------------------------------ input limits
+
+#[tokio::test]
+async fn extension_methods_do_not_grow_metrics() {
+    let h = harness();
+    for i in 0..20 {
+        let req = Request::builder()
+            .method(Method::from_bytes(format!("FOO{i}").as_bytes()).unwrap())
+            .uri("/x")
+            .body(Body::empty())
+            .unwrap();
+        let r = send(&h.router, req).await;
+        assert_eq!(r.status, StatusCode::NOT_FOUND);
+    }
+    let m = call(&h.router, Method::GET, "/metrics", Some(ALICE), None).await;
+    let text = String::from_utf8_lossy(&m.body);
+    assert!(!text.contains("FOO"), "{text}");
+    assert!(
+        text.contains(
+            "macboxd_http_requests_total{method=\"other\",route=\"unmatched\",status=\"404\"} 20"
+        ),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn install_json_body_uses_the_json_limit() {
+    let h = harness_with(
+        |c, _| {
+            c.limits.max_upload_bytes = 1 << 20;
+            c.limits.max_json_bytes = 64;
+        },
+        None,
+    );
+    let id = new_session(&h, ALICE, "sim").await;
+    let big = json!({"build_id": "x".repeat(500)}).to_string();
+    // With Content-Length: refused before reading.
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri(format!("/v1/sessions/{id}/install"))
+        .header(header::AUTHORIZATION, format!("Bearer {ALICE}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::CONTENT_LENGTH, big.len())
+        .body(Body::from(big.clone()))
+        .unwrap();
+    assert_envelope(
+        &send(&h.router, req).await,
+        StatusCode::PAYLOAD_TOO_LARGE,
+        "payload_too_large",
+    );
+    // Streamed without Content-Length: cut off once past the limit.
+    let chunks: Vec<std::result::Result<Bytes, std::io::Error>> = big
+        .as_bytes()
+        .chunks(16)
+        .map(|c| Ok(Bytes::copy_from_slice(c)))
+        .collect();
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri(format!("/v1/sessions/{id}/install"))
+        .header(header::AUTHORIZATION, format!("Bearer {ALICE}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from_stream(futures_util::stream::iter(chunks)))
+        .unwrap();
+    assert_envelope(
+        &send(&h.router, req).await,
+        StatusCode::PAYLOAD_TOO_LARGE,
+        "payload_too_large",
+    );
+    // A small JSON body still works (unknown build => 404).
+    let r = call(
+        &h.router,
+        Method::POST,
+        &format!("/v1/sessions/{id}/install"),
+        Some(ALICE),
+        Some(json!({"build_id": "nope"})),
+    )
+    .await;
+    assert_envelope(&r, StatusCode::NOT_FOUND, "not_found");
+}
+
+#[tokio::test]
+async fn huge_boot_timeout_override_is_refused() {
+    let h = harness();
+    for v in [json!(u64::MAX), json!(0)] {
+        let r = call(
+            &h.router,
+            Method::POST,
+            "/v1/sessions",
+            Some(ALICE),
+            Some(json!({"backend": "vphone", "config": {"vphone": {"boot_timeout_secs": v}}})),
+        )
+        .await;
+        assert_envelope(&r, StatusCode::BAD_REQUEST, "config");
+    }
+    assert!(h.app.state().sessions.is_empty());
 }

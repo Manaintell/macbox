@@ -45,7 +45,22 @@
 #   XTOOL_TOOLSET_SHA256 / XTOOL_OAM_SHA256
 #                      sha256 of the two tarballs; verified when set, required with a pinned tag.
 #                      All three SHAs are per architecture: pin one --platform per build.
+#   REQUIRE_PINNED     0 (default) or 1. With 1 (release.yml always passes it) the build FAILS
+#                      unless every moving input is pinned: XTOOL_RELEASE is a tag and all three
+#                      xtool SHA256 args are set, NODE_VERSION is set, RUST_TOOLCHAIN is not
+#                      "stable"/"beta"/"nightly". Published images are then reproducible and
+#                      every downloaded binary that is executed is checksum-verified.
+#   RUSTUP_VERSION / RUSTUP_INIT_SHA256_X86_64 / RUSTUP_INIT_SHA256_AARCH64
+#                      rustup-init is downloaded from static.rust-lang.org/rustup/archive/<ver>/
+#                      <triple>/rustup-init and checked against these hashes (taken from the
+#                      `rustup-init.sha256` files published next to it) before it runs.
 #   OSXCROSS_COMMIT    tpoechtrager/osxcross (GPL-2.0) commit used by docs/research/osxcross.md.
+#   OSXCROSS_ALLOW_OLD_LLD
+#                      0 (default): the private osxcross build fails for a macOS SDK >= 27 when
+#                      ld64.lld is older than 23.1.3 (LLVM_VERSION=18 ships lld 18): upstream
+#                      build.sh:219-232 warns that older ld64.lld "cannot parse arm64e.x1 targets
+#                      in SDK .tbd files", so links would fail. Use an SDK < 27 (e.g. from Xcode
+#                      26) or a newer LLVM_VERSION; 1 turns the error back into upstream's warning.
 #   APPLE_CODESIGN_VERSION  rcodesign crate version (MPL-2.0); 0.29.0 needs rustc >= 1.92.
 #   NODE_MAJOR         Node.js major line for Linux Electron testing (Playwright, electron). The
 #                      official nodejs.org tarball is downloaded and checked against the release's
@@ -76,7 +91,12 @@ ARG XTOOL_DARWIN_TOOLS_VERSION=1.1.0
 ARG XTOOL_OAM_VERSION=1.4.1
 ARG XTOOL_TOOLSET_SHA256=
 ARG XTOOL_OAM_SHA256=
+ARG REQUIRE_PINNED=0
+ARG RUSTUP_VERSION=1.28.2
+ARG RUSTUP_INIT_SHA256_X86_64=20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c
+ARG RUSTUP_INIT_SHA256_AARCH64=e3853c5a252fca15252d07cb23a1bdd9377a8c6f3efa01531109281ae47f841c
 ARG OSXCROSS_COMMIT=b33c43447090a204d16faa54b0cbeccd063b8c5c
+ARG OSXCROSS_ALLOW_OLD_LLD=0
 ARG APPLE_CODESIGN_VERSION=0.29.0
 ARG INSTALL_USBMUXD=0
 ARG NODE_MAJOR=24
@@ -120,16 +140,34 @@ ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/l
 FROM base AS rust
 ARG RUST_TOOLCHAIN
 ARG LLVM_VERSION
+ARG REQUIRE_PINNED
+ARG RUSTUP_VERSION
+ARG RUSTUP_INIT_SHA256_X86_64
+ARG RUSTUP_INIT_SHA256_AARCH64
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     PATH=/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/llvm-${LLVM_VERSION}/bin
-RUN curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o /tmp/rustup-init.sh \
- && sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain "${RUST_TOOLCHAIN}" \
- && rm /tmp/rustup-init.sh \
- && rustup target add aarch64-apple-darwin x86_64-apple-darwin \
- && rustup component add clippy rustfmt \
- && chmod -R a+rwX "${RUSTUP_HOME}" "${CARGO_HOME}" \
- && rustc --version && cargo --version
+RUN set -eu; \
+    case "${RUST_TOOLCHAIN}" in \
+      ""|stable|beta|nightly) \
+        if [ "${REQUIRE_PINNED}" = "1" ]; then echo "error: REQUIRE_PINNED=1 needs RUST_TOOLCHAIN pinned to a version (got '${RUST_TOOLCHAIN}')" >&2; exit 1; fi ;; \
+    esac; \
+    case "$(uname -m)" in \
+      x86_64) triple=x86_64-unknown-linux-gnu; sum="${RUSTUP_INIT_SHA256_X86_64}" ;; \
+      aarch64) triple=aarch64-unknown-linux-gnu; sum="${RUSTUP_INIT_SHA256_AARCH64}" ;; \
+      *) echo "error: unsupported architecture $(uname -m) for rustup" >&2; exit 1 ;; \
+    esac; \
+    if [ -z "$sum" ]; then echo "error: no rustup-init SHA256 for $triple" >&2; exit 1; fi; \
+    curl --proto '=https' --tlsv1.2 -fsSL \
+      "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/${triple}/rustup-init" -o /tmp/rustup-init; \
+    echo "${sum}  /tmp/rustup-init" | sha256sum -c -; \
+    chmod +x /tmp/rustup-init; \
+    /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain "${RUST_TOOLCHAIN:-stable}"; \
+    rm /tmp/rustup-init; \
+    rustup target add aarch64-apple-darwin x86_64-apple-darwin; \
+    rustup component add clippy rustfmt; \
+    chmod -R a+rwX "${RUSTUP_HOME}" "${CARGO_HOME}"; \
+    rustc --version && cargo --version
 
 # ---------------------------------------------------------------------------------------------
 # rcodesign: `cargo install apple-codesign --locked` (the install command documented by
@@ -171,9 +209,14 @@ ARG XTOOL_DARWIN_TOOLS_VERSION
 ARG XTOOL_OAM_VERSION
 ARG XTOOL_TOOLSET_SHA256
 ARG XTOOL_OAM_SHA256
+ARG REQUIRE_PINNED
 WORKDIR /tmp/xtool
 RUN set -eu; \
     arch="$(uname -m)"; \
+    if [ "${REQUIRE_PINNED}" = "1" ] && [ "${XTOOL_RELEASE}" = "latest" ]; then \
+      echo "error: REQUIRE_PINNED=1: set XTOOL_RELEASE to a tag (with XTOOL_SHA256, XTOOL_TOOLSET_SHA256, XTOOL_OAM_SHA256); 'latest' is unverified" >&2; \
+      exit 1; \
+    fi; \
     if [ "${XTOOL_RELEASE}" = "latest" ]; then \
       echo "WARNING: XTOOL_RELEASE=latest is unpinned and unverified; the toolset/OAM tarballs are" >&2; \
       echo "WARNING: pinned to ${XTOOL_DARWIN_TOOLS_VERSION}/${XTOOL_OAM_VERSION}, which a newer xtool may not expect." >&2; \
@@ -206,9 +249,13 @@ RUN set -eu; \
 FROM base AS node
 ARG NODE_MAJOR
 ARG NODE_VERSION
+ARG REQUIRE_PINNED
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 WORKDIR /tmp/node
 RUN set -eu; \
+    if [ "${REQUIRE_PINNED}" = "1" ] && [ -z "${NODE_VERSION}" ]; then \
+      echo "error: REQUIRE_PINNED=1 needs NODE_VERSION (e.g. 24.11.1); latest-v${NODE_MAJOR}.x moves" >&2; exit 1; \
+    fi; \
     case "$(uname -m)" in \
       x86_64) narch=x64 ;; \
       aarch64) narch=arm64 ;; \
@@ -251,6 +298,7 @@ FROM scratch AS sdk
 # ---------------------------------------------------------------------------------------------
 FROM osxcross-src AS osxcross-build
 ARG LLVM_VERSION
+ARG OSXCROSS_ALLOW_OLD_LLD
 RUN --mount=type=bind,from=sdk,target=/sdk-in \
     set -eu; \
     mkdir -p /opt/osxcross; \
@@ -264,6 +312,16 @@ RUN --mount=type=bind,from=sdk,target=/sdk-in \
     fi; \
     set -- $found; \
     if [ "$#" -ne 1 ]; then echo "error: expected exactly one MacOSX SDK tarball, found: $found" >&2; exit 1; fi; \
+    sdk_major="$(basename "$1" | sed -n 's/^MacOSX\([0-9][0-9]*\).*/\1/p')"; \
+    lld_ver="$(ld64.lld --version 2>/dev/null | grep -oE 'LLD [0-9]+(\.[0-9]+)+' | head -n1 | cut -d' ' -f2 || true)"; \
+    if [ -n "$sdk_major" ] && [ "$sdk_major" -ge 27 ]; then \
+      if [ -z "$lld_ver" ] || [ "$(printf '%s\n%s\n' 23.1.3 "$lld_ver" | sort -V | head -n1)" != "23.1.3" ]; then \
+        echo "error: macOS SDK $sdk_major needs ld64.lld >= 23.1.3 (found '${lld_ver:-unknown}', LLVM_VERSION=${LLVM_VERSION})." >&2; \
+        echo "error: older ld64.lld cannot parse arm64e.x1 targets in SDK .tbd files (osxcross build.sh), so links would fail." >&2; \
+        echo "error: use an SDK older than 27 or a newer LLVM_VERSION; OSXCROSS_ALLOW_OLD_LLD=1 builds anyway." >&2; \
+        if [ "${OSXCROSS_ALLOW_OLD_LLD}" != "1" ]; then exit 1; fi; \
+      fi; \
+    fi; \
     cp "$1" /opt/osxcross-src/tarballs/; \
     cd /opt/osxcross-src; \
     CC=clang-${LLVM_VERSION} CXX=clang++-${LLVM_VERSION} \
@@ -369,6 +427,12 @@ RUN xtool --help >/dev/null \
  && node --version && npm --version \
  && { [ -e /opt/osxcross/NOT_BUILT ] || [ -e /opt/osxcross/CONTAINS_APPLE_SDK ]; } \
  && ! { [ -e /opt/osxcross/NOT_BUILT ] && [ -e /opt/osxcross/CONTAINS_APPLE_SDK ]; } \
+ && if [ -e /opt/osxcross/CONTAINS_APPLE_SDK ]; then \
+      printf 'int main(void) { return 0; }\n' > /tmp/osxcross-smoke.c \
+      && oa64-clang /tmp/osxcross-smoke.c -o /tmp/osxcross-smoke-arm64 \
+      && o64-clang /tmp/osxcross-smoke.c -o /tmp/osxcross-smoke-x86_64 \
+      && rm -f /tmp/osxcross-smoke*; \
+    fi \
  && MACBOX_ENTRYPOINT_QUIET=1 macbox-entrypoint true
 
 # Cheap liveness probe: binaries run; when MACBOXD_HEALTH_URL is set (a macboxd started in this

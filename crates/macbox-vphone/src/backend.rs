@@ -268,7 +268,7 @@ impl VphoneBackend {
             }
         }
         tracing::info!(pid = meta.pid, elapsed = ?t0.elapsed(), "criu restore done; guest resumed");
-        let timeout = Duration::from_secs(self.cfg.boot_timeout_secs);
+        let timeout = boot_wait(self.cfg.boot_timeout_secs);
         let deadline = Instant::now() + timeout;
         while !self.probe().await? {
             if !pid_alive(meta.pid) {
@@ -606,7 +606,7 @@ impl DeviceBackend for VphoneBackend {
         } else {
             self.spawn_vm().await?
         };
-        let timeout = Duration::from_secs(self.cfg.boot_timeout_secs);
+        let timeout = boot_wait(self.cfg.boot_timeout_secs);
         let deadline = Instant::now() + timeout;
         loop {
             if self.probe().await? {
@@ -822,9 +822,26 @@ impl DeviceBackend for VphoneBackend {
     }
 }
 
+/// Longest wait for vphoned after boot/restore, whatever `boot_timeout_secs` says (7 days).
+pub const MAX_BOOT_WAIT: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+/// `boot_timeout_secs` as a wait duration, clamped to [`MAX_BOOT_WAIT`] so that
+/// `Instant::now() + boot_wait(..)` can never overflow (which would panic).
+pub fn boot_wait(boot_timeout_secs: u64) -> Duration {
+    Duration::from_secs(boot_timeout_secs).min(MAX_BOOT_WAIT)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn boot_wait_never_overflows_instant() {
+        assert_eq!(boot_wait(30), Duration::from_secs(30));
+        assert_eq!(boot_wait(u64::MAX), MAX_BOOT_WAIT);
+        // Would panic with an unclamped Duration::from_secs(u64::MAX).
+        let _ = Instant::now() + boot_wait(u64::MAX);
+    }
     use crate::vphoned::tests::{FakeVphoned, Recorded};
     use macbox_core::{Accel, VsockMode};
     use serde_json::json;

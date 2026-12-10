@@ -8,18 +8,24 @@
 //! - [`simctl`]: parsers for `simctl list devices --json` and `log show --style ndjson`, and
 //!   device selection.
 //! - [`mock`]: [`MockRunner`], a scripted runner for tests.
+//! - [`axcli`]: the optional Dioxus accessibility-cli helper.
 //!
-//! simctl has no touch, keyboard, hardware-button or accessibility-tree commands, so `tap`,
-//! `swipe`, `type_text`, `press_button` and `ui_tree` return
-//! [`Error::Unsupported`](macbox_core::Error::Unsupported) pointing at WebDriverAgent.
+//! simctl has no touch, keyboard, hardware-button or accessibility-tree commands. `tap`,
+//! `swipe`, `type_text`, `press_button` and `ui_tree` therefore run the optional
+//! [accessibility-cli](axcli) helper on the target Mac when it is configured and found
+//! ([`AxCliSetting`]); otherwise they return
+//! [`Error::Unsupported`](macbox_core::Error::Unsupported) with an install hint (and a pointer
+//! at WebDriverAgent).
 
 #![warn(missing_docs)]
 
+pub mod axcli;
 pub mod backend;
 pub mod mock;
 pub mod runner;
 pub mod simctl;
 
+pub use axcli::{parse_tree_json, AxCliSetting};
 pub use backend::SimctlBackend;
 pub use mock::{MockCall, MockRunner};
 pub use runner::{join_quoted, shell_quote, CommandOutput, CommandRunner, LocalRunner, SshRunner};

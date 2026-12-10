@@ -766,3 +766,81 @@ fn subscribe_outside_runtime_does_not_panic() {
     assert!(!hub.is_polling());
     let _ = ImageFormat::Png;
 }
+
+// ------------------------------------------------------------------------- guarded_router
+
+async fn serve_guarded(hub: Arc<StreamHub>) -> SocketAddr {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let app = macbox_stream::guarded_router(
+        hub,
+        macbox_stream::ViewerGuard {
+            loopback_host_only: true,
+        },
+    );
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    addr
+}
+
+async fn ws_connect_with_origin(
+    addr: SocketAddr,
+    origin: &str,
+) -> std::result::Result<Ws, tokio_tungstenite::tungstenite::Error> {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    let mut req = format!("ws://{addr}/ws").into_client_request().unwrap();
+    req.headers_mut().insert("origin", origin.parse().unwrap());
+    tokio_tungstenite::connect_async(req)
+        .await
+        .map(|(ws, _)| ws)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn guarded_viewer_refuses_cross_site_ws_and_rebound_host() {
+    within(async {
+        let fake = Fake::new(Mode::ChangingPng);
+        let addr = serve_guarded(hub_with(&fake, fast_cfg())).await;
+        // Cross-site WebSocket hijacking: a foreign page's handshake is refused before upgrade.
+        match ws_connect_with_origin(addr, "https://evil.example").await {
+            Err(tokio_tungstenite::tungstenite::Error::Http(resp)) => {
+                assert_eq!(resp.status(), 403)
+            }
+            Err(e) => panic!("unexpected error {e}"),
+            Ok(_) => panic!("cross-origin WebSocket was accepted"),
+        }
+        assert!(ws_connect_with_origin(addr, "null").await.is_err());
+        // The viewer's own page (same origin) and non-browser clients (no Origin) work.
+        let mut ws = ws_connect_with_origin(addr, &format!("http://{addr}"))
+            .await
+            .expect("same-origin WebSocket refused");
+        assert!(!next_binary(&mut ws).await.is_empty());
+        let mut ws = ws_connect(addr).await;
+        assert!(!next_binary(&mut ws).await.is_empty());
+        // DNS rebinding: Host names the attacker's domain.
+        let c = client();
+        let r = c
+            .get(format!("http://{addr}/frame"))
+            .header("host", format!("rebind.evil.example:{}", addr.port()))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(r.status(), 403);
+        let r = c.get(format!("http://{addr}/frame")).send().await.unwrap();
+        assert_eq!(r.status(), 200);
+        let r = c
+            .get(format!("http://localhost:{}/", addr.port()))
+            .header("host", format!("localhost:{}", addr.port()))
+            .send()
+            .await;
+        // `localhost` may resolve to ::1 first where nothing listens; only check when reachable.
+        if let Ok(r) = r {
+            assert_eq!(r.status(), 200);
+        }
+        assert!(
+            fake.calls().is_empty(),
+            "a refused request reached the device"
+        );
+    })
+    .await;
+}

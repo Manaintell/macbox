@@ -129,7 +129,14 @@ impl MacboxServer {
     }
 
     fn boot_timeout(&self) -> Duration {
-        Duration::from_secs(self.cfg.vphone.boot_timeout_secs.max(60) + 120)
+        // Saturating: a huge configured value must not overflow (wrap or panic).
+        Duration::from_secs(
+            self.cfg
+                .vphone
+                .boot_timeout_secs
+                .max(60)
+                .saturating_add(120),
+        )
     }
 
     // ---------------------------------------------------------------- build / setup
@@ -568,7 +575,8 @@ found, the error lists the labels that are on screen."
 
     #[tool(
         description = "Swipe/drag from (from_x, from_y) to (to_x, to_y) in device POINTS over `duration` seconds \
-(default 0.3). To scroll content down, swipe upward (from a larger y to a smaller y)."
+(default 0.3). To scroll content down, swipe upward (from a larger y to a smaller y). On the electron backend a \
+swipe scrolls the content under the start point (mouse wheel); it does not drag."
     )]
     async fn swipe(
         &self,

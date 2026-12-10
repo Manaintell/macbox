@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -14,6 +14,7 @@ use macbox_core::{
     Screenshot, Swipe, UiNode,
 };
 use serde::{Deserialize, Serialize};
+use tokio::sync::{watch, Notify};
 use tokio::time::Instant;
 
 use crate::config::{apply_overrides, ServerConfig};
@@ -22,6 +23,11 @@ use crate::metrics::Metrics;
 
 /// Bound on a backend's `shutdown` during delete / reap / daemon shutdown.
 pub const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// How long teardown waits for requests still using a closing session to finish. Closing a
+/// session cancels their device operations (they answer 409), so this is normally reached only
+/// by a request stuck outside a cancellation point.
+pub const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Which kind of device a session drives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -253,7 +259,11 @@ pub struct Session {
     /// Identifies the physical device; two live sessions may not share one.
     device_key: String,
     last_used: Mutex<Instant>,
-    in_flight: AtomicUsize,
+    /// Requests currently using the session (a watch so teardown can wait for zero).
+    in_flight: watch::Sender<usize>,
+    /// Flipped to true when the session is deleted, reaped or the daemon shuts down; device
+    /// operations still running observe it and stop (see [`Session::until_closed`]).
+    closing: watch::Sender<bool>,
 }
 
 impl std::fmt::Debug for Session {
@@ -274,7 +284,7 @@ pub struct ActivityGuard(Arc<Session>);
 impl Drop for ActivityGuard {
     fn drop(&mut self) {
         self.0.touch();
-        self.0.in_flight.fetch_sub(1, Ordering::AcqRel);
+        self.0.in_flight.send_modify(|n| *n = n.saturating_sub(1));
     }
 }
 
@@ -287,10 +297,41 @@ impl Session {
     }
 
     /// Mark the session busy until the guard is dropped.
+    ///
+    /// Request handlers must use [`SessionManager::acquire`] instead, which takes the guard
+    /// while holding the session table lock: calling this on an `Arc` obtained from
+    /// [`SessionManager::get`] races with the idle reaper.
     pub fn activity(self: &Arc<Self>) -> ActivityGuard {
-        self.in_flight.fetch_add(1, Ordering::AcqRel);
+        self.in_flight.send_modify(|n| *n += 1);
         self.touch();
         ActivityGuard(self.clone())
+    }
+
+    /// True once the session is being torn down (deleted, reaped or daemon shutdown).
+    pub fn is_closing(&self) -> bool {
+        *self.closing.borrow()
+    }
+
+    /// Resolves once the session starts closing.
+    pub async fn closed(&self) {
+        let mut rx = self.closing.subscribe();
+        // The sender lives in `self`, so `wait_for` cannot fail while we borrow it.
+        let _ = rx.wait_for(|c| *c).await;
+    }
+
+    /// Run `fut` unless the session closes first; then `fut` is dropped (cancelled) and a 409
+    /// error is returned. Every device operation started by a request goes through this, so a
+    /// boot or install cannot keep running against a device whose teardown has begun.
+    pub async fn until_closed<T>(&self, fut: impl std::future::Future<Output = T>) -> ApiResult<T> {
+        tokio::select! {
+            biased;
+            _ = self.closed() => Err(ApiError::new(
+                StatusCode::CONFLICT,
+                "conflict",
+                format!("session '{}' was closed while this request was running", self.id),
+            )),
+            r = fut => Ok(r),
+        }
     }
 
     /// Time since the last activity.
@@ -303,7 +344,7 @@ impl Session {
 
     /// Number of requests currently using the session.
     pub fn in_flight(&self) -> usize {
-        self.in_flight.load(Ordering::Acquire)
+        *self.in_flight.borrow()
     }
 
     /// Public JSON view.
@@ -333,18 +374,48 @@ struct Pending {
     device_key: String,
 }
 
+/// A session removed from the table whose teardown has not finished yet. Its device stays
+/// reserved (and it still counts against the limits) until the backend is shut down.
+struct TearingDown {
+    id: String,
+    owner: String,
+    kind: BackendKind,
+    device_key: String,
+}
+
 #[derive(Default)]
 struct Inner {
     sessions: HashMap<String, Arc<Session>>,
     /// Slots reserved by creations in progress: (owner, kind).
     pending: Vec<Pending>,
+    /// Sessions being torn down (see [`TearingDown`]).
+    tearing_down: Vec<TearingDown>,
     next_reservation: u64,
     closed: bool,
+}
+
+impl Inner {
+    /// Take session `id` out of the table and keep its device reserved until
+    /// [`TeardownSlot`] is dropped. Must run under the same lock as the lookup so no request
+    /// can acquire the session in between.
+    fn begin_teardown(&mut self, id: &str) -> Option<Arc<Session>> {
+        let s = self.sessions.remove(id)?;
+        s.closing.send_replace(true);
+        self.tearing_down.push(TearingDown {
+            id: s.id.clone(),
+            owner: s.owner.clone(),
+            kind: s.kind,
+            device_key: s.device_key.clone(),
+        });
+        Some(s)
+    }
 }
 
 /// Owns every session; enforces limits; runs the idle reaper.
 pub struct SessionManager {
     inner: Mutex<Inner>,
+    /// Notified whenever a teardown finishes (see [`SessionManager::shutdown_all`]).
+    teardown_done: Notify,
     cfg: Arc<ServerConfig>,
     factory: Arc<dyn BackendFactory>,
     stream: Option<StreamMountFactory>,
@@ -373,6 +444,22 @@ impl Drop for Reservation<'_> {
     }
 }
 
+/// Releases a torn-down session's device reservation when its teardown task ends (normally,
+/// by panic or by runtime shutdown).
+struct TeardownSlot {
+    mgr: Arc<SessionManager>,
+    id: String,
+}
+
+impl Drop for TeardownSlot {
+    fn drop(&mut self) {
+        if let Ok(mut inner) = self.mgr.inner.lock() {
+            inner.tearing_down.retain(|t| t.id != self.id);
+        }
+        self.mgr.teardown_done.notify_waiters();
+    }
+}
+
 /// Removes a session directory unless disarmed.
 struct DirGuard(Option<PathBuf>);
 
@@ -394,6 +481,7 @@ impl SessionManager {
     ) -> Self {
         SessionManager {
             inner: Mutex::new(Inner::default()),
+            teardown_done: Notify::new(),
             cfg,
             factory,
             stream,
@@ -462,7 +550,7 @@ impl SessionManager {
             if inner.closed {
                 return Err(ApiError::unavailable("server is shutting down"));
             }
-            let total = inner.sessions.len() + inner.pending.len();
+            let total = inner.sessions.len() + inner.pending.len() + inner.tearing_down.len();
             if total >= limits.max_sessions {
                 return Err(ApiError::limit(format!(
                     "server session limit reached ({})",
@@ -470,7 +558,12 @@ impl SessionManager {
                 )));
             }
             let mine = inner.sessions.values().filter(|s| s.owner == owner).count()
-                + inner.pending.iter().filter(|p| p.owner == owner).count();
+                + inner.pending.iter().filter(|p| p.owner == owner).count()
+                + inner
+                    .tearing_down
+                    .iter()
+                    .filter(|t| t.owner == owner)
+                    .count();
             if mine >= limits.max_sessions_per_owner {
                 return Err(ApiError::limit(format!(
                     "per-owner session limit reached ({})",
@@ -479,7 +572,8 @@ impl SessionManager {
             }
             if let Some(&cap) = limits.max_sessions_per_backend.get(kind.as_str()) {
                 let same = inner.sessions.values().filter(|s| s.kind == kind).count()
-                    + inner.pending.iter().filter(|p| p.kind == kind).count();
+                    + inner.pending.iter().filter(|p| p.kind == kind).count()
+                    + inner.tearing_down.iter().filter(|t| t.kind == kind).count();
                 if same >= cap {
                     return Err(ApiError::limit(format!(
                         "'{}' session limit reached ({cap}); these sessions share one device",
@@ -498,6 +592,20 @@ impl SessionManager {
                 .with_hint(
                     "use a different simulator / VM via `config`, or delete the other session",
                 ));
+            }
+            if inner
+                .tearing_down
+                .iter()
+                .any(|t| t.device_key == device_key)
+            {
+                return Err(ApiError::new(
+                    StatusCode::CONFLICT,
+                    "conflict",
+                    format!(
+                        "the previous session on this device is still shutting down ({device_key})"
+                    ),
+                )
+                .with_hint("retry once the earlier DELETE has returned"));
             }
             inner.next_reservation += 1;
             let id = inner.next_reservation;
@@ -537,7 +645,8 @@ impl SessionManager {
             stream_backend,
             device_key,
             last_used: Mutex::new(Instant::now()),
-            in_flight: AtomicUsize::new(0),
+            in_flight: watch::Sender::new(0),
+            closing: watch::Sender::new(false),
         });
         {
             let mut inner = self.lock()?;
@@ -556,9 +665,26 @@ impl SessionManager {
     }
 
     /// Look up a session owned by `owner`. Other owners' sessions are reported as absent.
+    ///
+    /// This does not mark the session busy; handlers that operate on the device use
+    /// [`acquire`](Self::acquire).
     pub fn get(&self, id: &str, owner: &str) -> Option<Arc<Session>> {
         let inner = self.inner.lock().ok()?;
         inner.sessions.get(id).filter(|s| s.owner == owner).cloned()
+    }
+
+    /// Look up a session owned by `owner` and mark it busy, atomically with respect to the
+    /// idle reaper and [`remove`](Self::remove) (both take the same lock). `None` when the
+    /// session does not exist, belongs to another owner, or is closing.
+    pub fn acquire(&self, id: &str, owner: &str) -> Option<(Arc<Session>, ActivityGuard)> {
+        let inner = self.inner.lock().ok()?;
+        let s = inner
+            .sessions
+            .get(id)
+            .filter(|s| s.owner == owner && !s.is_closing())?
+            .clone();
+        let g = s.activity();
+        Some((s, g))
     }
 
     /// Sessions owned by `owner`, oldest first.
@@ -580,23 +706,59 @@ impl SessionManager {
 
     /// Remove a session, shut its backend down and delete its directory. The shutdown result
     /// is returned for reporting, but the session is gone either way.
-    pub async fn remove(&self, id: &str, owner: &str) -> ApiResult<Result<()>> {
+    ///
+    /// The teardown runs in its own task: if the caller is dropped (client disconnect, request
+    /// timeout) it still completes, and the device stays reserved until it has.
+    pub async fn remove(self: &Arc<Self>, id: &str, owner: &str) -> ApiResult<Result<()>> {
         let session = {
             let mut inner = self.lock()?;
             match inner.sessions.get(id) {
-                Some(s) if s.owner == owner => inner.sessions.remove(id),
+                Some(s) if s.owner == owner => inner.begin_teardown(id),
                 _ => None,
             }
         };
         let Some(session) = session else {
             return Err(ApiError::not_found(format!("no session '{id}'")));
         };
-        Ok(Self::teardown(session, "deleted").await)
+        self.spawn_teardown(session, "deleted")
+            .await
+            .map_err(|e| ApiError::internal(format!("session teardown task failed: {e}")))
     }
 
+    /// Detach the teardown of a session already moved out of the table by
+    /// [`Inner::begin_teardown`].
+    fn spawn_teardown(
+        self: &Arc<Self>,
+        session: Arc<Session>,
+        why: &'static str,
+    ) -> tokio::task::JoinHandle<Result<()>> {
+        let slot = TeardownSlot {
+            mgr: self.clone(),
+            id: session.id.clone(),
+        };
+        tokio::spawn(async move {
+            let _slot = slot;
+            Self::teardown(session, why).await
+        })
+    }
+
+    /// Stop a closing session: cut off stream viewers, wait (bounded) for requests still
+    /// using it to notice the close and return, shut the backend down, delete the directory.
     async fn teardown(session: Arc<Session>, why: &str) -> Result<()> {
+        session.closing.send_replace(true);
         if let Some(b) = &session.stream_backend {
             b.revoke();
+        }
+        let mut busy = session.in_flight.subscribe();
+        if tokio::time::timeout(DRAIN_TIMEOUT, busy.wait_for(|n| *n == 0))
+            .await
+            .is_err()
+        {
+            tracing::warn!(
+                session = %session.id,
+                in_flight = session.in_flight(),
+                "requests still running after the drain timeout; shutting the device down anyway"
+            );
         }
         let r = match tokio::time::timeout(SHUTDOWN_TIMEOUT, session.backend.shutdown()).await {
             Ok(r) => r,
@@ -615,8 +777,8 @@ impl SessionManager {
     }
 
     /// Remove every session idle for at least the configured timeout with no request in
-    /// flight. Returns the reaped ids.
-    pub async fn reap_once(&self) -> Vec<String> {
+    /// flight. Returns the reaped ids once their teardowns have finished.
+    pub async fn reap_once(self: &Arc<Self>) -> Vec<String> {
         let Some(timeout) = self.cfg.limits.idle_timeout() else {
             return Vec::new();
         };
@@ -629,17 +791,19 @@ impl SessionManager {
                     .map(|s| s.id.clone())
                     .collect();
                 ids.iter()
-                    .filter_map(|id| inner.sessions.remove(id))
+                    .filter_map(|id| inner.begin_teardown(id))
                     .collect()
             }
             Err(_) => return Vec::new(),
         };
         let mut out = Vec::new();
+        let mut tasks = Vec::new();
         for s in victims {
             out.push(s.id.clone());
             self.metrics.sessions_reaped.fetch_add(1, Ordering::Relaxed);
-            let _ = Self::teardown(s, "idle timeout").await;
+            tasks.push(self.spawn_teardown(s, "idle timeout"));
         }
+        futures_util::future::join_all(tasks).await;
         out
     }
 
@@ -672,21 +836,40 @@ impl SessionManager {
         })
     }
 
-    /// Refuse new sessions and shut every existing one down (concurrently).
-    pub async fn shutdown_all(&self) {
+    /// Refuse new sessions and shut every existing one down (concurrently). Also waits, up
+    /// to [`DRAIN_TIMEOUT`] + [`SHUTDOWN_TIMEOUT`], for teardowns started earlier by DELETE or
+    /// the reaper, so process exit does not cut them off.
+    pub async fn shutdown_all(self: &Arc<Self>) {
         let all: Vec<Arc<Session>> = match self.inner.lock() {
             Ok(mut inner) => {
                 inner.closed = true;
-                inner.sessions.drain().map(|(_, s)| s).collect()
+                let ids: Vec<String> = inner.sessions.keys().cloned().collect();
+                ids.iter()
+                    .filter_map(|id| inner.begin_teardown(id))
+                    .collect()
             }
             Err(_) => return,
         };
         let n = all.len();
-        futures_util::future::join_all(
-            all.into_iter()
-                .map(|s| Self::teardown(s, "server shutdown")),
-        )
-        .await;
+        let tasks: Vec<_> = all
+            .into_iter()
+            .map(|s| self.spawn_teardown(s, "server shutdown"))
+            .collect();
+        futures_util::future::join_all(tasks).await;
+        let deadline = Instant::now() + DRAIN_TIMEOUT + SHUTDOWN_TIMEOUT;
+        loop {
+            let done = self.teardown_done.notified();
+            tokio::pin!(done);
+            done.as_mut().enable();
+            let left = self.inner.lock().map(|i| i.tearing_down.len()).unwrap_or(0);
+            if left == 0 {
+                break;
+            }
+            if tokio::time::timeout_at(deadline, done).await.is_err() {
+                tracing::warn!(count = left, "session teardowns still running at shutdown");
+                break;
+            }
+        }
         if n > 0 {
             tracing::info!(count = n, "all sessions shut down");
         }

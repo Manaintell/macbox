@@ -6,13 +6,22 @@
 //! Sources (see [`TokenStore::from_env`]):
 //! - `MACBOXD_TOKENS_FILE`: one `<sha256-hex> [label]` per line; `#` comments and blank lines
 //!   are ignored. Generate a hash with `printf %s "$TOKEN" | sha256sum`.
-//! - `MACBOXD_TOKEN`: a single plaintext token (label `default`), hashed at startup.
+//! - `MACBOXD_TOKEN`: a single plaintext token (label `default`), hashed at startup. The
+//!   binaries load tokens with [`TokenStore::from_env_scrubbed`], which removes the variable
+//!   from the process environment before any thread starts, so the builds the daemon runs
+//!   (cargo build scripts, npm scripts, SwiftPM manifests: code from client projects) do not
+//!   inherit it. Code running as the same Unix user may still read the environment the daemon
+//!   was *started* with (e.g. `ps -E` / `/proc/<pid>/environ`), so the tokens file is the
+//!   safer source: it holds only hashes.
 
 use std::path::Path;
 
 use macbox_core::{Error, Result};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
+
+/// The environment variable holding a single plaintext token (label `default`).
+pub const TOKEN_ENV: &str = "MACBOXD_TOKEN";
 
 /// The identity a request authenticated as. The label is the "owner" of sessions and builds.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -154,12 +163,34 @@ impl TokenStore {
     }
 
     /// Build the store from `MACBOXD_TOKENS_FILE` and/or `MACBOXD_TOKEN` (both may be set).
+    ///
+    /// This leaves `MACBOXD_TOKEN` in the environment, where every child process inherits
+    /// it; programs should use [`from_env_scrubbed`](Self::from_env_scrubbed) instead.
     pub fn from_env() -> Result<Self> {
+        Self::from_env_with(TOKEN_ENV, false)
+    }
+
+    /// Like [`from_env`](Self::from_env), then remove `MACBOXD_TOKEN` from the process
+    /// environment so no child process (builds run client project code) inherits the
+    /// plaintext token.
+    ///
+    /// Call it before starting any other thread (in particular before building the tokio
+    /// runtime): changing the environment while another thread reads it is not thread-safe
+    /// on all platforms.
+    pub fn from_env_scrubbed() -> Result<Self> {
+        Self::from_env_with(TOKEN_ENV, true)
+    }
+
+    fn from_env_with(token_var: &str, scrub: bool) -> Result<Self> {
         let mut store = match std::env::var_os("MACBOXD_TOKENS_FILE") {
             Some(p) if !p.is_empty() => Self::load_file(Path::new(&p))?,
             _ => Self::new(),
         };
-        if let Ok(tok) = std::env::var("MACBOXD_TOKEN") {
+        let tok = std::env::var(token_var);
+        if scrub {
+            std::env::remove_var(token_var);
+        }
+        if let Ok(tok) = tok {
             if !tok.is_empty() {
                 store.add_plaintext(&tok, "default")?;
             }
@@ -235,5 +266,29 @@ mod tests {
         assert_eq!(bearer("bearer  abc "), Some("abc"));
         assert_eq!(bearer("Basic abc"), None);
         assert_eq!(bearer("Bearer "), None);
+    }
+
+    #[test]
+    fn scrubbed_env_token_is_hashed_then_removed() {
+        // A variable private to this test, so parallel tests never see it.
+        let var = "MACBOXD_TEST_SCRUB_TOKEN_7f3a";
+        std::env::set_var(var, "scrub-me-0123456789abcdef");
+        let store = TokenStore::from_env_with(var, true).unwrap();
+        assert_eq!(
+            store.verify("scrub-me-0123456789abcdef").unwrap().owner,
+            "default"
+        );
+        assert!(
+            std::env::var_os(var).is_none(),
+            "token left in the environment"
+        );
+        // Children spawned afterwards do not inherit it.
+        let out = std::process::Command::new("/usr/bin/env").output().unwrap();
+        assert!(!String::from_utf8_lossy(&out.stdout).contains(var));
+        // Without scrubbing the variable stays (documented behaviour of `from_env`).
+        std::env::set_var(var, "keep-me-0123456789abcdef");
+        TokenStore::from_env_with(var, false).unwrap();
+        assert!(std::env::var_os(var).is_some());
+        std::env::remove_var(var);
     }
 }

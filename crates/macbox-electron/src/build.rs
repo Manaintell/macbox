@@ -247,6 +247,8 @@ pub async fn build_with(
     )?;
     let mut cmd = Command::new(program);
     cmd.args(&argv[1..]).current_dir(dir);
+    // npm / electron-builder run project scripts: never hand them macboxd's token.
+    cmd.env_remove("MACBOXD_TOKEN");
     let (set, remove) = builder_env();
     for (k, v) in set {
         cmd.env(k, v);

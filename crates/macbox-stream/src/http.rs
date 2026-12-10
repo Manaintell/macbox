@@ -68,6 +68,113 @@ pub fn router(hub: Arc<StreamHub>) -> Router {
         .with_state(hub)
 }
 
+/// Browser-facing protections for a viewer served without authentication in front of it
+/// (`macbox view`). See [`guarded_router`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ViewerGuard {
+    /// Refuse requests whose `Host` header is not a loopback name (`localhost`, `127.0.0.0/8`,
+    /// `[::1]`, with or without a port). This defeats DNS rebinding, where a hostile site makes
+    /// its own name resolve to 127.0.0.1 and then reads `/frame` "same-origin". Enable it
+    /// whenever the server listens on a loopback address.
+    pub loopback_host_only: bool,
+}
+
+/// [`router`] plus checks for running without authentication on a machine with a browser:
+///
+/// - **Origin**: a request that carries an `Origin` header (browsers always send one on
+///   WebSocket handshakes and cross-origin fetches) is refused with 403 unless the origin's
+///   `host[:port]` equals the request's `Host`. Browsers do not apply CORS to WebSocket
+///   handshakes, so without this any web page could open `ws://127.0.0.1:<port>/ws` and send
+///   taps and text to the device (cross-site WebSocket hijacking). `Origin: null` is refused.
+///   Requests without `Origin` (curl, scripts, the viewer's own `<img>` loads) pass.
+/// - **Host** (with [`ViewerGuard::loopback_host_only`]): see that field.
+///
+/// Rejections are logged at warn level. A server that authenticates requests itself and may
+/// sit behind a reverse proxy that rewrites `Host` (macboxd) should mount [`router`] instead.
+pub fn guarded_router(hub: Arc<StreamHub>, guard: ViewerGuard) -> Router {
+    router(hub).layer(axum::middleware::from_fn(
+        move |req: axum::extract::Request, next: axum::middleware::Next| async move {
+            match check_browser_request(req.headers(), guard) {
+                Ok(()) => next.run(req).await,
+                Err(why) => {
+                    warn!(path = %req.uri().path(), reason = %why, "macbox-stream: request refused");
+                    (
+                        StatusCode::FORBIDDEN,
+                        [(header::CACHE_CONTROL, "no-store")],
+                        Json(serde_json::json!({ "error": why })),
+                    )
+                        .into_response()
+                }
+            }
+        },
+    ))
+}
+
+/// The `Host` header value (`host[:port]`), lower-cased.
+fn host_header(headers: &axum::http::HeaderMap) -> Option<String> {
+    headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .map(|h| h.trim().to_ascii_lowercase())
+        .filter(|h| !h.is_empty())
+}
+
+/// True for `localhost`, `127.x.y.z` and `[::1]`, each with an optional `:port`.
+pub(crate) fn is_loopback_host(authority: &str) -> bool {
+    let host = if let Some(rest) = authority.strip_prefix('[') {
+        match rest.split_once(']') {
+            Some((h, tail)) if tail.is_empty() || tail.starts_with(':') => h,
+            _ => return false,
+        }
+    } else {
+        match authority.rsplit_once(':') {
+            Some((h, port)) if port.chars().all(|c| c.is_ascii_digit()) => h,
+            Some(_) => return false,
+            None => authority,
+        }
+    };
+    if host.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    host.parse::<std::net::IpAddr>()
+        .map(|ip| ip.is_loopback())
+        .unwrap_or(false)
+}
+
+/// Apply [`guarded_router`]'s rules to request headers. `Err` carries the reason.
+pub(crate) fn check_browser_request(
+    headers: &axum::http::HeaderMap,
+    guard: ViewerGuard,
+) -> std::result::Result<(), String> {
+    let host = host_header(headers);
+    if guard.loopback_host_only {
+        match host.as_deref() {
+            Some(h) if is_loopback_host(h) => {}
+            Some(h) => return Err(format!("Host '{h}' is not a loopback address")),
+            None => return Err("missing Host header".into()),
+        }
+    }
+    if let Some(origin) = headers.get(header::ORIGIN) {
+        let origin = origin
+            .to_str()
+            .map_err(|_| "Origin header is not valid text".to_string())?
+            .trim()
+            .to_ascii_lowercase();
+        let authority = origin
+            .split_once("://")
+            .map(|(_, rest)| rest.trim_end_matches('/'))
+            .filter(|a| !a.is_empty() && !a.contains('/'))
+            .ok_or_else(|| format!("cross-origin request refused (Origin '{origin}')"))?;
+        if host.as_deref() != Some(authority) {
+            return Err(format!(
+                "cross-origin request refused (Origin '{origin}', Host '{}')",
+                host.unwrap_or_default()
+            ));
+        }
+    }
+    Ok(())
+}
+
 async fn viewer() -> Response {
     (
         [
@@ -434,6 +541,99 @@ async fn input_worker(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loopback_hosts() {
+        for h in [
+            "localhost",
+            "localhost:8080",
+            "127.0.0.1",
+            "127.0.0.1:7",
+            "127.9.9.9:1",
+            "[::1]",
+            "[::1]:80",
+        ] {
+            assert!(is_loopback_host(h), "{h}");
+        }
+        for h in [
+            "evil.com",
+            "evil.com:80",
+            "10.0.0.1:80",
+            "[::2]:80",
+            "127.0.0.1.evil.com",
+            "localhost:x",
+            "[::1]x",
+            "",
+        ] {
+            assert!(!is_loopback_host(h), "{h}");
+        }
+    }
+
+    #[test]
+    fn browser_request_rules() {
+        use axum::http::HeaderMap;
+        let h = |pairs: &[(&str, &str)]| {
+            let mut m = HeaderMap::new();
+            for (k, v) in pairs {
+                m.insert(
+                    header::HeaderName::from_bytes(k.as_bytes()).unwrap(),
+                    v.parse().unwrap(),
+                );
+            }
+            m
+        };
+        let lo = ViewerGuard {
+            loopback_host_only: true,
+        };
+        let any = ViewerGuard::default();
+        assert!(check_browser_request(&h(&[("host", "127.0.0.1:9")]), lo).is_ok());
+        assert!(check_browser_request(
+            &h(&[("host", "127.0.0.1:9"), ("origin", "http://127.0.0.1:9")]),
+            lo
+        )
+        .is_ok());
+        assert!(check_browser_request(
+            &h(&[("host", "LOCALHOST:9"), ("origin", "http://localhost:9")]),
+            lo
+        )
+        .is_ok());
+        // Cross-site WebSocket hijacking.
+        assert!(check_browser_request(
+            &h(&[("host", "127.0.0.1:9"), ("origin", "https://evil.example")]),
+            lo
+        )
+        .is_err());
+        assert!(check_browser_request(
+            &h(&[("host", "127.0.0.1:9"), ("origin", "http://127.0.0.1:10")]),
+            lo
+        )
+        .is_err());
+        assert!(
+            check_browser_request(&h(&[("host", "127.0.0.1:9"), ("origin", "null")]), lo).is_err()
+        );
+        // DNS rebinding: the page is "same-origin" but Host is the attacker's name.
+        assert!(check_browser_request(
+            &h(&[
+                ("host", "rebind.evil:9"),
+                ("origin", "http://rebind.evil:9")
+            ]),
+            lo
+        )
+        .is_err());
+        assert!(check_browser_request(&h(&[("host", "rebind.evil:9")]), lo).is_err());
+        assert!(check_browser_request(&h(&[]), lo).is_err());
+        // Remote mode: any Host, but Origin must still match it.
+        assert!(check_browser_request(
+            &h(&[("host", "box.lan:9"), ("origin", "http://box.lan:9")]),
+            any
+        )
+        .is_ok());
+        assert!(check_browser_request(
+            &h(&[("host", "box.lan:9"), ("origin", "http://evil:9")]),
+            any
+        )
+        .is_err());
+    }
     use macbox_core::{ImageFormat, Screenshot};
     use std::time::SystemTime;
 

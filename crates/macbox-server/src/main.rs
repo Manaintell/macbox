@@ -58,8 +58,7 @@ fn init_tracing(format: LogFormat) {
     }
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     if args.hash_token {
         let mut tok = String::new();
@@ -74,8 +73,20 @@ async fn main() -> anyhow::Result<()> {
         );
         return Ok(());
     }
+    // Read the tokens and remove MACBOXD_TOKEN from the environment while this process is
+    // still single-threaded (before the tokio runtime exists), so builds and other children
+    // never inherit the plaintext token.
+    let tokens = TokenStore::from_env_scrubbed();
     init_tracing(args.log_format);
+    let tokens = tokens?;
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .context("starting the tokio runtime")?
+        .block_on(run(args, tokens))
+}
 
+async fn run(args: Args, tokens: TokenStore) -> anyhow::Result<()> {
     let mut cfg = match &args.config {
         Some(p) => ServerConfig::load(p)?,
         None => {
@@ -90,7 +101,6 @@ async fn main() -> anyhow::Result<()> {
     if let Some(d) = args.data_dir {
         cfg.data_dir = d;
     }
-    let tokens = TokenStore::from_env()?;
     let daemon = macbox_server::daemon::bind(DaemonOptions {
         config: cfg,
         tokens,

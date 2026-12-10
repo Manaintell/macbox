@@ -6,11 +6,16 @@
 //!   the first free display number. Electron "requires a display driver to function"
 //!   (electronjs.org testing-on-headless-ci).
 //! - `install`: remember the app executable (a `linux*-unpacked` directory or the binary).
-//! - `launch`: start it with `--remote-debugging-port=0 --user-data-dir=<tmp>` (plus
-//!   `--no-sandbox` only when running as root: Chromium refuses to run as root with its sandbox
-//!   on, and the Electron sandbox helper needs setuid or user namespaces that containers often
-//!   lack). Read `<tmp>/DevToolsActivePort` (or the `DevTools listening on` stderr line), pick
-//!   the page target from `/json/list` and connect CDP to it.
+//! - `launch`: start it with `--remote-debugging-port=0 --user-data-dir=<tmp>`, plus
+//!   `--no-sandbox` by default on Linux (as Playwright does, docs/research/electron.md:33) and
+//!   as root anywhere: Chromium's sandbox needs a setuid-root `chrome-sandbox` or unprivileged
+//!   user namespaces, which non-root containers (Docker's default seccomp profile,
+//!   `no-new-privileges`) usually lack; the macbox sandbox is the isolation boundary. See
+//!   [`ElectronBackendConfig::no_sandbox`]. Read `<tmp>/DevToolsActivePort` (or the
+//!   `DevTools listening on` stderr line), pick the page target from `/json/list` and connect
+//!   CDP to it.
+//! - `swipe`: scrolls by default ([`SwipeMode::Scroll`], `mouseWheel` events), matching what a
+//!   swipe does on the iOS backends; [`SwipeMode::Drag`] does a left-button drag instead.
 //!
 //! Coordinates: Electron has no device points. [`Point`]s are **CSS pixels** of the page
 //! viewport, which is what `Input.dispatchMouseEvent` takes and `DOM.getBoxModel` returns.
@@ -59,6 +64,22 @@ pub enum DisplayMode {
     None,
 }
 
+/// What [`ElectronBackend`]'s `swipe` does. A desktop Chromium page does not scroll when the
+/// mouse is dragged (a left-button drag selects text or starts drag-and-drop), so a swipe
+/// cannot be both a scroll and a drag.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SwipeMode {
+    /// Scroll the content under the start point, like a touch swipe on a phone: swiping
+    /// upward (to a smaller y) scrolls down. Sent as `Input.dispatchMouseEvent` `mouseWheel`
+    /// events at `from` with `deltaX = from.x - to.x`, `deltaY = from.y - to.y` (CSS px),
+    /// spread over the duration.
+    #[default]
+    Scroll,
+    /// Press the left button at `from`, move to `to` over the duration, release: drags
+    /// sliders, selects text, starts HTML drag-and-drop. Does not scroll.
+    Drag,
+}
+
 /// Configuration for [`ElectronBackend`]. [`Default`] suits a Linux sandbox.
 #[derive(Debug, Clone)]
 pub struct ElectronBackendConfig {
@@ -77,8 +98,12 @@ pub struct ElectronBackendConfig {
     pub x11_lock_dir: PathBuf,
     /// Wait for one Xvfb to create its socket.
     pub xvfb_start_timeout: Duration,
-    /// Pass `--no-sandbox`. `None` = only when running as root (euid 0).
+    /// Pass `--no-sandbox`. `None` = on Linux, or as root (euid 0) anywhere; see
+    /// [`resolve_no_sandbox`]. `Some(false)` keeps Chromium's sandbox, which needs a
+    /// setuid-root `chrome-sandbox` or unprivileged user namespaces.
     pub no_sandbox: Option<bool>,
+    /// What `swipe` does (default: scroll).
+    pub swipe_mode: SwipeMode,
     /// Extra app arguments, e.g. `--ozone-platform=x11` if Electron 38+ picks Wayland.
     pub extra_args: Vec<String>,
     /// From spawn to a connected CDP page target.
@@ -109,6 +134,7 @@ impl Default for ElectronBackendConfig {
             x11_lock_dir: PathBuf::from("/tmp"),
             xvfb_start_timeout: Duration::from_secs(10),
             no_sandbox: None,
+            swipe_mode: SwipeMode::Scroll,
             extra_args: Vec::new(),
             launch_timeout: Duration::from_secs(60),
             request_timeout: Duration::from_secs(15),
@@ -195,6 +221,69 @@ fn kill_group(pid: i32, sig: libc::c_int) {
 fn is_root() -> bool {
     // SAFETY: geteuid(2) has no preconditions and cannot fail.
     unsafe { libc::geteuid() == 0 }
+}
+
+/// Whether to pass `--no-sandbox`: the explicit setting if any; otherwise yes on Linux (the
+/// Playwright default; non-root containers usually cannot run Chromium's sandbox) and as root
+/// (Chromium refuses to run as root with its sandbox on); otherwise no.
+pub fn resolve_no_sandbox(configured: Option<bool>, linux: bool, root: bool) -> bool {
+    configured.unwrap_or(linux || root)
+}
+
+/// True when a dead app's stderr shows Chromium failing to set up its sandbox.
+fn sandbox_failure(stderr: &str) -> bool {
+    let s = stderr.to_ascii_lowercase();
+    s.contains("sandbox")
+        && (s.contains("fatal")
+            || s.contains("not configured")
+            || s.contains("no usable sandbox")
+            || s.contains("namespace"))
+}
+
+/// Send `sig` to one process (not a group). No-op for pid <= 0.
+fn signal(pid: i32, sig: libc::c_int) -> std::io::Result<()> {
+    if pid <= 0 {
+        return Ok(());
+    }
+    // SAFETY: kill(2) only takes integers; pid > 0 addresses exactly one process.
+    if unsafe { libc::kill(pid, sig) } == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+/// What an X lock file (`.X<n>-lock`) says about its display.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum XLock {
+    /// No lock file.
+    Free,
+    /// The lock names a process that no longer exists (e.g. an X server killed with SIGKILL,
+    /// which cannot clean up): the display can be reclaimed.
+    Stale(i32),
+    /// Held by a live process, or unreadable / unparsable: leave it alone.
+    Busy,
+}
+
+/// Inspect an X lock file. X servers write their pid as ASCII (`%10d\n`); a pid that
+/// `kill(pid, 0)` reports as nonexistent (ESRCH) makes the lock stale. Anything else
+/// (live pid, EPERM, pid <= 0, garbage, read errors) counts as busy.
+pub fn inspect_x_lock(lock: &Path) -> XLock {
+    let text = match std::fs::read_to_string(lock) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return XLock::Free,
+        Err(_) => return XLock::Busy,
+    };
+    let Ok(pid) = text.trim().parse::<i32>() else {
+        return XLock::Busy;
+    };
+    if pid <= 0 {
+        return XLock::Busy;
+    }
+    match signal(pid, 0) {
+        Err(e) if e.raw_os_error() == Some(libc::ESRCH) => XLock::Stale(pid),
+        _ => XLock::Busy,
+    }
 }
 
 /// Arguments [`ElectronBackend`] launches the app with.
@@ -391,9 +480,27 @@ impl ElectronBackend {
         for _ in 0..c.xvfb_max_tries.max(1) {
             let sock = c.x11_socket_dir.join(format!("X{n}"));
             let lock = c.x11_lock_dir.join(format!(".X{n}-lock"));
-            if sock.exists() || lock.exists() {
-                n += 1;
-                continue;
+            match inspect_x_lock(&lock) {
+                XLock::Free if sock.exists() => {
+                    // A socket without a lock: not ours to judge; skip it.
+                    n += 1;
+                    continue;
+                }
+                XLock::Free => {}
+                XLock::Stale(pid) => {
+                    // Left behind by an X server that died without cleaning up (SIGKILL).
+                    tracing::info!(display = n, pid, "reclaiming stale X lock");
+                    let _ = std::fs::remove_file(&lock);
+                    let _ = std::fs::remove_file(&sock);
+                    if lock.exists() {
+                        n += 1;
+                        continue;
+                    }
+                }
+                XLock::Busy => {
+                    n += 1;
+                    continue;
+                }
             }
             let disp_name = format!(":{n}");
             let mut cmd = Command::new(&program);
@@ -424,7 +531,7 @@ impl ElectronBackend {
                     break;
                 }
                 if Instant::now() >= deadline {
-                    let _ = child.start_kill();
+                    stop_xvfb(&mut child, c.kill_grace).await;
                     return Err(Error::Timeout(
                         c.xvfb_start_timeout,
                         format!("Xvfb {disp_name} did not create {}", sock.display()),
@@ -467,7 +574,7 @@ impl ElectronBackend {
         let profile = tempfile::Builder::new()
             .prefix("macbox-electron-")
             .tempdir()?;
-        let no_sandbox = c.no_sandbox.unwrap_or_else(is_root);
+        let no_sandbox = resolve_no_sandbox(c.no_sandbox, cfg!(target_os = "linux"), is_root());
         let args = launch_args(profile.path(), no_sandbox, &c.extra_args);
         let mut cmd = Command::new(exe);
         cmd.args(&args)
@@ -512,7 +619,7 @@ impl ElectronBackend {
         let deadline = Instant::now() + c.launch_timeout;
         let port_file = profile.path().join(DEVTOOLS_ACTIVE_PORT);
         let endpoint = loop {
-            guard.check_alive(&self.logs, &desc)?;
+            guard.check_alive(&self.logs, &desc, no_sandbox).await?;
             if let Ok(text) = std::fs::read_to_string(&port_file) {
                 if let Ok(p) = parse_devtools_active_port(&text) {
                     break p;
@@ -532,7 +639,7 @@ impl ElectronBackend {
         tracing::debug!(port = endpoint.port, "DevTools endpoint found");
 
         let target = loop {
-            guard.check_alive(&self.logs, &desc)?;
+            guard.check_alive(&self.logs, &desc, no_sandbox).await?;
             let remaining = deadline.saturating_duration_since(Instant::now());
             match list_targets(
                 &self.http,
@@ -587,6 +694,26 @@ impl ElectronBackend {
     }
 }
 
+/// Stop an Xvfb we spawned: SIGTERM (its handler removes `/tmp/.X<n>-lock` and the socket),
+/// wait up to `grace`, then SIGKILL. A server killed with SIGKILL leaves its lock behind,
+/// which [`inspect_x_lock`] later recognises as stale.
+async fn stop_xvfb(child: &mut Child, grace: Duration) {
+    if matches!(child.try_wait(), Ok(Some(_))) {
+        return;
+    }
+    if let Some(pid) = child.id().and_then(|p| i32::try_from(p).ok()) {
+        if let Err(e) = signal(pid, libc::SIGTERM) {
+            tracing::debug!(pid, error = %e, "SIGTERM to Xvfb failed");
+        }
+        if tokio::time::timeout(grace, child.wait()).await.is_ok() {
+            return;
+        }
+        tracing::warn!(pid, "Xvfb ignored SIGTERM; killing it");
+    }
+    let _ = child.start_kill();
+    let _ = tokio::time::timeout(Duration::from_secs(5), child.wait()).await;
+}
+
 /// An app process being started: killed (whole group) if dropped before [`Self::disarm`].
 struct PartialApp {
     child: Option<Child>,
@@ -595,10 +722,25 @@ struct PartialApp {
 }
 
 impl PartialApp {
-    fn check_alive(&mut self, logs: &LogBuffer, desc: &str) -> Result<()> {
+    async fn check_alive(&mut self, logs: &LogBuffer, desc: &str, no_sandbox: bool) -> Result<()> {
         if let Some(child) = self.child.as_mut() {
             if let Some(status) = child.try_wait()? {
+                // Let the stdout/stderr readers drain the pipes (they end at EOF) so the error
+                // carries the process's last words.
+                let _ = tokio::time::timeout(
+                    Duration::from_secs(1),
+                    futures_util::future::join_all(self.tasks.iter_mut()),
+                )
+                .await;
                 let stderr = logs.tail(PROCESS_MAIN, 20).join("\n");
+                if !no_sandbox && sandbox_failure(&stderr) {
+                    return Err(Error::Config(format!(
+                        "the app exited because Chromium's sandbox is not available here \
+                         (no setuid-root chrome-sandbox / no unprivileged user namespaces). \
+                         Set ElectronBackendConfig::no_sandbox = Some(true) (or leave it None on \
+                         Linux) to pass --no-sandbox. `{desc}` exited with {status}; stderr:\n{stderr}"
+                    )));
+                }
                 return Err(Error::Process {
                     command: desc.to_string(),
                     code: status.code(),
@@ -827,6 +969,19 @@ impl DeviceBackend for ElectronBackend {
             json!({"type": "mouseMoved", "x": a.x, "y": a.y, "button": "none", "buttons": 0}),
         )
         .await?;
+        if self.cfg.swipe_mode == SwipeMode::Scroll {
+            // Finger moves up => content scrolls down => positive wheel deltaY.
+            let (dx, dy) = ((a.x - b.x) / steps as f64, (a.y - b.y) / steps as f64);
+            for _ in 0..steps {
+                cdp.call(
+                    "Input.dispatchMouseEvent",
+                    json!({"type": "mouseWheel", "x": a.x, "y": a.y, "deltaX": dx, "deltaY": dy, "button": "none", "buttons": 0}),
+                )
+                .await?;
+                tokio::time::sleep(pause).await;
+            }
+            return Ok(());
+        }
         cdp.call(
             "Input.dispatchMouseEvent",
             json!({"type": "mousePressed", "x": a.x, "y": a.y, "button": "left", "buttons": 1, "clickCount": 1}),
@@ -930,8 +1085,7 @@ impl DeviceBackend for ElectronBackend {
             name,
         }) = display
         {
-            let _ = x.start_kill();
-            let _ = tokio::time::timeout(Duration::from_secs(5), x.wait()).await;
+            stop_xvfb(&mut x, self.cfg.kill_grace).await;
             tracing::info!(display = ?name, "Xvfb stopped");
         }
         Ok(())
