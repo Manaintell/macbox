@@ -1,0 +1,8 @@
+# assets.lock - every file setup-desktop.sh downloads, pinned by immutable URL and SHA-256.
+# columns: name  sha256  url
+# whitesur-gtk: WhiteSur GTK/xfwm4 theme, vinceliuice/WhiteSur-gtk-theme @ d5782652 (2026-09-11), MIT.
+#   Only release/WhiteSur-Light.tar.xz (gtk-3.0, xfwm4, index.theme) and COPYING are used.
+# wallpaper: "Moraine Lake 17092005.jpg" by Gorgo, Wikimedia Commons, public domain.
+#   https://commons.wikimedia.org/wiki/File:Moraine_Lake_17092005.jpg
+whitesur-gtk 9d8be3dca76f7be36dfb6513aa2c301be1ff265a9c1c4c1006b5ed0f89df29f1 https://codeload.github.com/vinceliuice/WhiteSur-gtk-theme/tar.gz/d5782652d412137e26fb8ff55b55a5572e4c6995
+wallpaper adb3041e3ac2de4cf3e7c3d186ea2c39a1a811b4a5fff4f888a6711579833d5f https://upload.wikimedia.org/wikipedia/commons/c/c5/Moraine_Lake_17092005.jpg
