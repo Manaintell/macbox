@@ -71,6 +71,123 @@ reused by another process, macbox neither reports it nor sends `darling shell /b
 signal. State written before `host_start` existed has no start time; such apps are treated as gone
 and never signalled. Xvfb is checked by pid plus `Xvfb` in its command line.
 
+## Terminate and zombie `mldr` processes
+
+`terminate` sends **SIGKILL** to the app (its host process when it can be found, else
+`darling shell /bin/kill -KILL`). It used to send SIGTERM first, and every launch + terminate
+cycle left one defunct `mldr` (research/perf/BASELINE.md, "Zombie leak").
+
+What was measured in E2B (`macbox-darling-6g`, 2026-12-10, `/bin/sleep 1000` launched the way the
+backend does, then signalled):
+
+- The zombie is the **app process itself**. Its parent is Darling's `launchd` (pid 1 of the
+  container), not macbox and not the `darling` client, so no `waitpid` in macbox can reap it.
+- The per-session `shellspawn` child, which started the app and would reap it
+  (`src/shellspawn/shellspawn.c` at v0.1.20260608 ends with `waitpid(shell_pid)`), was already gone
+  within 0.2 s of the signal; the app was re-parented to launchd, which does not reap it.
+- It depends on the signal: SIGTERM, SIGINT and SIGHUP each left one zombie per cycle
+  (3/3, 2/2, 2/2); **SIGKILL left none (0/3)**, and a normal exit leaves none. Signalling from
+  inside Darling (`darling shell /bin/kill -TERM`) leaves one too. A catchable signal goes through
+  Darling's own signal handling in the app; SIGKILL does not.
+
+So the fix is the signal, not reaping. `DarlingConfig::graceful_terminate = true` restores
+SIGTERM-then-SIGKILL for apps that clean up on SIGTERM, at the cost of the zombie. Tests:
+`terminate_signals_host_process_directly` (SIGKILL only), `graceful_terminate_sends_term_first`,
+and the eval scenarios below check the zombie count before launch and after terminate.
+
+## Optional runtime pieces (inspector, asset catalogs, AppKit theme)
+
+The backend picks these up when they exist. Each is resolved from its `DarlingConfig` field, else
+the environment variable, else `<share>/macbox/...`, where `<share>` is `<macbox exe>/../share`,
+then `/usr/local/share`, then `/usr/share` (`DarlingConfig::with_discovered_tools`, called by
+`DarlingBackend::new`, so the `macbox` CLI and MCP server get it too). An environment value of
+`off` disables discovery. Missing pieces only log a warning; nothing fails.
+
+| Piece | Config / env | Default location | Built by |
+|---|---|---|---|
+| UI tree + actions | `inspector_dylib` / `MACBOX_INSPECTOR_DYLIB` | `<share>/macbox/inspector/libmacbox_inspector.dylib` | `runtime/inspector/build.sh <dir>` (`mac-cc`) |
+| Asset catalogs (install) | `car_extract` / `MACBOX_CAR_EXTRACT` | `<share>/macbox/bin/car-extract` | `cargo build --release` in `runtime/assets/car-extract` (its own workspace) |
+| Asset catalogs (launch) | `assets_shim` / `MACBOX_ASSETS_SHIM` | `<share>/macbox/assets/libmacbox_assets.dylib` | `runtime/assets/shim/build.sh <out.dylib>` (`mac-cc`) |
+| Appearance | `appearance` / `MACBOX_APPEARANCE` (`light`, `dark`) | unset | |
+| AppKit theme + fixes | `appkit_theme` / `MACBOX_APPKIT_THEME` | `<share>/macbox/fidelity/MacboxTheme.backend` | `runtime/fidelity/build-appkit-theme.sh build <dir>` (`mac-cc`) |
+| Fonts shim | `fonts_shim` / `MACBOX_FONTS_SHIM` | `<share>/macbox-fonts/lib/libmacbox-fonts.dylib` | `runtime/fonts/shim/build-shim.sh`, installed by `sudo runtime/fonts/install-fonts.sh --shim <dylib>` |
+| App fonts (launcher) | `register_app_fonts` / `MACBOX_REGISTER_APP_FONTS` | `<share>/macbox-fonts/register-app-fonts.sh`, then `<share>/macbox/runtime/fonts/register-app-fonts.sh` | `runtime/fonts/register-app-fonts.sh` (copy it there) |
+
+`MACBOX_DARLING_FONTS=0` turns off both font pieces. The font map itself
+(`/etc/fonts/conf.d/20-macbox-apple-font-map.conf` and the substitute fonts) is system-wide and
+installed by `runtime/fonts/install-fonts.sh` (root) at image build time; the backend does not
+install it.
+
+Nothing here installs those files into `<share>`; the image or template build has to (see the
+report of the change that added this).
+
+### UI tree and direct actions (`runtime/inspector`)
+
+With the inspector configured, every launch adds to the `darling shell` environment (Linux side,
+which reaches the app): `DYLD_INSERT_LIBRARIES=/Volumes/SystemRoot<dylib>`,
+`MACBOX_INSPECTOR_SOCKET=/Volumes/SystemRoot/tmp/macbox-insp-<pid>_<n>.sock` (one socket per launch;
+`/tmp` keeps the Darling-side path under the 103-byte limit) and
+`MACBOX_INSPECTOR_TARGET=<executable>`. The Linux socket path is kept with the app (`state.json`
+for CLI sessions) and removed at terminate.
+
+- `ui_tree` sends `tree` to every running app launched with the inspector (newest first). One app:
+  its tree; several: a `Screen` root with one child per app. Frames are X11 root pixels, so a
+  node's `frame.center()` goes straight to `tap` (`tap_element` and MCP `observe` work unchanged).
+  For up to `inspector_ready_timeout` (10 s) after a launch, a missing socket is retried (the
+  listener starts in the dylib constructor, before `main`). Every request is bounded by
+  `inspector_timeout` (10 s).
+- Without the inspector, or with no app launched with it, `ui_tree` stays `Unsupported`, with the
+  reason, so agents fall back to screenshots and pixel taps as before.
+- `macbox_darling::ElementActions` (implemented by `DarlingBackend`): `press_element(target)`
+  (`-[NSControl performClick:]`) and `set_text(target, text)` (`-setStringValue:`). A target is a
+  label, identifier, value or the inspector's `path`, optionally narrowed by role
+  (`ElementTarget::parse("path:0/0/2")`). They do not use keyboard focus or pointer events, so they
+  are not affected by the AppKit focus bug below. A view that is not an `NSControl` falls back to a
+  pixel tap at its centre (plus typing for `set_text`). `inspector_raw_tree` returns the tree with
+  `path`s. The `macbox` CLI and MCP server do not call these yet; `cargo run -p macbox-darling
+  --example inspect -- tree | raw-tree | press <target> | set-text <target> <text>` drives a CLI
+  session with them.
+
+### Asset catalogs (`runtime/assets`)
+
+`install` copies the bundle into a private staging directory, runs
+`car-extract extract <Assets.car> <its dir> --primary-idiom mac|phone` on every regular file named
+`Assets.car` in that copy (symlinks are not followed; `phone` when the bundle has no `Contents/`),
+then moves the copy into place. `--overwrite` is never passed, so files the app ships are kept, and
+the user's original bundle is never written. `launch` adds the assets shim to
+`DYLD_INSERT_LIBRARIES` and passes `MACBOX_APPEARANCE`. The order of `DYLD_INSERT_LIBRARIES` is
+under Fonts below.
+
+### Fonts (`runtime/fonts`)
+
+`launch` adds `libmacbox-fonts.dylib` to `DYLD_INSERT_LIBRARIES` (bundled fonts, run-time
+registration, Apple font names, SF Symbols). For a bundle whose `Info.plist` declares
+`ATSApplicationFontsPath` or `UIAppFonts`, it also runs `bash register-app-fonts.sh <Linux path of
+the installed bundle> [--state-dir <state_dir>/fonts]` and passes the printed `FONTCONFIG_FILE`
+(a Linux path: fontconfig is native) to the app. It runs at every launch, so it follows
+reinstalls; bundles that declare no fonts skip it. A failing script only logs a warning.
+
+The variable is set on the Linux side of `darling shell`, like the inspector's, so the dylibs are
+also loaded into the `/bin/sh` wrapper and `/bin/bash` that `darling shell` starts. Each of them
+gates itself (the fonts shim installs only when `NSFont`/`UIFont` exists, the inspector only in an
+AppKit process), so this costs load time only.
+
+Order of `DYLD_INSERT_LIBRARIES`: **assets shim, fonts shim, inspector**, then any value from
+`DarlingConfig::app_env`, all joined with `:` into one variable. The shims hook in their
+constructors and touch different classes; the inspector only reads views on request.
+
+### AppKit theme and fixes (`runtime/fidelity`)
+
+`boot` and `launch` copy `MacboxTheme.backend` into
+`<prefix>/System/Library/Frameworks/AppKit.framework/Versions/C/Resources/Backends/` when it is
+missing or its `Info.plist` or binary differs (staged, then renamed into place). The prefix
+directory is the upper layer of Darling's overlay, so no root is needed and `/usr/libexec/darling`
+is not touched; in E2B a bundle copied there was listed by `darling shell ls` of that folder at
+once, with darlingserver running. Apps switch it off with `MACBOX_THEME=off` (look) and
+`MACBOX_APPKIT_FIXES=off` (focus/click/CPU fixes) in macbox's environment, which `darling shell`
+passes through. The Inter font mapping of `build-appkit-theme.sh install` needs root and is not
+done by the backend.
+
 ## Performance
 
 Every agent-facing operation was measured before and after the in-process work (2026-12-10, E2B
@@ -159,6 +276,13 @@ that differ between two frames, for streaming). Reproduce with
 
 ## Known AppKit issue: a text field stops taking input after its action clears it
 
+Fixed by the `runtime/fidelity` AppKit fixes bundle, which the backend installs (see above;
+`MACBOX_APPKIT_FIXES=off` switches the fixes off). Verified in E2B on 2026-12-10: the
+`darling-mac-notes` eval (pixel taps and typing only) added all 3 notes with the bundle installed.
+The inspector's `set_text` + `press_element` do not depend on the fix: the
+`darling-mac-notes-inspector` eval adds 3 notes with `MACBOX_APPKIT_FIXES=off`. The analysis
+below is of stock Darling AppKit.
+
 Seen with `examples/darling-notes/NotesApp.m`: click the field, type, click "Add note" (whose
 action calls `[input setStringValue:@""]`): the first note is added; on every later cycle the
 typed text is lost. This is in Darling's AppKit, not in macbox's input path:
@@ -216,3 +340,24 @@ Final run on the final source, sandbox `irt4v0ii74m2vfaay5a55` (killed afterward
 
 Pid reuse itself was not reproduced live; it is covered by the fake-runner tests
 `detached_session_ignores_reused_pid` and `detached_session_without_start_time_is_not_signalled`.
+
+## Verification record: inspector, assets, fonts, theme, terminate (2026-12-10, E2B `macbox-darling-6g`)
+
+The source was the uncommitted working tree on top of `645c86b`, uploaded as a tarball. A private
+copy of `evals/run.mjs` did this, because `run.mjs` tests `git archive` of a commit. Each run
+used a fresh sandbox: `cargo build -p macbox-cli` took 41 to 57 s.
+
+| Scenario | Result | What it showed |
+|---|---|---|
+| `darling-mac-notes` (pixel taps + typing, theme bundle installed by the backend) | pass, 21/21 | 3 `ADD` lines in order, `ui-tree` `Notes: 3`, `MacboxTheme.backend` present in the prefix, no `could not load inserted library`, zombie `mldr` count unchanged after terminate |
+| `darling-mac-notes-inspector` (AppKit fixes off) | pass | `ui-tree` `Button "Add note"` at `{452,380,80,32}` (window at 80,278), TextField path `0/0/2`; 6/6 `set_text`/`press_element` via the inspector; 3 `ADD` lines; `Notes: 3`; no zombie |
+| asset catalogs (private check) | pass, 17/17 | installed copy got `Logo`/`Badge`/... loose PNGs + `macbox-assets/index.plist`, the original bundle kept only `Assets.car`; `Logo -> found` (install hook), `Badge -> found` and `colorNamed:BrandColor -> 0.100 0.450 0.900` (shim injected), `MACBOX_APPEARANCE=dark` reached the app, light vs dark screenshots differ by 16,720 px |
+| fonts (private check, `install-fonts.sh --shim`) | pass, 9/9 | bundled Lobster (`ATSApplicationFontsPath`): row width 473 px with `MACBOX_DARLING_FONTS=0` (fallback face), 361 px with only the launcher `FONTCONFIG_FILE`, 361 px with the shim, which resolved `<state>/fonts/dev.macbox.fontsappkit/fonts/Lobster-Regular.ttf` and listed Lobster among 51 families |
+| `mcp-contract` | pass | darling `ui_tree` with no app launched is still `Unsupported` |
+
+Unit tests: `cargo test -p macbox-darling` 84 passed. They include a fake inspector served on a
+real unix socket (tree, `set_text`, `press`, not-a-control pixel fallback, readiness retry,
+request timeout, detached-session socket), car-extract and theme install, font injection and
+fallbacks, SIGKILL terminate. `cargo clippy -p macbox-darling --all-targets -D warnings` is clean
+on Rust 1.95 and 1.100.
+

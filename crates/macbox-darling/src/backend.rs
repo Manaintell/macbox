@@ -19,7 +19,19 @@
 //!   ([`XMode`]). Coordinates are X screen pixels; Xvfb is a 1x display, so points == pixels.
 //! - **Terminate** signals the app's host process directly when it can be found (`NSpid` in
 //!   `/proc`), else `darling shell /bin/kill`.
-//! - **ui_tree** is unsupported (no accessibility bridge from Darling's AppKit is known).
+//! - **ui_tree** comes from `libmacbox_inspector.dylib` (`runtime/inspector`) when
+//!   [`DarlingConfig::inspector_dylib`] is set: every launch injects it with
+//!   `DYLD_INSERT_LIBRARIES` and a per-launch socket, and `ui_tree` asks the app for its view tree
+//!   (frames in X11 root pixels, the space of `tap`). Direct actions are in
+//!   [`crate::inspector::ElementActions`]. Without the dylib, `ui_tree` is unsupported (Darling's
+//!   AppKit has no accessibility bridge) and everything else stays pixel input.
+//! - **Asset catalogs**: `install` converts every `Assets.car` in the installed copy with
+//!   `car-extract` ([`crate::assets`]), and `launch` injects the assets shim
+//!   ([`DarlingConfig::assets_shim`]) with `MACBOX_APPEARANCE`.
+//! - **AppKit theme and fixes**: `boot` and `launch` copy `MacboxTheme.backend`
+//!   ([`DarlingConfig::appkit_theme`], `runtime/fidelity`) into the prefix ([`crate::theme`]).
+//! - **Terminate** sends SIGKILL by default: an app that dies from a catchable signal under
+//!   Darling is left as a zombie `mldr` (see [`DarlingConfig::graceful_terminate`]).
 //! - **Detached sessions** (`DarlingConfig::state_dir`, used by the `macbox` CLI where every
 //!   command is its own process): Xvfb and apps are started detached and recorded in
 //!   `<state_dir>/state.json`; app output goes to `<state_dir>/apps/<bundle id>.log`. See
@@ -39,9 +51,13 @@ use macbox_core::{
 use tokio::sync::Mutex;
 
 use crate::argv;
+use crate::assets;
 use crate::bundle::{self, AppInfo};
 use crate::config::{DarlingConfig, XMode};
 use crate::frame::{Frame, Rect};
+use crate::inspector::{
+    self, ActionPath, ElementActions, ElementHit, ElementTarget, LaunchInjection,
+};
 use crate::keymap::{self, InputEvent, KeyMap};
 use crate::logs::LogBuffer;
 use crate::runner::{CommandOutput, ProcessRunner, RunningProcess, SpawnSpec, SystemRunner};
@@ -67,6 +83,18 @@ struct RunningApp {
     token: String,
     /// The app's pid inside Darling, once the wrapper reported it.
     inner_pid: Option<u32>,
+    /// Linux path of its inspector socket, when launched with the inspector.
+    inspector_socket: Option<PathBuf>,
+    launched: Instant,
+}
+
+/// One app that may answer inspector requests.
+#[derive(Debug, Clone)]
+struct InspectorApp {
+    bundle_id: String,
+    socket: PathBuf,
+    /// Keep retrying a missing socket until then.
+    ready_by: Instant,
 }
 
 #[derive(Default)]
@@ -156,6 +184,31 @@ impl Drop for DarlingBackend {
     }
 }
 
+/// `bash <register-app-fonts.sh> <Linux bundle path> [--state-dir <dir>]` (through `bash`, so
+/// a script copied without its exec bit still runs).
+pub fn fonts_register_argv(script: &Path, app: &Path, state: Option<&Path>) -> Vec<String> {
+    let mut v = vec![
+        "bash".to_string(),
+        script.to_string_lossy().into_owned(),
+        app.to_string_lossy().into_owned(),
+    ];
+    if let Some(d) = state {
+        v.push("--state-dir".into());
+        v.push(d.to_string_lossy().into_owned());
+    }
+    v
+}
+
+/// The path in register-app-fonts.sh's `export FONTCONFIG_FILE=<path>` line.
+pub fn parse_fontconfig_export(stdout: &str) -> Option<PathBuf> {
+    stdout
+        .lines()
+        .rev()
+        .find_map(|l| l.trim().strip_prefix("export FONTCONFIG_FILE="))
+        .map(|p| PathBuf::from(p.trim().trim_matches(['"', '\''])))
+        .filter(|p| p.is_absolute())
+}
+
 /// The `darling shell` wrapper script that reports the pid then `exec`s the app.
 pub fn launch_script(token: &str) -> String {
     format!("echo {PID_MARKER}{token}=$$; exec \"$0\" \"$@\"")
@@ -211,7 +264,7 @@ pub fn app_root(prefix: &Path, app_dir_in_prefix: &str) -> Result<PathBuf> {
 impl DarlingBackend {
     /// A backend running real processes.
     pub fn new(cfg: DarlingConfig) -> Self {
-        let mut b = Self::with_runner(cfg, Arc::new(SystemRunner));
+        let mut b = Self::with_runner(cfg.with_discovered_tools(), Arc::new(SystemRunner));
         b.real_processes = true;
         b.x = Some(Arc::new(X11Connector));
         if let Some(m) = std::env::var("MACBOX_DARLING_X")
@@ -463,7 +516,7 @@ impl DarlingBackend {
                 None => self.pid_from_logs(&app.token),
             };
             if let Some(pid) = pid {
-                for sig in ["TERM", "KILL"] {
+                for sig in self.stop_signals() {
                     self.signal_inner(pid, &name, sig).await;
                     let deadline = Instant::now() + Duration::from_secs(3);
                     let mut bo = Backoff::new(Duration::from_millis(50));
@@ -478,6 +531,9 @@ impl DarlingBackend {
         }
         // Best effort on the host side too (no-op if the setuid client already exited).
         app.proc.terminate(Duration::from_millis(500)).await;
+        if let Some(sock) = &app.inspector_socket {
+            let _ = std::fs::remove_file(sock);
+        }
         self.note(&format!("stopped {name}"));
     }
 
@@ -492,6 +548,190 @@ impl DarlingBackend {
             .iter()
             .rev()
             .find_map(|l| parse_pid_marker(&l.message, token))
+    }
+
+    /// Copy [`DarlingConfig::appkit_theme`] into the prefix when it is missing or different.
+    /// Never fails the caller: problems are logged.
+    async fn ensure_appkit_theme(&self) {
+        let Some(src) = self.cfg.appkit_theme.clone() else {
+            return;
+        };
+        let Ok(prefix) = self.prefix() else {
+            return;
+        };
+        if !prefix.is_dir() {
+            return;
+        }
+        let p2 = prefix.clone();
+        let r = tokio::task::spawn_blocking(move || crate::theme::install(&src, &p2)).await;
+        match r {
+            Ok(Ok(true)) => self.note(&format!(
+                "installed the AppKit theme/fixes bundle at {}",
+                crate::theme::installed_path(&prefix).display()
+            )),
+            Ok(Ok(false)) => {}
+            Ok(Err(e)) => {
+                let msg = format!("warning: AppKit theme not installed: {e}");
+                tracing::warn!("{msg}");
+                self.logs.push_line(PROCESS_MACBOX, "warn", &msg);
+            }
+            Err(e) => tracing::warn!(error = %e, "theme install task failed"),
+        }
+    }
+
+    /// Signals `terminate` sends, in order. SIGKILL alone by default: under Darling an app that
+    /// dies from a catchable signal is left as a zombie under Darling's launchd (see
+    /// [`DarlingConfig::graceful_terminate`]).
+    fn stop_signals(&self) -> &'static [&'static str] {
+        if self.cfg.graceful_terminate {
+            &["TERM", "KILL"]
+        } else {
+            &["KILL"]
+        }
+    }
+
+    /// What a launch with `token` injects (assets shim, inspector + socket, appearance).
+    fn injection(&self, token: &str) -> LaunchInjection {
+        let usable = |what: &str, p: &Option<PathBuf>| -> Option<PathBuf> {
+            let p = p.as_ref()?;
+            if !p.is_absolute() || !p.is_file() {
+                tracing::warn!(path = %p.display(), "{what} not found (must be an absolute path to a file); launching without it");
+                return None;
+            }
+            Some(p.clone())
+        };
+        let inspector = usable("inspector dylib", &self.cfg.inspector_dylib)
+            .map(|d| (d, inspector::socket_path(token)));
+        LaunchInjection {
+            assets_shim: usable("assets shim", &self.cfg.assets_shim),
+            fonts_shim: usable("fonts shim", &self.cfg.fonts_shim),
+            fontconfig_file: None,
+            inspector,
+            appearance: self.cfg.appearance.map(|a| a.as_str().to_string()),
+        }
+    }
+
+    /// `FONTCONFIG_FILE` for a bundle that declares its own fonts (`ATSApplicationFontsPath`,
+    /// `UIAppFonts`), from `register-app-fonts.sh <Linux bundle path>`. `None` when the bundle
+    /// declares none, the script is not configured, or it fails (logged).
+    async fn app_fontconfig(&self, app_path: &Path) -> Option<PathBuf> {
+        let script = self.cfg.register_app_fonts.as_ref()?;
+        let plist = [
+            app_path.join("Contents/Info.plist"),
+            app_path.join("Info.plist"),
+        ]
+        .into_iter()
+        .find_map(|p| std::fs::read(p).ok())?;
+        let declares = |k: &[u8]| plist.windows(k.len()).any(|w| w == k);
+        if !declares(b"ATSApplicationFontsPath") && !declares(b"UIAppFonts") {
+            return None;
+        }
+        let argv = fonts_register_argv(
+            script,
+            app_path,
+            self.cfg
+                .state_dir
+                .as_deref()
+                .map(|d| d.join("fonts"))
+                .as_deref(),
+        );
+        let warn = |msg: String| {
+            tracing::warn!("{msg}");
+            self.logs.push_line(PROCESS_MACBOX, "warn", &msg);
+        };
+        match self.runner.run(&argv, &[], self.cfg.command_timeout).await {
+            Ok(out) if out.success() => {
+                let fc = parse_fontconfig_export(&String::from_utf8_lossy(&out.stdout));
+                if fc.is_none() {
+                    warn("warning: register-app-fonts.sh printed no FONTCONFIG_FILE".into());
+                }
+                fc
+            }
+            Ok(out) => {
+                warn(format!(
+                    "warning: register-app-fonts.sh failed (exit {:?}): {}; launching without the app's fonts",
+                    out.code,
+                    String::from_utf8_lossy(&out.stderr).trim()
+                ));
+                None
+            }
+            Err(e) => {
+                warn(format!(
+                    "warning: register-app-fonts.sh: {e}; launching without the app's fonts"
+                ));
+                None
+            }
+        }
+    }
+
+    /// The launch environment for `token` and the socket to remember (stale file removed).
+    async fn app_env_for(
+        &self,
+        display: String,
+        token: &str,
+        exe_name: &str,
+        app_path: &Path,
+    ) -> (Vec<(String, String)>, Option<PathBuf>) {
+        let mut inj = self.injection(token);
+        inj.fontconfig_file = self.app_fontconfig(app_path).await;
+        let socket = inj.inspector.as_ref().map(|(_, s)| s.clone());
+        if let Some(s) = &socket {
+            let _ = std::fs::remove_file(s);
+        }
+        let mut base = self.darling_env();
+        base.push(("DISPLAY".into(), display));
+        (
+            inspector::launch_env(base, &self.cfg.app_env, &inj, exe_name),
+            socket,
+        )
+    }
+
+    /// Convert the asset catalogs of a staged (private) bundle copy with `car-extract`. Never
+    /// fails the install: problems are logged.
+    async fn convert_catalogs(&self, staged: &Path) {
+        let cats = assets::find_catalogs(staged);
+        if cats.is_empty() {
+            return;
+        }
+        let Some(ce) = self.cfg.car_extract.clone() else {
+            let msg = format!(
+                "warning: {} has {} asset catalog(s) but car-extract is not configured (set MACBOX_CAR_EXTRACT); catalog images will not load",
+                staged.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                cats.len()
+            );
+            tracing::warn!("{msg}");
+            self.logs.push_line(PROCESS_MACBOX, "warn", &msg);
+            return;
+        };
+        let idiom = assets::idiom_for(staged);
+        for car in cats {
+            let argv = assets::extract_argv(&ce, &car, idiom);
+            let rel = car
+                .strip_prefix(staged)
+                .unwrap_or(&car)
+                .display()
+                .to_string();
+            match self.runner.run(&argv, &[], self.cfg.boot_timeout).await {
+                Ok(out) if out.success() => self.note(&format!(
+                    "asset catalog {rel}: {}",
+                    assets::summarize(&out.stdout)
+                )),
+                Ok(out) => {
+                    let msg = format!(
+                        "warning: car-extract failed on {rel} (exit {:?}): {}",
+                        out.code,
+                        String::from_utf8_lossy(&out.stderr).trim()
+                    );
+                    tracing::warn!("{msg}");
+                    self.logs.push_line(PROCESS_MACBOX, "warn", &msg);
+                }
+                Err(e) => {
+                    let msg = format!("warning: car-extract on {rel}: {e}");
+                    tracing::warn!("{msg}");
+                    self.logs.push_line(PROCESS_MACBOX, "warn", &msg);
+                }
+            }
+        }
     }
 
     /// Signal the app that is `pid` inside Darling. When its host process can be identified
@@ -519,12 +759,14 @@ impl DarlingBackend {
         }
     }
 
-    fn install_blocking(
+    /// Copy the artifact into a private staging directory inside `cfg_app_root`. Returns the
+    /// staging dir (removed on drop), the staged bundle, its final name and its info.
+    fn stage_blocking(
         cfg_app_root: PathBuf,
         path: PathBuf,
         bundle_hint: Option<String>,
         unzip_dir: Option<PathBuf>,
-    ) -> Result<(PathBuf, AppInfo)> {
+    ) -> Result<(tempfile::TempDir, PathBuf, String, AppInfo)> {
         std::fs::create_dir_all(&cfg_app_root)?;
         let staging_parent = tempfile::Builder::new()
             .prefix(".macbox-staging-")
@@ -573,6 +815,16 @@ impl DarlingBackend {
         }
         let staged = staging_parent.path().join(&name);
         bundle::copy_tree_safe(&src_app, &staged)?;
+        Ok((staging_parent, staged, name, info))
+    }
+
+    /// Move a staged bundle into place, replacing other copies of the same bundle id.
+    fn finalize_blocking(
+        cfg_app_root: PathBuf,
+        staged: PathBuf,
+        name: String,
+        info: AppInfo,
+    ) -> Result<(PathBuf, AppInfo)> {
         // Remove other copies of the same bundle id, then the destination, then move in.
         for (p, i) in bundle::scan_apps(&cfg_app_root) {
             if i.bundle_id == info.bundle_id {
@@ -608,6 +860,7 @@ impl DeviceBackend for DarlingBackend {
             self.warm().await?;
             st.warmed = true;
         }
+        self.ensure_appkit_theme().await;
         Ok(())
     }
 
@@ -747,12 +1000,19 @@ impl DeviceBackend for DarlingBackend {
         let hint = artifact.bundle_id.clone();
         let unzip_dir = unzip_tmp.as_ref().map(|t| t.path().to_path_buf());
         let root2 = root.clone();
-        let (dest, info) = tokio::task::spawn_blocking(move || {
-            Self::install_blocking(root2, path, hint, unzip_dir)
-        })
-        .await
-        .map_err(|e| Error::Config(format!("install task failed: {e}")))??;
+        let (staging, staged, name, info) =
+            tokio::task::spawn_blocking(move || Self::stage_blocking(root2, path, hint, unzip_dir))
+                .await
+                .map_err(|e| Error::Config(format!("install task failed: {e}")))??;
         drop(unzip_tmp);
+        // The staged copy is ours: convert its asset catalogs before it moves in.
+        self.convert_catalogs(&staged).await;
+        let root3 = root.clone();
+        let (dest, info) =
+            tokio::task::spawn_blocking(move || Self::finalize_blocking(root3, staged, name, info))
+                .await
+                .map_err(|e| Error::Config(format!("install task failed: {e}")))??;
+        drop(staging);
         self.note(&format!(
             "installed {} at {} (in Darling: {})",
             info.bundle_id,
@@ -782,16 +1042,14 @@ impl DeviceBackend for DarlingBackend {
         let (app_path, info) = self.find_installed(&st, bundle_id)?;
         let prefix = self.prefix()?;
         let exe_in_darling = bundle::darling_path(&prefix, &app_path.join(&info.executable));
-        let token = format!(
-            "{}_{}",
-            std::process::id(),
-            self.seq.fetch_add(1, Ordering::Relaxed)
-        );
-        let mut env = self.darling_env();
-        env.push(("DISPLAY".into(), display));
-        env.extend(self.cfg.app_env.iter().cloned());
+        let token = launch_token();
+        self.ensure_appkit_theme().await;
+        let (env, inspector_socket) = self
+            .app_env_for(display, &token, &info.executable_name, &app_path)
+            .await;
         let argv = launch_argv(&self.cfg.darling_bin, &token, &exe_in_darling, &[]);
         self.note(&format!("launching {bundle_id}: {exe_in_darling}"));
+        let launched = Instant::now();
         let mut proc = self.runner.spawn(SpawnSpec {
             argv,
             env,
@@ -839,6 +1097,8 @@ impl DeviceBackend for DarlingBackend {
                 proc,
                 token,
                 inner_pid,
+                inspector_socket,
+                launched,
             },
         );
         Ok(())
@@ -992,11 +1252,40 @@ impl DeviceBackend for DarlingBackend {
     }
 
     async fn ui_tree(&self) -> Result<UiNode> {
-        Err(Error::unsupported(
-            BACKEND,
-            "ui_tree: no accessibility bridge from Darling's AppKit to the host is known \
-             (no AT-SPI export, and macOS AX APIs are not wired up); use screenshot + tap by pixel",
-        ))
+        let apps = self.inspector_apps().await?;
+        let mut trees = Vec::new();
+        let mut first_err = None;
+        for a in &apps {
+            match self.inspector_tree_of(a).await {
+                Ok(raw) => trees.push(inspector::to_ui_node(raw)?),
+                Err(e) => {
+                    tracing::warn!(bundle_id = %a.bundle_id, error = %e, "inspector tree failed");
+                    first_err.get_or_insert(e);
+                }
+            }
+        }
+        match trees.len() {
+            0 => Err(first_err.unwrap_or_else(|| Error::protocol("no inspector answered"))),
+            1 => Ok(trees.remove(0)),
+            _ => {
+                let (w, h, _) = self.cfg.screen;
+                Ok(UiNode {
+                    role: "Screen".into(),
+                    label: None,
+                    identifier: None,
+                    value: None,
+                    frame: macbox_core::Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        width: f64::from(w),
+                        height: f64::from(h),
+                    },
+                    enabled: true,
+                    visible: true,
+                    children: trees,
+                })
+            }
+        }
     }
 
     async fn logs(&self, query: &LogQuery) -> Result<Vec<LogLine>> {
@@ -1304,6 +1593,229 @@ impl DarlingBackend {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Inspector (`runtime/inspector`): ui_tree and direct element actions.
+
+/// Launch tokens are unique per process (not per backend): they name the per-launch
+/// inspector socket, and a process may hold several backends.
+static LAUNCH_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// `<pid>_<n>`, unique within this host while the process lives.
+fn launch_token() -> String {
+    format!(
+        "{}_{}",
+        std::process::id(),
+        LAUNCH_SEQ.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+/// Milliseconds since the Unix epoch.
+fn unix_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+impl DarlingBackend {
+    /// Running apps that were launched with the inspector, newest first. `Unsupported` (with
+    /// the reason) when there are none, so callers fall back to pixels as before.
+    async fn inspector_apps(&self) -> Result<Vec<InspectorApp>> {
+        if self.cfg.inspector_dylib.is_none() {
+            return Err(Error::unsupported(
+                BACKEND,
+                "ui_tree: the macbox inspector is not configured (set MACBOX_INSPECTOR_DYLIB or \
+                 DarlingConfig::inspector_dylib to libmacbox_inspector.dylib, built by \
+                 runtime/inspector/build.sh, then relaunch the app); Darling's AppKit has no \
+                 accessibility bridge of its own, so use screenshot + tap by pixel",
+            ));
+        }
+        let ready = self.cfg.inspector_ready_timeout;
+        let now = Instant::now();
+        let mut apps: Vec<(u128, InspectorApp)> = Vec::new();
+        if let Some(dir) = self.cfg.state_dir.as_deref() {
+            let now_ms = unix_ms();
+            for (id, a) in SessionState::load(dir).apps {
+                let Some(sock) = a.inspector_socket.clone() else {
+                    continue;
+                };
+                if !self.s_app_alive(&a) {
+                    continue;
+                }
+                let launched = a.launched_ms.unwrap_or(0);
+                let age = Duration::from_millis(now_ms.saturating_sub(launched));
+                apps.push((
+                    u128::from(launched),
+                    InspectorApp {
+                        bundle_id: id,
+                        socket: sock,
+                        ready_by: now + ready.saturating_sub(age),
+                    },
+                ));
+            }
+        } else {
+            let mut st = self.state.lock().await;
+            for (id, a) in st.running.iter_mut() {
+                let Some(sock) = a.inspector_socket.clone() else {
+                    continue;
+                };
+                if a.proc.try_exit().is_some() {
+                    continue;
+                }
+                apps.push((
+                    u128::MAX - a.launched.elapsed().as_nanos(),
+                    InspectorApp {
+                        bundle_id: id.clone(),
+                        socket: sock,
+                        ready_by: a.launched + ready,
+                    },
+                ));
+            }
+        }
+        if apps.is_empty() {
+            return Err(Error::unsupported(
+                BACKEND,
+                "ui_tree: no running app was launched with the macbox inspector (launch or \
+                 relaunch the app now that it is configured); use screenshot + tap by pixel",
+            ));
+        }
+        apps.sort_by_key(|a| std::cmp::Reverse(a.0));
+        Ok(apps.into_iter().map(|(_, a)| a).collect())
+    }
+
+    /// One request to `app`'s inspector. A socket that is not there yet is retried until the
+    /// app's readiness deadline; every attempt is bounded by `inspector_timeout`.
+    async fn inspector_request(
+        &self,
+        app: &InspectorApp,
+        req: &serde_json::Value,
+    ) -> Result<serde_json::Value> {
+        let mut bo = Backoff::new(Duration::from_millis(100));
+        loop {
+            match inspector::call(&app.socket, req, self.cfg.inspector_timeout).await {
+                Ok(v) => return Ok(v),
+                Err(e) if inspector::not_ready(&e) && Instant::now() < app.ready_by => {
+                    bo.wait().await;
+                }
+                Err(e) if inspector::not_ready(&e) => {
+                    return Err(Error::protocol(format!(
+                        "no macbox inspector is listening for {} ({e}); if its log shows \
+                         \"dyld: warning: could not load inserted library\", the dylib path is wrong",
+                        app.bundle_id
+                    )))
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    fn next_id(&self) -> u64 {
+        self.seq.fetch_add(1, Ordering::Relaxed)
+    }
+
+    async fn inspector_tree_of(&self, app: &InspectorApp) -> Result<serde_json::Value> {
+        let req = serde_json::json!({"id": self.next_id(), "cmd": "tree"});
+        let r = inspector::check(self.inspector_request(app, &req).await?)?;
+        Ok(r["tree"].clone())
+    }
+
+    /// The inspector's own tree per app (newest first), as JSON. Unlike `ui_tree` it keeps the
+    /// inspector's extra fields: `path` (an exact [`ElementTarget::path`]), `class`, `pid`.
+    pub async fn inspector_raw_tree(&self) -> Result<Vec<(String, serde_json::Value)>> {
+        let mut out = Vec::new();
+        for a in self.inspector_apps().await? {
+            out.push((a.bundle_id.clone(), self.inspector_tree_of(&a).await?));
+        }
+        Ok(out)
+    }
+
+    /// `cmd` on the first app (newest first) that has `target`.
+    async fn element_action(
+        &self,
+        target: &ElementTarget,
+        cmd: &str,
+        text: Option<&str>,
+    ) -> Result<ElementHit> {
+        let apps = self.inspector_apps().await?;
+        let mut missing = Vec::new();
+        for a in &apps {
+            let mut req = target.request(self.next_id(), cmd);
+            if let Some(t) = text {
+                req["text"] = serde_json::json!(t);
+            }
+            match self
+                .inspector_request(a, &req)
+                .await
+                .and_then(inspector::check)
+            {
+                Ok(resp) => {
+                    let (role, frame) = inspector::element_of(&resp);
+                    return Ok(ElementHit {
+                        bundle_id: a.bundle_id.clone(),
+                        role,
+                        frame,
+                        via: ActionPath::Inspector,
+                    });
+                }
+                Err(Error::NotFound(m)) => missing.push(format!("{}: {m}", a.bundle_id)),
+                Err(e) if inspector::is_not_a_control(&e) => {
+                    return self.pixel_action(a, target, text).await
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(Error::NotFound(format!(
+            "no element with {target} ({})",
+            missing.join("; ")
+        )))
+    }
+
+    /// Fallback for views that are not NSControls: tap the centre of the element's frame (from
+    /// the inspector tree), then type `text` if given.
+    async fn pixel_action(
+        &self,
+        app: &InspectorApp,
+        target: &ElementTarget,
+        text: Option<&str>,
+    ) -> Result<ElementHit> {
+        let tree = self.inspector_tree_of(app).await?;
+        let node = target
+            .find_in(&tree)
+            .ok_or_else(|| Error::NotFound(format!("no element with {target}")))?;
+        let frame: macbox_core::Rect = serde_json::from_value(node["frame"].clone())
+            .map_err(|e| Error::protocol(format!("inspector node without frame: {e}")))?;
+        if frame.width <= 0.0 || frame.height <= 0.0 {
+            return Err(Error::NotFound(format!(
+                "element with {target} has an empty frame; it cannot be tapped"
+            )));
+        }
+        self.tap(frame.center()).await?;
+        if let Some(t) = text {
+            self.type_text(t).await?;
+        }
+        Ok(ElementHit {
+            bundle_id: app.bundle_id.clone(),
+            role: node["role"].as_str().unwrap_or("?").to_string(),
+            frame,
+            via: ActionPath::Pixel,
+        })
+    }
+}
+
+#[async_trait]
+impl ElementActions for DarlingBackend {
+    fn inspector_enabled(&self) -> bool {
+        self.cfg.inspector_dylib.is_some()
+    }
+
+    async fn press_element(&self, target: &ElementTarget) -> Result<ElementHit> {
+        self.element_action(target, "press", None).await
+    }
+
+    async fn set_text(&self, target: &ElementTarget, text: &str) -> Result<ElementHit> {
+        self.element_action(target, "set_value", Some(text)).await
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Detached sessions (`DarlingConfig::state_dir`): one process per command.
 
 impl DarlingBackend {
@@ -1420,11 +1932,13 @@ impl DarlingBackend {
                 .is_some_and(|p| self.runner.darlingserver_alive(&p));
         if server_up {
             tracing::debug!("darlingserver running and session warm; skipping warm-up");
+            self.ensure_appkit_theme().await;
             return Ok(());
         }
         self.warm().await?;
         s.warmed = true;
         s.save(dir)?;
+        self.ensure_appkit_theme().await;
         Ok(())
     }
 
@@ -1478,14 +1992,12 @@ impl DarlingBackend {
         };
         let prefix = self.prefix()?;
         let exe_in_darling = bundle::darling_path(&prefix, &app_path.join(&info.executable));
-        let token = format!(
-            "{}_{}",
-            std::process::id(),
-            self.seq.fetch_add(1, Ordering::Relaxed)
-        );
-        let mut env = self.darling_env();
-        env.push(("DISPLAY".into(), display));
-        env.extend(self.cfg.app_env.iter().cloned());
+        let token = launch_token();
+        self.ensure_appkit_theme().await;
+        let (env, inspector_socket) = self
+            .app_env_for(display, &token, &info.executable_name, &app_path)
+            .await;
+        let launched_ms = unix_ms();
         let argv = launch_argv(&self.cfg.darling_bin, &token, &exe_in_darling, &[]);
         let log = session::app_log_path(dir, bundle_id);
         if let Some(parent) = log.parent() {
@@ -1546,6 +2058,8 @@ impl DarlingBackend {
                 host_start,
                 inner_pid,
                 log,
+                inspector_socket,
+                launched_ms: Some(launched_ms),
             },
         );
         s.save(dir)
@@ -1554,7 +2068,7 @@ impl DarlingBackend {
     async fn s_stop_app(&self, app: &SessionApp) {
         if self.s_app_alive(app) {
             if let Some(pid) = app.inner_pid {
-                for sig in ["TERM", "KILL"] {
+                for sig in self.stop_signals() {
                     self.signal_inner(pid, &app.executable_name, sig).await;
                     let deadline = Instant::now() + Duration::from_secs(3);
                     let mut bo = Backoff::new(Duration::from_millis(50));
@@ -1570,6 +2084,9 @@ impl DarlingBackend {
             if let Some(p) = app.host_pid.filter(|_| self.s_app_alive(app)) {
                 self.runner.signal(p, libc::SIGKILL);
             }
+        }
+        if let Some(sock) = &app.inspector_socket {
+            let _ = std::fs::remove_file(sock);
         }
         self.note(&format!("stopped {}", app.executable_name));
     }
@@ -1849,7 +2366,7 @@ mod tests {
         assert!(b.logs(&q(Some("other"))).await.unwrap().is_empty());
         drop(b);
 
-        // terminate: `darling shell /bin/kill -TERM 30`; the fake client "exits" once it sees it.
+        // terminate: `darling shell /bin/kill -KILL 30 (SIGKILL only by default)`; the fake client "exits" once it sees it.
         let r2 = runner.clone();
         let flip = tokio::spawn(async move {
             loop {
@@ -1873,7 +2390,7 @@ mod tests {
         flip.await.unwrap();
         assert!(runner
             .argvs()
-            .contains(&sv(&["darling", "shell", "/bin/kill", "-TERM", "30"])));
+            .contains(&sv(&["darling", "shell", "/bin/kill", "-KILL", "30"])));
         assert!(SessionState::load(&state).apps.is_empty());
         assert!(new().terminate("dev.macbox.hello").await.is_err());
 
@@ -1980,6 +2497,8 @@ mod tests {
                 host_start: None,
                 inner_pid: Some(30),
                 log: session::app_log_path(&state, "dev.old"),
+                inspector_socket: None,
+                launched_ms: None,
             },
         );
         s.save(&state).unwrap();
@@ -2093,7 +2612,7 @@ mod tests {
         assert!(argvs.contains(&sv(&["xdotool", "key", "Return"])));
         assert!(argvs.contains(&sv(&["xdotool", "type", "--delay", "12", "--", "hi"])));
         // Terminate went through darling's /bin/kill with the reported pid.
-        assert!(argvs.contains(&sv(&["darling", "shell", "/bin/kill", "-TERM", "30"])));
+        assert!(argvs.contains(&sv(&["darling", "shell", "/bin/kill", "-KILL", "30"])));
     }
 
     fn booted_with_x(
@@ -2347,7 +2866,7 @@ mod tests {
         let r2 = runner.clone();
         let flip = tokio::spawn(async move {
             loop {
-                if r2.signals.lock().unwrap().contains(&(4242, libc::SIGTERM)) {
+                if r2.signals.lock().unwrap().contains(&(4242, libc::SIGKILL)) {
                     for a in r2.alive.lock().unwrap().iter().skip(1) {
                         *a.lock().unwrap() = false;
                     }
@@ -2362,7 +2881,682 @@ mod tests {
             .argvs()
             .iter()
             .any(|a| a.get(2).is_some_and(|x| x == "/bin/kill")));
-        assert_eq!(runner.signals.lock().unwrap()[0], (4242, libc::SIGTERM));
+        // SIGKILL only: a catchable signal leaves a zombie `mldr` under Darling's launchd.
+        assert_eq!(*runner.signals.lock().unwrap(), [(4242, libc::SIGKILL)]);
+    }
+
+    /// `graceful_terminate` restores SIGTERM first, then SIGKILL if the app is still there.
+    #[tokio::test]
+    async fn graceful_terminate_sends_term_first() {
+        let f = fixture();
+        let runner = Arc::new(fake(f.cfg.x11_socket_dir.clone()));
+        runner.inner_hosts.lock().unwrap().insert(30, 4243);
+        let cfg = DarlingConfig {
+            graceful_terminate: true,
+            ..f.cfg.clone()
+        };
+        let b = DarlingBackend::with_runner(cfg, runner.clone());
+        b.boot().await.unwrap();
+        b.install(&artifact(
+            make_app(&f.work, "Hello.app", "dev.macbox.hello"),
+            None,
+        ))
+        .await
+        .unwrap();
+        b.launch("dev.macbox.hello").await.unwrap();
+        let r2 = runner.clone();
+        let flip = tokio::spawn(async move {
+            loop {
+                if r2.signals.lock().unwrap().contains(&(4243, libc::SIGTERM)) {
+                    for a in r2.alive.lock().unwrap().iter().skip(1) {
+                        *a.lock().unwrap() = false;
+                    }
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        });
+        b.terminate("dev.macbox.hello").await.unwrap();
+        flip.await.unwrap();
+        assert_eq!(runner.signals.lock().unwrap()[0], (4243, libc::SIGTERM));
+    }
+
+    // ---- inspector (fake socket server) ----------------------------------------------------
+
+    type Handler = Arc<dyn Fn(&serde_json::Value) -> Option<serde_json::Value> + Send + Sync>;
+
+    /// A fake `libmacbox_inspector.dylib` listener on `path` (a real unix socket), started after
+    /// `delay`. `handler` answers each request line; `None` means "never answer".
+    fn fake_inspector(
+        path: PathBuf,
+        delay: Duration,
+        handler: Handler,
+    ) -> Arc<std::sync::Mutex<Vec<serde_json::Value>>> {
+        use std::io::{BufRead, Write};
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen2 = seen.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(delay);
+            let _ = std::fs::remove_file(&path);
+            let l = std::os::unix::net::UnixListener::bind(&path).unwrap();
+            for conn in l.incoming() {
+                let Ok(mut c) = conn else { break };
+                let seen = seen2.clone();
+                let handler = handler.clone();
+                std::thread::spawn(move || {
+                    let mut r = std::io::BufReader::new(c.try_clone().unwrap());
+                    let mut line = String::new();
+                    while r.read_line(&mut line).unwrap_or(0) > 0 {
+                        let req: serde_json::Value = serde_json::from_str(&line).unwrap();
+                        seen.lock().unwrap().push(req.clone());
+                        match handler(&req) {
+                            Some(mut resp) => {
+                                resp["id"] = req["id"].clone();
+                                let mut out = serde_json::to_vec(&resp).unwrap();
+                                out.push(b'\n');
+                                c.write_all(&out).unwrap();
+                            }
+                            None => std::thread::sleep(Duration::from_secs(30)),
+                        }
+                        line.clear();
+                    }
+                });
+            }
+        });
+        seen
+    }
+
+    /// NotesApp-like tree: a text field, an "Add note" button and a non-control banner.
+    fn notes_tree(notes: usize) -> serde_json::Value {
+        serde_json::json!({"role":"Application","label":"NotesApp","frame":{"x":0,"y":0,"width":1280,"height":800},
+          "enabled":true,"visible":true,"pid":51,"children":[{"role":"Window","label":"macbox Notes","path":"0",
+          "frame":{"x":80,"y":278,"width":560,"height":442},"enabled":true,"visible":true,"children":[
+            {"role":"TextField","path":"0/0/0","frame":{"x":100,"y":382,"width":340,"height":28},"enabled":true,"visible":true,"value":""},
+            {"role":"Button","label":"Add note","path":"0/0/1","frame":{"x":452,"y":380,"width":80,"height":32},"enabled":true,"visible":true},
+            {"role":"Banner","label":"Banner","path":"0/0/2","frame":{"x":100,"y":300,"width":200,"height":40},"enabled":true,"visible":true},
+            {"role":"StaticText","label":format!("Notes: {notes}"),"path":"0/0/3","frame":{"x":100,"y":340,"width":200,"height":20},"enabled":true,"visible":true}]}]})
+    }
+
+    /// Answers like the real dylib for [`notes_tree`]; counts presses of "Add note".
+    fn notes_handler() -> Handler {
+        let adds = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        Arc::new(move |req| {
+            let el = |role: &str, x: i32, y: i32, w: i32, h: i32| serde_json::json!({"ok":true,"ms":3.0,"element":{"role":role,"frame":{"x":x,"y":y,"width":w,"height":h}}});
+            Some(
+                match (
+                    req["cmd"].as_str(),
+                    req["label"].as_str(),
+                    req["path"].as_str(),
+                ) {
+                    (Some("tree"), _, _) => {
+                        serde_json::json!({"ok":true,"count":7,"tree":notes_tree(adds.load(Ordering::SeqCst))})
+                    }
+                    (Some("press"), Some("Add note"), _) => {
+                        adds.fetch_add(1, Ordering::SeqCst);
+                        el("Button", 452, 380, 80, 32)
+                    }
+                    (Some("press"), Some("Banner"), _) => {
+                        serde_json::json!({"ok":false,"ms":2.6,"error":"Banner is not an NSControl; cannot press"})
+                    }
+                    (Some("set_value"), _, Some("0/0/0")) => el("TextField", 100, 382, 340, 28),
+                    (Some(_), Some(l), _) => {
+                        serde_json::json!({"ok":false,"error":format!("no element with label == \"{l}\"")})
+                    }
+                    _ => serde_json::json!({"ok":false,"error":"bad request"}),
+                },
+            )
+        })
+    }
+
+    /// The Linux socket path a launch passed to the app (from the recorded spawn env).
+    fn launched_socket(runner: &FakeRunner) -> PathBuf {
+        let calls = runner.calls.lock().unwrap();
+        let env = &calls
+            .iter()
+            .rev()
+            .find(|c| c.env.iter().any(|(k, _)| k == inspector::ENV_SOCKET))
+            .expect("a launch with the inspector")
+            .env;
+        let v = &env
+            .iter()
+            .find(|(k, _)| k == inspector::ENV_SOCKET)
+            .unwrap()
+            .1;
+        PathBuf::from(v.strip_prefix(inspector::SYSTEM_ROOT).unwrap())
+    }
+
+    fn inspector_cfg(f: &Fixture) -> DarlingConfig {
+        let dylib = f.work.join("libmacbox_inspector.dylib");
+        std::fs::write(&dylib, b"dylib").unwrap();
+        DarlingConfig {
+            inspector_dylib: Some(dylib),
+            inspector_timeout: Duration::from_millis(500),
+            inspector_ready_timeout: Duration::from_secs(3),
+            ..f.cfg.clone()
+        }
+    }
+
+    async fn launched_with(cfg: DarlingConfig, f: &Fixture) -> (DarlingBackend, Arc<FakeRunner>) {
+        let runner = Arc::new(fake(f.cfg.x11_socket_dir.clone()));
+        let b = DarlingBackend::with_runner(cfg, runner.clone());
+        b.boot().await.unwrap();
+        b.install(&artifact(
+            make_app(&f.work, "Hello.app", "dev.macbox.hello"),
+            None,
+        ))
+        .await
+        .unwrap();
+        b.launch("dev.macbox.hello").await.unwrap();
+        (b, runner)
+    }
+
+    #[tokio::test]
+    async fn inspector_injection_tree_and_actions() {
+        let f = fixture();
+        let cfg = DarlingConfig {
+            app_env: vec![(
+                "DYLD_INSERT_LIBRARIES".into(),
+                "/Volumes/SystemRoot/opt/mine.dylib".into(),
+            )],
+            ..inspector_cfg(&f)
+        };
+        let dylib = cfg.inspector_dylib.clone().unwrap();
+        let (b, runner) = launched_with(cfg, &f).await;
+        assert!(b.inspector_enabled());
+        let sock = launched_socket(&runner);
+        assert!(sock.to_string_lossy().starts_with("/tmp/macbox-insp-"));
+        {
+            let calls = runner.calls.lock().unwrap();
+            let env = &calls
+                .iter()
+                .rev()
+                .find(|c| c.spawned && c.env.iter().any(|(k, _)| k == "DISPLAY"))
+                .unwrap()
+                .env;
+            let dyld: Vec<_> = env
+                .iter()
+                .filter(|(k, _)| k == "DYLD_INSERT_LIBRARIES")
+                .collect();
+            assert_eq!(dyld.len(), 1, "{env:?}");
+            assert_eq!(
+                dyld[0].1,
+                format!(
+                    "/Volumes/SystemRoot{}:/Volumes/SystemRoot/opt/mine.dylib",
+                    dylib.display()
+                )
+            );
+            assert!(env.contains(&(inspector::ENV_TARGET.into(), "Hello".into())));
+        }
+        let seen = fake_inspector(sock.clone(), Duration::ZERO, notes_handler());
+
+        let tree = b.ui_tree().await.unwrap();
+        let add = tree.find("Add note").unwrap();
+        assert_eq!(add.role, "Button");
+        assert_eq!(add.frame.center(), Point { x: 492.0, y: 396.0 });
+        assert!(tree.find("Notes: 0").is_some());
+
+        // set_text by path, press by label: three notes, no pointer input.
+        for i in 0..3 {
+            let hit = b
+                .set_text(&ElementTarget::path("0/0/0"), &format!("note {i}"))
+                .await
+                .unwrap();
+            assert_eq!(
+                (hit.role.as_str(), hit.via),
+                ("TextField", ActionPath::Inspector)
+            );
+            let hit = b
+                .press_element(&ElementTarget::label("Add note").with_role("Button"))
+                .await
+                .unwrap();
+            assert_eq!(hit.bundle_id, "dev.macbox.hello");
+            assert_eq!(hit.frame.center(), Point { x: 492.0, y: 396.0 });
+        }
+        assert!(b.ui_tree().await.unwrap().find("Notes: 3").is_some());
+        let reqs = seen.lock().unwrap().clone();
+        assert!(reqs.contains(&serde_json::json!({"id": reqs[1]["id"], "cmd":"set_value","path":"0/0/0","text":"note 0"})), "{reqs:?}");
+        assert!(reqs
+            .iter()
+            .any(|r| r["cmd"] == "press" && r["role"] == "Button"));
+        assert_eq!(xdotool_calls(&runner), 0, "no pixel input");
+
+        // Unknown element: NotFound. Non-control: pixel tap at its centre (xdotool here).
+        let e = b
+            .press_element(&ElementTarget::label("Nope"))
+            .await
+            .unwrap_err();
+        assert!(matches!(e, Error::NotFound(_)), "{e}");
+        let hit = b
+            .press_element(&ElementTarget::label("Banner"))
+            .await
+            .unwrap();
+        assert_eq!(hit.via, ActionPath::Pixel);
+        assert!(
+            runner.argvs().iter().any(|a| a[0] == "xdotool"
+                && a.contains(&"200".to_string())
+                && a.contains(&"320".to_string())),
+            "{:?}",
+            runner.argvs()
+        );
+
+        // The raw tree keeps paths.
+        let raw = b.inspector_raw_tree().await.unwrap();
+        assert_eq!(raw[0].0, "dev.macbox.hello");
+        assert_eq!(raw[0].1["children"][0]["children"][1]["path"], "0/0/1");
+
+        b.terminate("dev.macbox.hello").await.unwrap();
+        assert!(matches!(b.ui_tree().await, Err(Error::Unsupported { .. })));
+    }
+
+    /// The listener comes up after launch: `ui_tree` retries until the readiness deadline.
+    #[tokio::test]
+    async fn inspector_waits_for_listener_then_times_out() {
+        let f = fixture();
+        let (b, runner) = launched_with(inspector_cfg(&f), &f).await;
+        let sock = launched_socket(&runner);
+        let _seen = fake_inspector(sock.clone(), Duration::from_millis(400), notes_handler());
+        let t = Instant::now();
+        assert!(b.ui_tree().await.unwrap().find("Add note").is_some());
+        assert!(t.elapsed() >= Duration::from_millis(300));
+
+        // A listener that never answers: bounded by inspector_timeout.
+        let f2 = fixture();
+        let (b2, r2) = launched_with(inspector_cfg(&f2), &f2).await;
+        let _s2 = fake_inspector(launched_socket(&r2), Duration::ZERO, Arc::new(|_| None));
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let t = Instant::now();
+        let e = b2.ui_tree().await.unwrap_err();
+        assert!(matches!(e, Error::Timeout(..)), "{e}");
+        assert!(t.elapsed() < Duration::from_secs(3));
+
+        // No listener at all, past the readiness window: a clear protocol error, fast.
+        let f3 = fixture();
+        let cfg = DarlingConfig {
+            inspector_ready_timeout: Duration::from_millis(200),
+            ..inspector_cfg(&f3)
+        };
+        let (b3, _r3) = launched_with(cfg, &f3).await;
+        let e = b3.ui_tree().await.unwrap_err();
+        assert!(
+            e.to_string().contains("no macbox inspector is listening"),
+            "{e}"
+        );
+    }
+
+    /// Without the dylib nothing is injected and ui_tree stays Unsupported, with the reason.
+    #[tokio::test]
+    async fn no_inspector_keeps_pixel_behaviour() {
+        let f = fixture();
+        let (b, runner) = launched_with(f.cfg.clone(), &f).await;
+        assert!(!b.inspector_enabled());
+        let calls = runner.calls.lock().unwrap().clone();
+        assert!(calls.iter().all(|c| c
+            .env
+            .iter()
+            .all(|(k, _)| k != "DYLD_INSERT_LIBRARIES" && k != inspector::ENV_SOCKET)));
+        match b.ui_tree().await {
+            Err(Error::Unsupported { operation, .. }) => {
+                assert!(operation.contains("MACBOX_INSPECTOR_DYLIB"), "{operation}")
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(
+            b.press_element(&ElementTarget::label("x")).await,
+            Err(Error::Unsupported { .. })
+        ));
+    }
+
+    /// Detached sessions record the socket and launch time; a new backend finds them.
+    #[tokio::test]
+    async fn detached_session_remembers_inspector_socket() {
+        let f = fixture();
+        let state = f.work.join("state");
+        let x11 = f.cfg.x11_socket_dir.clone();
+        let st2 = state.clone();
+        let runner = Arc::new(
+            FakeRunner::new()
+                .exits_with(warm_exits(0))
+                .on_spawn(move |spec| {
+                    if spec.argv[0].ends_with("Xvfb") {
+                        let n = spec.argv[1].trim_start_matches(':');
+                        std::fs::write(x11.join(format!("X{n}")), b"").unwrap();
+                    }
+                    if let Some(script) = spec.argv.get(4).filter(|a| a.starts_with("echo ")) {
+                        let token = script
+                            .trim_start_matches("echo MACBOX_PID_")
+                            .split('=')
+                            .next()
+                            .unwrap();
+                        std::fs::write(
+                            session::app_log_path(&st2, "dev.macbox.hello"),
+                            format!("MACBOX_PID_{token}=30\n"),
+                        )
+                        .unwrap();
+                    }
+                }),
+        );
+        let cfg = DarlingConfig {
+            state_dir: Some(state.clone()),
+            ..inspector_cfg(&f)
+        };
+        let new = || DarlingBackend::with_runner(cfg.clone(), runner.clone());
+        new().boot().await.unwrap();
+        new()
+            .install(&artifact(
+                make_app(&f.work, "Hello.app", "dev.macbox.hello"),
+                None,
+            ))
+            .await
+            .unwrap();
+        new().launch("dev.macbox.hello").await.unwrap();
+        let app = SessionState::load(&state).apps["dev.macbox.hello"].clone();
+        let sock = app.inspector_socket.clone().unwrap();
+        assert!(app.launched_ms.is_some());
+        assert_eq!(sock, launched_socket(&runner));
+        let _seen = fake_inspector(sock, Duration::ZERO, notes_handler());
+        let b = new();
+        b.press_element(&ElementTarget::label("Add note"))
+            .await
+            .unwrap();
+        assert!(b.ui_tree().await.unwrap().find("Notes: 1").is_some());
+    }
+
+    // ---- assets + theme --------------------------------------------------------------------
+
+    fn make_catalog_app(dir: &Path) -> PathBuf {
+        let app = make_app(dir, "Cat.app", "dev.macbox.cat");
+        let res = app.join("Contents/Resources");
+        std::fs::create_dir_all(&res).unwrap();
+        std::fs::write(res.join("Assets.car"), b"BOMStore").unwrap();
+        std::fs::write(res.join("Logo.png"), b"app-shipped").unwrap();
+        app
+    }
+
+    #[tokio::test]
+    async fn install_converts_catalogs_in_the_installed_copy() {
+        let f = fixture();
+        let shim = f.work.join("libmacbox_assets.dylib");
+        std::fs::write(&shim, b"shim").unwrap();
+        let runner = Arc::new(fake(f.cfg.x11_socket_dir.clone()).respond(
+            "car-extract extract",
+            CommandOutput::ok(&b"{\"renditions\":9,\"images\":4,\"colors\":3,\"failed\":0}\n"[..]),
+        ));
+        let cfg = DarlingConfig {
+            car_extract: Some("/opt/macbox/bin/car-extract".into()),
+            assets_shim: Some(shim.clone()),
+            appearance: Some(crate::config::Appearance::Dark),
+            ..f.cfg.clone()
+        };
+        let b = DarlingBackend::with_runner(cfg, runner.clone());
+        b.boot().await.unwrap();
+        let src = make_catalog_app(&f.work);
+        b.install(&artifact(src.clone(), None)).await.unwrap();
+        let ce: Vec<_> = runner
+            .argvs()
+            .into_iter()
+            .filter(|a| a[0].ends_with("car-extract"))
+            .collect();
+        assert_eq!(ce.len(), 1);
+        let a = &ce[0];
+        assert_eq!(&a[1], "extract");
+        assert!(a[2].ends_with("Cat.app/Contents/Resources/Assets.car"));
+        assert!(
+            a[2].contains(".macbox-staging-"),
+            "runs on the private copy: {a:?}"
+        );
+        assert!(
+            !a[2].starts_with(&*src.to_string_lossy()),
+            "never the user's bundle"
+        );
+        assert_eq!(&a[4..], ["--primary-idiom", "mac"]);
+        assert!(!a.iter().any(|x| x == "--overwrite"));
+        let logs = b
+            .logs(&LogQuery {
+                process: None,
+                seconds: 0.0,
+                limit: 100,
+            })
+            .await
+            .unwrap();
+        assert!(
+            logs.iter()
+                .any(|l| l.message.contains("9 renditions, 4 images")),
+            "{logs:?}"
+        );
+        assert!(f
+            .prefix
+            .join("Applications/Cat.app/Contents/Resources/Assets.car")
+            .is_file());
+
+        // Launch: shim injected, appearance passed.
+        b.launch("dev.macbox.cat").await.unwrap();
+        let calls = runner.calls.lock().unwrap().clone();
+        let env = &calls
+            .iter()
+            .rev()
+            .find(|c| c.spawned && c.env.iter().any(|(k, _)| k == "DISPLAY"))
+            .unwrap()
+            .env;
+        assert!(
+            env.contains(&(
+                "DYLD_INSERT_LIBRARIES".into(),
+                format!("/Volumes/SystemRoot{}", shim.display())
+            )),
+            "{env:?}"
+        );
+        assert!(env.contains(&("MACBOX_APPEARANCE".into(), "dark".into())));
+    }
+
+    #[tokio::test]
+    async fn install_without_car_extract_warns_and_succeeds() {
+        let f = fixture();
+        let runner = Arc::new(fake(f.cfg.x11_socket_dir.clone()));
+        let b = DarlingBackend::with_runner(f.cfg.clone(), runner.clone());
+        b.boot().await.unwrap();
+        b.install(&artifact(make_catalog_app(&f.work), None))
+            .await
+            .unwrap();
+        let logs = b
+            .logs(&LogQuery {
+                process: None,
+                seconds: 0.0,
+                limit: 100,
+            })
+            .await
+            .unwrap();
+        assert!(logs
+            .iter()
+            .any(|l| l.message.contains("car-extract is not configured")));
+        // A failing converter does not fail the install either.
+        let runner2 = Arc::new(fake(f.cfg.x11_socket_dir.clone()).respond(
+            "car-extract extract",
+            CommandOutput::fail(1, "car-extract: bad magic"),
+        ));
+        let cfg = DarlingConfig {
+            car_extract: Some("/opt/car-extract".into()),
+            ..f.cfg.clone()
+        };
+        let b2 = DarlingBackend::with_runner(cfg, runner2);
+        b2.boot().await.unwrap();
+        b2.install(&artifact(make_catalog_app(&f.work.join("again")), None))
+            .await
+            .unwrap();
+        let logs = b2
+            .logs(&LogQuery {
+                process: None,
+                seconds: 0.0,
+                limit: 100,
+            })
+            .await
+            .unwrap();
+        assert!(logs.iter().any(|l| l.message.contains("bad magic")));
+    }
+
+    #[test]
+    fn fonts_register_helpers() {
+        assert_eq!(
+            fonts_register_argv(
+                Path::new("/s/r.sh"),
+                Path::new("/p/A.app"),
+                Some(Path::new("/st/fonts"))
+            ),
+            ["bash", "/s/r.sh", "/p/A.app", "--state-dir", "/st/fonts"]
+        );
+        assert_eq!(
+            parse_fontconfig_export("export FONTCONFIG_FILE=/st/fonts/dev.x/fonts.conf\n"),
+            Some(PathBuf::from("/st/fonts/dev.x/fonts.conf"))
+        );
+        assert_eq!(parse_fontconfig_export("nothing"), None);
+        assert_eq!(
+            parse_fontconfig_export("export FONTCONFIG_FILE=relative"),
+            None
+        );
+    }
+
+    /// Fonts: the shim goes into DYLD_INSERT_LIBRARIES (after the assets shim, before the
+    /// inspector); a bundle that declares fonts gets FONTCONFIG_FILE from register-app-fonts.sh,
+    /// run on the installed (Linux) bundle path; one that declares none does not run it.
+    #[tokio::test]
+    async fn fonts_shim_and_app_fontconfig_at_launch() {
+        let f = fixture();
+        let fonts = f.work.join("libmacbox-fonts.dylib");
+        std::fs::write(&fonts, b"fonts").unwrap();
+        let shim = f.work.join("libmacbox_assets.dylib");
+        std::fs::write(&shim, b"shim").unwrap();
+        let runner = Arc::new(fake(f.cfg.x11_socket_dir.clone()).respond(
+            "bash /opt/fonts/register-app-fonts.sh",
+            CommandOutput::ok(&b"export FONTCONFIG_FILE=/tmp/fx/dev.macbox.fonty/fonts.conf\n"[..]),
+        ));
+        let cfg = DarlingConfig {
+            fonts_shim: Some(fonts.clone()),
+            assets_shim: Some(shim.clone()),
+            register_app_fonts: Some("/opt/fonts/register-app-fonts.sh".into()),
+            ..inspector_cfg(&f)
+        };
+        let dylib = cfg.inspector_dylib.clone().unwrap();
+        let b = DarlingBackend::with_runner(cfg, runner.clone());
+        b.boot().await.unwrap();
+        // Plain app: no fonts declared, no script run, shim still injected.
+        b.install(&artifact(
+            make_app(&f.work, "Hello.app", "dev.macbox.hello"),
+            None,
+        ))
+        .await
+        .unwrap();
+        b.launch("dev.macbox.hello").await.unwrap();
+        assert!(!runner.argvs().iter().any(|a| a[0] == "bash"));
+        // App with ATSApplicationFontsPath.
+        let app = f.work.join("x/Fonty.app");
+        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+        let plist = bundle::info_plist_xml("dev.macbox.fonty", "Hello").replace(
+            "</dict>",
+            "<key>ATSApplicationFontsPath</key><string>Fonts</string></dict>",
+        );
+        std::fs::write(app.join("Contents/Info.plist"), plist).unwrap();
+        std::fs::write(app.join("Contents/MacOS/Hello"), [0xcf, 0xfa, 0xed, 0xfe]).unwrap();
+        b.install(&artifact(app, None)).await.unwrap();
+        b.launch("dev.macbox.fonty").await.unwrap();
+        let reg: Vec<_> = runner
+            .argvs()
+            .into_iter()
+            .filter(|a| a[0] == "bash")
+            .collect();
+        assert_eq!(reg.len(), 1);
+        assert_eq!(
+            PathBuf::from(&reg[0][2]),
+            f.prefix.join("Applications/Fonty.app"),
+            "Linux path of the installed copy"
+        );
+        let calls = runner.calls.lock().unwrap().clone();
+        let env = &calls
+            .iter()
+            .rev()
+            .find(|c| c.spawned && c.env.iter().any(|(k, _)| k == "DISPLAY"))
+            .unwrap()
+            .env;
+        assert!(env.contains(&(
+            "FONTCONFIG_FILE".into(),
+            "/tmp/fx/dev.macbox.fonty/fonts.conf".into()
+        )));
+        let dyld = &env
+            .iter()
+            .find(|(k, _)| k == "DYLD_INSERT_LIBRARIES")
+            .unwrap()
+            .1;
+        assert_eq!(
+            dyld,
+            &format!(
+                "/Volumes/SystemRoot{}:/Volumes/SystemRoot{}:/Volumes/SystemRoot{}",
+                shim.display(),
+                fonts.display(),
+                dylib.display()
+            )
+        );
+    }
+
+    /// A failing register script only logs; the launch goes on without FONTCONFIG_FILE.
+    #[tokio::test]
+    async fn fonts_register_failure_falls_back() {
+        let f = fixture();
+        let runner = Arc::new(fake(f.cfg.x11_socket_dir.clone()).respond(
+            "bash /opt/r.sh",
+            CommandOutput::fail(1, "register-app-fonts: no Info.plist"),
+        ));
+        let cfg = DarlingConfig {
+            register_app_fonts: Some("/opt/r.sh".into()),
+            fonts_shim: Some(f.work.join("missing.dylib")),
+            ..f.cfg.clone()
+        };
+        let b = DarlingBackend::with_runner(cfg, runner.clone());
+        b.boot().await.unwrap();
+        let app = f.work.join("y/Fonty.app");
+        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+        std::fs::write(
+            app.join("Contents/Info.plist"),
+            bundle::info_plist_xml("dev.macbox.fonty", "Hello").replace(
+                "</dict>",
+                "<key>UIAppFonts</key><array><string>a.ttf</string></array></dict>",
+            ),
+        )
+        .unwrap();
+        std::fs::write(app.join("Contents/MacOS/Hello"), [0xcf, 0xfa, 0xed, 0xfe]).unwrap();
+        b.install(&artifact(app, None)).await.unwrap();
+        b.launch("dev.macbox.fonty").await.unwrap();
+        let calls = runner.calls.lock().unwrap().clone();
+        assert!(calls.iter().all(|c| c
+            .env
+            .iter()
+            .all(|(k, _)| k != "FONTCONFIG_FILE" && k != "DYLD_INSERT_LIBRARIES")));
+        let logs = b
+            .logs(&LogQuery {
+                process: None,
+                seconds: 0.0,
+                limit: 100,
+            })
+            .await
+            .unwrap();
+        assert!(logs.iter().any(|l| l.message.contains("no Info.plist")));
+    }
+
+    #[tokio::test]
+    async fn boot_installs_appkit_theme_into_prefix() {
+        let f = fixture();
+        let src = f.work.join("out/MacboxTheme.backend");
+        std::fs::create_dir_all(src.join("Contents/MacOS")).unwrap();
+        std::fs::write(src.join("Contents/Info.plist"), b"<plist/>").unwrap();
+        std::fs::write(src.join("Contents/MacOS/MacboxTheme"), b"theme").unwrap();
+        let cfg = DarlingConfig {
+            appkit_theme: Some(src),
+            ..f.cfg.clone()
+        };
+        let runner = Arc::new(fake(f.cfg.x11_socket_dir.clone()));
+        let b = DarlingBackend::with_runner(cfg, runner);
+        b.boot().await.unwrap();
+        let dest = crate::theme::installed_path(&f.prefix);
+        assert_eq!(
+            std::fs::read(dest.join("Contents/MacOS/MacboxTheme")).unwrap(),
+            b"theme"
+        );
     }
 
     /// A second `boot` of a warm detached session skips the `darling shell` warm-up while

@@ -17,14 +17,14 @@ import { Box, Ctx, loadApiKey, loadE2b, statusOf } from './lib/harness.mjs'
 import { setupSandbox } from './lib/setup.mjs'
 import mcpContract from './scenarios/mcp_contract.mjs'
 import toolchain from './scenarios/toolchain.mjs'
-import darlingNotes from './scenarios/darling_notes.mjs'
+import darlingNotes, { inspectorScenario } from './scenarios/darling_notes.mjs'
 import electronTodo from './scenarios/electron_todo.mjs'
 import electronObserveAct from './scenarios/electron_observe_act.mjs'
 import publishDryRun from './scenarios/publish_dry_run.mjs'
 import uikitTap from './scenarios/uikit_tap.mjs'
 
 // Order matters: uikit-tap rewrites the Darling prefix (install_uikit.sh), so it runs last.
-const SCENARIOS = [mcpContract, toolchain, darlingNotes, electronTodo, electronObserveAct, publishDryRun, uikitTap]
+const SCENARIOS = [mcpContract, toolchain, darlingNotes, inspectorScenario, electronTodo, electronObserveAct, publishDryRun, uikitTap]
 
 const EVALS_DIR = path.dirname(fileURLToPath(import.meta.url))
 const REPO = path.resolve(EVALS_DIR, '..')

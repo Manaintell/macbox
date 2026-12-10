@@ -22,20 +22,24 @@
 #![allow(clippy::chunks_exact_to_as_chunks)]
 
 pub mod argv;
+pub mod assets;
 pub mod backend;
 pub mod bundle;
 pub mod config;
 pub mod frame;
+pub mod inspector;
 pub mod keymap;
 pub mod logs;
 pub mod plist;
 pub mod runner;
 pub mod session;
+pub mod theme;
 pub mod xserver;
 
 pub use backend::{DarlingBackend, BACKEND};
-pub use config::{DarlingConfig, XMode};
+pub use config::{Appearance, DarlingConfig, XMode};
 pub use frame::{Frame, Rect};
+pub use inspector::{ActionPath, ElementActions, ElementHit, ElementTarget, TargetKey};
 pub use logs::LogBuffer;
 pub use runner::{
     CommandOutput, FakeRunner, ProcessRunner, RunningProcess, SpawnSpec, SystemRunner,

@@ -43,6 +43,13 @@ pub struct SessionApp {
     pub inner_pid: Option<u32>,
     /// stdout + stderr of the client (and so of the app).
     pub log: PathBuf,
+    /// Linux path of the app's inspector socket (launched with the inspector dylib).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inspector_socket: Option<PathBuf>,
+    /// Launch time, milliseconds since the Unix epoch (orders apps, bounds the inspector
+    /// readiness wait).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launched_ms: Option<u64>,
 }
 
 /// Everything persisted between commands.
@@ -296,6 +303,8 @@ mod tests {
                 host_start: Some(123),
                 inner_pid: Some(30),
                 log: app_log_path(&dir, "a.b"),
+                inspector_socket: None,
+                launched_ms: None,
             },
         );
         s.save(&dir).unwrap();

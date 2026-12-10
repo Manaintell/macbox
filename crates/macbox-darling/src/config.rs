@@ -79,6 +79,146 @@ pub struct DarlingConfig {
     /// `MACBOX_DARLING_X` (`auto`, `inprocess`, `subprocess`) overrides it for
     /// [`crate::DarlingBackend::new`].
     pub x_mode: XMode,
+    /// Linux path of `libmacbox_inspector.dylib` (built by `runtime/inspector/build.sh <dir>` with
+    /// `runtime/scripts/mac-cc`). When set, every launched app gets it in `DYLD_INSERT_LIBRARIES`
+    /// with a per-launch socket, and [`crate::DarlingBackend`] serves `ui_tree` and the
+    /// [`crate::inspector::ElementActions`] from it. `None` (the default) keeps pixel-only
+    /// behaviour. [`DarlingConfig::with_discovered_tools`] (called by
+    /// [`crate::DarlingBackend::new`]) fills it from `$MACBOX_INSPECTOR_DYLIB` or
+    /// `<share>/macbox/inspector/libmacbox_inspector.dylib`.
+    pub inspector_dylib: Option<PathBuf>,
+    /// Upper bound for one inspector request (connect + write + answer). The dylib itself gives up
+    /// on the app's main thread after 5 s. Default 10 s.
+    pub inspector_timeout: Duration,
+    /// How long after a launch `ui_tree` keeps retrying while the app's inspector socket is not
+    /// there yet (the listener starts in the dylib constructor, before `main`). Default 10 s.
+    pub inspector_ready_timeout: Duration,
+    /// Linux path of `libmacbox_assets.dylib` (`runtime/assets/shim/build.sh`), injected into
+    /// launched apps for asset-catalog images and named colours. Discovered from
+    /// `$MACBOX_ASSETS_SHIM` or `<share>/macbox/assets/libmacbox_assets.dylib`.
+    pub assets_shim: Option<PathBuf>,
+    /// The `car-extract` binary (`runtime/assets/car-extract`, a separate Cargo workspace), run at
+    /// install time on every `Assets.car` in the installed copy. Discovered from
+    /// `$MACBOX_CAR_EXTRACT` or `<share>/macbox/bin/car-extract`. `None`: catalogs are left as
+    /// they are (a warning is logged when a bundle has one).
+    pub car_extract: Option<PathBuf>,
+    /// `MACBOX_APPEARANCE` for launched apps (read by the assets shim). `None`: passed through
+    /// from macbox's own environment when set there.
+    pub appearance: Option<Appearance>,
+    /// `terminate` sends SIGTERM first (then SIGKILL after 3 s) instead of SIGKILL right away.
+    /// Default `false`: under Darling v0.1.20260608 an app that dies from any catchable signal
+    /// (TERM, INT, HUP) is left as a zombie `mldr` under Darling's launchd, one per terminate;
+    /// SIGKILL leaves none (E2B, 2026-12-10, see docs/DARLING.md). Set it for apps that clean up
+    /// on SIGTERM.
+    pub graceful_terminate: bool,
+    /// `MacboxTheme.backend` (`runtime/fidelity/build-appkit-theme.sh build <dir>`): the macOS
+    /// look and the AppKit focus/click/CPU fixes. When set, `boot` and `launch` copy it into the
+    /// prefix's AppKit `Backends` folder if it is missing or different ([`crate::theme`]).
+    /// Discovered from `$MACBOX_APPKIT_THEME` or `<share>/macbox/fidelity/MacboxTheme.backend`.
+    pub appkit_theme: Option<PathBuf>,
+    /// `libmacbox-fonts.dylib` (`runtime/fonts/shim/build-shim.sh`, installed by
+    /// `runtime/fonts/install-fonts.sh --shim`): bundled app fonts, Apple font names and SF
+    /// Symbols. Injected into launched apps. Discovered from `$MACBOX_FONTS_SHIM` or
+    /// `<share>/macbox-fonts/lib/libmacbox-fonts.dylib`; `MACBOX_DARLING_FONTS=0` turns off
+    /// both font pieces.
+    pub fonts_shim: Option<PathBuf>,
+    /// `runtime/fonts/register-app-fonts.sh`: run at launch for bundles that declare fonts
+    /// (`ATSApplicationFontsPath` / `UIAppFonts`); its `FONTCONFIG_FILE` goes into the app's
+    /// environment. Discovered from `$MACBOX_REGISTER_APP_FONTS`,
+    /// `<share>/macbox-fonts/register-app-fonts.sh` or
+    /// `<share>/macbox/runtime/fonts/register-app-fonts.sh`.
+    pub register_app_fonts: Option<PathBuf>,
+}
+
+/// Light or dark appearance for the assets shim (`MACBOX_APPEARANCE`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Appearance {
+    Light,
+    Dark,
+}
+
+impl Appearance {
+    /// `light` / `dark` (case-insensitive).
+    pub fn parse(s: &str) -> Option<Appearance> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "light" => Some(Appearance::Light),
+            "dark" => Some(Appearance::Dark),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Appearance::Light => "light",
+            Appearance::Dark => "dark",
+        }
+    }
+}
+
+/// Environment variable naming the inspector dylib (`off` disables discovery).
+pub const ENV_INSPECTOR_DYLIB: &str = "MACBOX_INSPECTOR_DYLIB";
+/// Environment variable naming the assets shim (`off` disables discovery).
+pub const ENV_ASSETS_SHIM: &str = "MACBOX_ASSETS_SHIM";
+/// Environment variable naming `car-extract` (`off` disables discovery).
+pub const ENV_CAR_EXTRACT: &str = "MACBOX_CAR_EXTRACT";
+/// Environment variable with the appearance passed to apps (`light` / `dark`).
+pub const ENV_APPEARANCE: &str = "MACBOX_APPEARANCE";
+/// Environment variable naming `MacboxTheme.backend` (`off` disables discovery).
+pub const ENV_APPKIT_THEME: &str = "MACBOX_APPKIT_THEME";
+/// Environment variable naming `libmacbox-fonts.dylib` (`off` disables discovery).
+pub const ENV_FONTS_SHIM: &str = "MACBOX_FONTS_SHIM";
+/// Environment variable naming `register-app-fonts.sh` (`off` disables discovery).
+pub const ENV_REGISTER_APP_FONTS: &str = "MACBOX_REGISTER_APP_FONTS";
+/// `0` / `off` turns off the font shim and app-font registration
+/// (runtime/fonts/INTEGRATION.md).
+pub const ENV_DARLING_FONTS: &str = "MACBOX_DARLING_FONTS";
+
+/// Where discovery looks below each `<share>/macbox` directory.
+pub const INSPECTOR_REL: &str = "inspector/libmacbox_inspector.dylib";
+pub const ASSETS_SHIM_REL: &str = "assets/libmacbox_assets.dylib";
+pub const CAR_EXTRACT_REL: &str = "bin/car-extract";
+pub const APPKIT_THEME_REL: &str = "fidelity/MacboxTheme.backend";
+/// Relative to `<share>` (the parent of a [`share_dirs`] entry): runtime/fonts' install home.
+pub const FONTS_SHIM_REL: &str = "macbox-fonts/lib/libmacbox-fonts.dylib";
+pub const REGISTER_APP_FONTS_RELS: [&str; 2] = [
+    "macbox-fonts/register-app-fonts.sh",
+    "macbox/runtime/fonts/register-app-fonts.sh",
+];
+
+/// `<share>/macbox` candidates: next to the executable (`<exe>/../share/macbox`, so
+/// `/usr/local/bin/macbox` finds `/usr/local/share/macbox`), then `/usr/local/share/macbox`,
+/// then `/usr/share/macbox`.
+pub fn share_dirs(exe: Option<&Path>) -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if let Some(dir) = exe.and_then(Path::parent).and_then(Path::parent) {
+        v.push(dir.join("share/macbox"));
+    }
+    for d in ["/usr/local/share/macbox", "/usr/share/macbox"] {
+        let p = PathBuf::from(d);
+        if !v.contains(&p) {
+            v.push(p);
+        }
+    }
+    v
+}
+
+/// Resolve one optional tool: `env` set => that path (`off`, `none`, `0` or empty => disabled),
+/// else the first `<share>/<rel>` for which `exists` is true. Pure (the caller passes the env
+/// value and the existence check), like [`resolve_prefix`].
+pub fn discover_tool(
+    env: Option<&str>,
+    shares: &[PathBuf],
+    rel: &str,
+    exists: impl Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    if let Some(v) = env {
+        let v = v.trim();
+        return match v.to_ascii_lowercase().as_str() {
+            "" | "off" | "none" | "0" => None,
+            _ => Some(PathBuf::from(v)),
+        };
+    }
+    shares.iter().map(|s| s.join(rel)).find(|p| exists(p))
 }
 
 /// See [`DarlingConfig::x_mode`].
@@ -131,11 +271,96 @@ impl Default for DarlingConfig {
             x_focus_on_input: true,
             state_dir: None,
             x_mode: XMode::Auto,
+            inspector_dylib: None,
+            inspector_timeout: Duration::from_secs(10),
+            inspector_ready_timeout: Duration::from_secs(10),
+            assets_shim: None,
+            car_extract: None,
+            appearance: None,
+            graceful_terminate: false,
+            appkit_theme: None,
+            fonts_shim: None,
+            register_app_fonts: None,
         }
     }
 }
 
 impl DarlingConfig {
+    /// Fill `inspector_dylib`, `assets_shim`, `car_extract`, `appkit_theme` and `appearance` where they are
+    /// `None`, from the environment ([`ENV_INSPECTOR_DYLIB`], [`ENV_ASSETS_SHIM`],
+    /// [`ENV_CAR_EXTRACT`], [`ENV_APPKIT_THEME`], [`ENV_APPEARANCE`]) and [`share_dirs`] of the running executable.
+    /// Fields already set are kept. An environment value of `off` disables that tool.
+    pub fn with_discovered_tools(mut self) -> Self {
+        let exe = std::env::current_exe().ok();
+        let shares = share_dirs(exe.as_deref());
+        let env = |k: &str| std::env::var(k).ok();
+        let file = |p: &Path| p.is_file();
+        if self.inspector_dylib.is_none() {
+            self.inspector_dylib = discover_tool(
+                env(ENV_INSPECTOR_DYLIB).as_deref(),
+                &shares,
+                INSPECTOR_REL,
+                file,
+            );
+        }
+        if self.assets_shim.is_none() {
+            self.assets_shim = discover_tool(
+                env(ENV_ASSETS_SHIM).as_deref(),
+                &shares,
+                ASSETS_SHIM_REL,
+                file,
+            );
+        }
+        if self.car_extract.is_none() {
+            self.car_extract = discover_tool(
+                env(ENV_CAR_EXTRACT).as_deref(),
+                &shares,
+                CAR_EXTRACT_REL,
+                file,
+            );
+        }
+        if self.appkit_theme.is_none() {
+            self.appkit_theme = discover_tool(
+                env(ENV_APPKIT_THEME).as_deref(),
+                &shares,
+                APPKIT_THEME_REL,
+                |p| p.is_dir(),
+            );
+        }
+        let fonts_off = env(ENV_DARLING_FONTS).is_some_and(|v| {
+            matches!(
+                v.trim().to_ascii_lowercase().as_str(),
+                "0" | "off" | "no" | "false"
+            )
+        });
+        let roots: Vec<PathBuf> = shares
+            .iter()
+            .filter_map(|s| s.parent().map(Path::to_path_buf))
+            .collect();
+        if fonts_off {
+            self.fonts_shim = None;
+            self.register_app_fonts = None;
+        } else {
+            if self.fonts_shim.is_none() {
+                self.fonts_shim =
+                    discover_tool(env(ENV_FONTS_SHIM).as_deref(), &roots, FONTS_SHIM_REL, file);
+            }
+            if self.register_app_fonts.is_none() {
+                let e = env(ENV_REGISTER_APP_FONTS);
+                self.register_app_fonts = match e {
+                    Some(_) => discover_tool(e.as_deref(), &roots, "", file),
+                    None => REGISTER_APP_FONTS_RELS
+                        .iter()
+                        .find_map(|rel| discover_tool(None, &roots, rel, file)),
+                };
+            }
+        }
+        if self.appearance.is_none() {
+            self.appearance = env(ENV_APPEARANCE).and_then(|v| Appearance::parse(&v));
+        }
+        self
+    }
+
     /// The prefix on the Linux side: `prefix`, else `$DPREFIX`, else `$HOME/.darling`.
     pub fn resolved_prefix(&self) -> Option<PathBuf> {
         resolve_prefix(
@@ -182,6 +407,49 @@ mod tests {
         assert_eq!(XMode::parse("in-process"), Some(XMode::InProcess));
         assert_eq!(XMode::parse(""), Some(XMode::Auto));
         assert_eq!(XMode::parse("bogus"), None);
+    }
+
+    #[test]
+    fn tool_discovery() {
+        let shares = share_dirs(Some(Path::new("/opt/mb/bin/macbox")));
+        assert_eq!(shares[0], PathBuf::from("/opt/mb/share/macbox"));
+        assert_eq!(shares[1], PathBuf::from("/usr/local/share/macbox"));
+        let none = |_: &Path| false;
+        let only = |want: &'static str| move |p: &Path| p == Path::new(want);
+        // env wins, `off` disables, nothing found => None
+        assert_eq!(
+            discover_tool(Some("/x/lib.dylib"), &shares, INSPECTOR_REL, none),
+            Some(PathBuf::from("/x/lib.dylib"))
+        );
+        assert_eq!(
+            discover_tool(Some("off"), &shares, INSPECTOR_REL, |_| true),
+            None
+        );
+        assert_eq!(discover_tool(None, &shares, INSPECTOR_REL, none), None);
+        assert_eq!(
+            discover_tool(
+                None,
+                &shares,
+                INSPECTOR_REL,
+                only("/usr/local/share/macbox/inspector/libmacbox_inspector.dylib")
+            ),
+            Some(PathBuf::from(
+                "/usr/local/share/macbox/inspector/libmacbox_inspector.dylib"
+            ))
+        );
+        assert_eq!(
+            discover_tool(
+                None,
+                &shares,
+                CAR_EXTRACT_REL,
+                only("/opt/mb/share/macbox/bin/car-extract")
+            ),
+            Some(PathBuf::from("/opt/mb/share/macbox/bin/car-extract"))
+        );
+        assert_eq!(Appearance::parse("Dark"), Some(Appearance::Dark));
+        assert_eq!(Appearance::parse("blue"), None);
+        let c = DarlingConfig::default();
+        assert!(c.inspector_dylib.is_none() && c.assets_shim.is_none() && !c.graceful_terminate);
     }
 
     #[test]
