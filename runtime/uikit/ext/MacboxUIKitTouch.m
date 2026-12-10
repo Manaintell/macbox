@@ -34,6 +34,15 @@
 #include <stdlib.h>
 #include <stdio.h>
 #import "UIKitPrivate.h"
+#import "MacboxUIKitInternal.h"
+#import <UIKit/UIGestureRecognizer.h>
+
+// Wakes the tracking loop every 50 ms (see -mouseDown:).
+@interface MBTrackingTicker : NSObject
+@end
+@implementation MBTrackingTicker
++ (void)tick:(NSTimer *)t {}
+@end
 
 static BOOL MBTrace(void)
 {
@@ -111,28 +120,24 @@ static CGPoint MBLocation(UITouch *t, NSPoint p, UIView *view)
 @end
 
 // ---------------------------------------------------------------------------------------------
-// The UIKit responder chain used for touch forwarding.
-static UIViewController *MBOwningController(UIView *view)
-{
-	UIView *v = view;
-	while ([v superview] != nil && [[v superview] isKindOfClass:[UIView class]]) v = (UIView *)[v superview];
-	if (![v isKindOfClass:[UIWindow class]]) return nil;
-	UIViewController *vc = [(UIWindow *)v rootViewController];
-	return (vc != nil && [vc view] == view) ? vc : nil;
-}
-
+// The UIKit responder chain used for touch forwarding: view -> its view controller (any
+// controller's root view, MacboxUIKitViewController.m records the owner) -> the controller's
+// view's superview (or parent / presenting controller) -> ... -> UIWindow -> UIApplication ->
+// app delegate.
 static id MBNextResponder(id r)
 {
 	if ([r isKindOfClass:[UIView class]]) {
-		UIViewController *vc = MBOwningController(r);
+		UIViewController *vc = MBOwnerViewController(r);
 		if (vc != nil) return vc;
 		if ([r isKindOfClass:[UIWindow class]]) return [UIApplication sharedApplication];
 		NSView *sup = [(UIView *)r superview];
 		return [sup isKindOfClass:[UIView class]] ? sup : nil;
 	}
 	if ([r isKindOfClass:[UIViewController class]]) {
-		NSView *sup = [[(UIViewController *)r view] superview];
-		return [sup isKindOfClass:[UIView class]] ? sup : nil;
+		UIViewController *vc = r;
+		NSView *sup = [vc isViewLoaded] ? [[vc view] superview] : nil;
+		if ([sup isKindOfClass:[UIView class]]) return sup;
+		return [vc parentViewController] ?: [vc presentingViewController];
 	}
 	if ([r isKindOfClass:[UIApplication class]]) {
 		id d = [(UIApplication *)r delegate];
@@ -180,7 +185,7 @@ static UIView *MBRootView(NSView *v)
 {
 	NSNumber *n = objc_getAssociatedObject(self, &kUserInteractionKey);
 	if (n != nil) return [n boolValue];
-	return ![self isKindOfClass:[UILabel class]]; // UIKit: labels (and image views) default to NO
+	return ![self isKindOfClass:[UILabel class]]; // UIKit: labels default to NO (UIImageView sets NO in its init)
 }
 - (void)setUserInteractionEnabled:(BOOL)enabled
 {
@@ -221,8 +226,9 @@ MB_FORWARD(touchesCancelled)
 
 static void MBDisplay(UIView *root)
 {
-	[[root window] displayIfNeeded];
+	MacboxUIKitUpdateNow(root); // layout pass + constraint solve + display (MacboxUIKitView.m)
 }
+
 
 static void MBSend(SEL sel, UITouch *t, UIEvent *ev)
 {
@@ -250,15 +256,35 @@ static void MBSend(SEL sel, UITouch *t, UIEvent *ev)
 	t->_phase = UITouchPhaseBegan;
 	NSPoint start = t->_loc;
 	UIScrollView *scroller = [hit isKindOfClass:[UIControl class]] ? MBEnclosingScrollView(hit) : nil;
-	MBSend(@selector(touchesBegan:withEvent:), t, ev);
+	// Gesture recognizers on the hit view and its ancestors see each phase before the view; once
+	// one takes the touch (cancelsTouchesInView), the view gets touchesCancelled (MacboxUIKitGestures.m).
+	NSArray *grs = MBGestureRecognizersForTouch(hit, t, ev);
+	BOOL viewCancelled = NO;
+	MBGestureDeliver(grs, UITouchPhaseBegan, ev->_touches, ev);
+	if (MBGestureCancelsView(grs)) viewCancelled = YES;
+	else MBSend(@selector(touchesBegan:withEvent:), t, ev);
 	MBDisplay(root);
+	// nextEventMatchingMask:untilDate: only notices its deadline when the run loop wakes up, so a
+	// tracking-mode timer wakes it every 50 ms (long press needs time to pass with no events).
+	NSTimer *ticker = [NSTimer timerWithTimeInterval:0.05 target:[MBTrackingTicker class] selector:@selector(tick:) userInfo:nil repeats:YES];
+	[[NSRunLoop currentRunLoop] addTimer:ticker forMode:NSEventTrackingRunLoopMode];
 
 	for (;;) {
 		NSEvent *e = [NSApp nextEventMatchingMask:(NSLeftMouseDraggedMask | NSLeftMouseUpMask)
-		                                untilDate:[NSDate distantFuture]
+		                                untilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]
 		                                   inMode:NSEventTrackingRunLoopMode
 		                                  dequeue:YES];
-		if (e == nil) continue;
+		if (e == nil) {
+			if ([grs count] == 0) continue;
+			MBGestureTick(grs, [NSDate timeIntervalSinceReferenceDate]);
+			if (!viewCancelled && MBGestureCancelsView(grs)) {
+				viewCancelled = YES;
+				t->_phase = UITouchPhaseCancelled;
+				MBSend(@selector(touchesCancelled:withEvent:), t, ev);
+			}
+			MBDisplay(root);
+			continue;
+		}
 		t->_prevLoc = t->_loc;
 		t->_loc = [e locationInWindow];
 		t->_timestamp = [e timestamp];
@@ -266,7 +292,7 @@ static void MBSend(SEL sel, UITouch *t, UIEvent *ev)
 			if (NSEqualPoints(t->_loc, t->_prevLoc)) continue;
 			// canCancelContentTouches: a control inside a scroll view loses the touch to the
 			// scroll view once the pointer has travelled more than 10 points.
-			if (scroller != nil && [scroller canCancelContentTouches] &&
+			if (!viewCancelled && scroller != nil && [scroller canCancelContentTouches] &&
 			    hypot(t->_loc.x - start.x, t->_loc.y - start.y) > 10) {
 				t->_phase = UITouchPhaseCancelled;
 				MBSend(@selector(touchesCancelled:withEvent:), t, ev);
@@ -279,15 +305,30 @@ static void MBSend(SEL sel, UITouch *t, UIEvent *ev)
 				scroller = nil;
 			}
 			t->_phase = UITouchPhaseMoved;
-			MBSend(@selector(touchesMoved:withEvent:), t, ev);
+			MBGestureDeliver(grs, UITouchPhaseMoved, ev->_touches, ev);
+			if (!viewCancelled) {
+				if (MBGestureCancelsView(grs)) {
+					viewCancelled = YES;
+					t->_phase = UITouchPhaseCancelled;
+					MBSend(@selector(touchesCancelled:withEvent:), t, ev);
+				} else MBSend(@selector(touchesMoved:withEvent:), t, ev);
+			}
 			MBDisplay(root);
 		} else {
 			t->_phase = UITouchPhaseEnded;
-			MBSend(@selector(touchesEnded:withEvent:), t, ev);
-			MBDisplay(root);
+			MBGestureDeliver(grs, UITouchPhaseEnded, ev->_touches, ev);
+			if (!viewCancelled) {
+				if (MBGestureCancelsView(grs)) {
+					t->_phase = UITouchPhaseCancelled;
+					MBSend(@selector(touchesCancelled:withEvent:), t, ev);
+				} else MBSend(@selector(touchesEnded:withEvent:), t, ev);
+			}
 			break;
 		}
 	}
+	[ticker invalidate];
+	MBGestureTouchSequenceEnded(grs);
+	MBDisplay(root);
 }
 
 - (void)scrollWheel:(NSEvent *)event

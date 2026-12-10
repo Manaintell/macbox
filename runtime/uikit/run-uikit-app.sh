@@ -8,7 +8,10 @@
 # iOS-simulator build (LC_BUILD_VERSION platform 7), the bundle is copied to
 # /tmp/macbox-uikit-run/ and the copy is retagged as Mac Catalyst with tools/macbox-sim-retag.py
 # (a test-build-only transform; see that file). The original is never modified.
-# Also starts tools/focus-new-windows.sh (key windows without a window manager).
+# Also starts tools/focus-new-windows.sh (key windows without a window manager), and exports
+# MACBOX_UIKIT_SCREEN=390x750 unless it is set: [UIScreen mainScreen].bounds is then a phone-sized
+# 390x750 points, so apps that size their window from the screen get a phone window
+# (MACBOX_UIKIT_SCREEN=native: the X screen, as upstream UIKit reports it).
 # Output: the machine-readable lines of runtime/gui/run-gui-app.sh (WINDOW_ID=... last).
 set -euo pipefail
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)   # resolve /usr/local/bin symlinks
@@ -45,6 +48,7 @@ if ! python3 "$HERE/tools/macbox-sim-retag.py" --check "$APP" >/dev/null; then
 	echo "RETAGGED_COPY=$dest"
 fi
 export DISPLAY=${DISPLAY:-:99}
+export MACBOX_UIKIT_SCREEN=${MACBOX_UIKIT_SCREEN:-390x750}
 if ! xdpyinfo >/dev/null 2>&1; then  # same Xvfb settings as run-gui-app.sh (MIT-SHM off)
 	setsid Xvfb "$DISPLAY" -screen 0 1280x800x24 -nolisten tcp -extension MIT-SHM </dev/null >"/tmp/xvfb${DISPLAY#:}.log" 2>&1 &
 	for _ in $(seq 1 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.1; done

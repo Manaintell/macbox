@@ -1,5 +1,8 @@
 // Builds the "macbox-uikit" E2B template: the macbox Darling runtime plus Darling's UIKit built
-// from source with the macbox extension (touch input, UIScrollView, UINib/UIStoryboard, fonts).
+// from source with the macbox extension (touch input, UIScrollView, UINib/UIStoryboard, fonts,
+// and the typical-app API: navigation, tables, text input, images, gestures, Auto Layout, alerts
+// and controls; see ../README.md). verify.mjs does not need a rebuilt template: it copies this
+// checkout into a fresh sandbox and rebuilds UIKit there in seconds.
 //
 //   cd runtime/uikit/e2b && npm install && node build.mjs [--no-cache] [--base macbox-darling]
 //

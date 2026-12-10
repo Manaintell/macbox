@@ -1,10 +1,620 @@
 {
+ "UISwitch": {
+  "super": "UIControl",
+  "i": [
+   "initWithFrame:",
+   "isOn",
+   "setOn:",
+   "setOn:animated:",
+   "onTintColor",
+   "setOnTintColor:",
+   "thumbTintColor",
+   "setThumbTintColor:",
+   "intrinsicContentSize",
+   "sizeThatFits:",
+   "setFrame:",
+   "drawRect:",
+   "endTrackingWithTouch:withEvent:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UISlider": {
+  "super": "UIControl",
+  "i": [
+   "initWithFrame:",
+   "value",
+   "setValue:",
+   "setValue:animated:",
+   "minimumValue",
+   "setMinimumValue:",
+   "maximumValue",
+   "setMaximumValue:",
+   "isContinuous",
+   "setContinuous:",
+   "minimumTrackTintColor",
+   "setMinimumTrackTintColor:",
+   "maximumTrackTintColor",
+   "setMaximumTrackTintColor:",
+   "thumbTintColor",
+   "setThumbTintColor:",
+   "intrinsicContentSize",
+   "macbox_x:",
+   "drawRect:",
+   "macbox_track:",
+   "beginTrackingWithTouch:withEvent:",
+   "continueTrackingWithTouch:withEvent:",
+   "endTrackingWithTouch:withEvent:",
+   "pointInside:withEvent:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UISegmentedControl": {
+  "super": "UIControl",
+  "i": [
+   "initWithFrame:",
+   "initWithItems:",
+   "numberOfSegments",
+   "selectedSegmentIndex",
+   "setSelectedSegmentIndex:",
+   "isMomentary",
+   "setMomentary:",
+   "selectedSegmentTintColor",
+   "setSelectedSegmentTintColor:",
+   "insertSegmentWithTitle:atIndex:animated:",
+   "removeSegmentAtIndex:animated:",
+   "removeAllSegments",
+   "setTitle:forSegmentAtIndex:",
+   "titleForSegmentAtIndex:",
+   "setEnabled:forSegmentAtIndex:",
+   "isEnabledForSegmentAtIndex:",
+   "intrinsicContentSize",
+   "macbox_segmentAt:",
+   "drawRect:",
+   "beginTrackingWithTouch:withEvent:",
+   "endTrackingWithTouch:withEvent:",
+   "cancelTrackingWithEvent:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIStepper": {
+  "super": "UIControl",
+  "i": [
+   "initWithFrame:",
+   "value",
+   "setValue:",
+   "minimumValue",
+   "setMinimumValue:",
+   "maximumValue",
+   "setMaximumValue:",
+   "stepValue",
+   "setStepValue:",
+   "wraps",
+   "setWraps:",
+   "autorepeat",
+   "setAutorepeat:",
+   "isContinuous",
+   "setContinuous:",
+   "intrinsicContentSize",
+   "drawRect:",
+   "endTrackingWithTouch:withEvent:"
+  ],
+  "c": []
+ },
+ "UIActivityIndicatorView": {
+  "super": "UIView",
+  "i": [
+   "initWithActivityIndicatorStyle:",
+   "initWithFrame:",
+   "activityIndicatorViewStyle",
+   "setActivityIndicatorViewStyle:",
+   "hidesWhenStopped",
+   "setHidesWhenStopped:",
+   "color",
+   "setColor:",
+   "startAnimating",
+   "stopAnimating",
+   "isAnimating",
+   "intrinsicContentSize",
+   "drawRect:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIProgressView": {
+  "super": "UIView",
+  "i": [
+   "initWithProgressViewStyle:",
+   "progressViewStyle",
+   "setProgressViewStyle:",
+   "progress",
+   "setProgress:",
+   "setProgress:animated:",
+   "progressTintColor",
+   "setProgressTintColor:",
+   "trackTintColor",
+   "setTrackTintColor:",
+   "intrinsicContentSize",
+   "drawRect:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
  "MacboxBoldSystemFontFix": {
   "super": "NSObject",
   "i": [],
   "c": [
    "load"
   ]
+ },
+ "MBTargetAction": {
+  "super": "NSObject",
+  "i": [
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIGestureRecognizer": {
+  "super": "NSObject",
+  "i": [
+   "init",
+   "initWithTarget:action:",
+   "addTarget:action:",
+   "removeTarget:action:",
+   "state",
+   "delegate",
+   "setDelegate:",
+   "isEnabled",
+   "setEnabled:",
+   "view",
+   "macbox_setView:",
+   "cancelsTouchesInView",
+   "setCancelsTouchesInView:",
+   "delaysTouchesBegan",
+   "setDelaysTouchesBegan:",
+   "delaysTouchesEnded",
+   "setDelaysTouchesEnded:",
+   "requiresExclusiveTouchType",
+   "setRequiresExclusiveTouchType:",
+   "name",
+   "setName:",
+   "numberOfTouches",
+   "requireGestureRecognizerToFail:",
+   "canPreventGestureRecognizer:",
+   "canBePreventedByGestureRecognizer:",
+   "ignoreTouch:forEvent:",
+   "locationInView:",
+   "locationOfTouch:inView:",
+   "macbox_track:",
+   "touchesBegan:withEvent:",
+   "touchesMoved:withEvent:",
+   "touchesEnded:withEvent:",
+   "touchesCancelled:withEvent:",
+   "reset",
+   "macbox_fire",
+   "macbox_waitingOnFailure",
+   "setState:",
+   "macbox_resetIfDone",
+   "macbox_wantsTicks",
+   "macbox_tick:",
+   "macbox_staysPossibleAcrossTouches",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UITapGestureRecognizer": {
+  "super": "UIGestureRecognizer",
+  "i": [
+   "initWithTarget:action:",
+   "numberOfTapsRequired",
+   "setNumberOfTapsRequired:",
+   "numberOfTouchesRequired",
+   "setNumberOfTouchesRequired:",
+   "macbox_staysPossibleAcrossTouches",
+   "timeout:",
+   "touchesBegan:withEvent:",
+   "touchesMoved:withEvent:",
+   "touchesEnded:withEvent:",
+   "reset"
+  ],
+  "c": []
+ },
+ "UILongPressGestureRecognizer": {
+  "super": "UIGestureRecognizer",
+  "i": [
+   "initWithTarget:action:",
+   "numberOfTapsRequired",
+   "setNumberOfTapsRequired:",
+   "numberOfTouchesRequired",
+   "setNumberOfTouchesRequired:",
+   "minimumPressDuration",
+   "setMinimumPressDuration:",
+   "allowableMovement",
+   "setAllowableMovement:",
+   "macbox_wantsTicks",
+   "macbox_tick:",
+   "touchesBegan:withEvent:",
+   "touchesMoved:withEvent:",
+   "touchesEnded:withEvent:",
+   "touchesCancelled:withEvent:",
+   "reset"
+  ],
+  "c": []
+ },
+ "UIPanGestureRecognizer": {
+  "super": "UIGestureRecognizer",
+  "i": [
+   "initWithTarget:action:",
+   "minimumNumberOfTouches",
+   "setMinimumNumberOfTouches:",
+   "maximumNumberOfTouches",
+   "setMaximumNumberOfTouches:",
+   "macbox_edgeOK:",
+   "touchesBegan:withEvent:",
+   "touchesMoved:withEvent:",
+   "touchesEnded:withEvent:",
+   "touchesCancelled:withEvent:",
+   "translationInView:",
+   "setTranslation:inView:",
+   "velocityInView:"
+  ],
+  "c": []
+ },
+ "UIScreenEdgePanGestureRecognizer": {
+  "super": "UIPanGestureRecognizer",
+  "i": [
+   "edges",
+   "setEdges:",
+   "macbox_edgeOK:"
+  ],
+  "c": []
+ },
+ "UISwipeGestureRecognizer": {
+  "super": "UIGestureRecognizer",
+  "i": [
+   "initWithTarget:action:",
+   "numberOfTouchesRequired",
+   "setNumberOfTouchesRequired:",
+   "direction",
+   "setDirection:",
+   "touchesBegan:withEvent:",
+   "macbox_check:final:",
+   "touchesMoved:withEvent:",
+   "touchesEnded:withEvent:"
+  ],
+  "c": []
+ },
+ "UIPinchGestureRecognizer": {
+  "super": "UIGestureRecognizer",
+  "i": [
+   "scale",
+   "setScale:",
+   "velocity",
+   "touchesBegan:withEvent:"
+  ],
+  "c": []
+ },
+ "UIRotationGestureRecognizer": {
+  "super": "UIGestureRecognizer",
+  "i": [
+   "rotation",
+   "setRotation:",
+   "velocity",
+   "touchesBegan:withEvent:"
+  ],
+  "c": []
+ },
+ "UIImageView": {
+  "super": "UIView",
+  "i": [
+   "initWithImage:",
+   "initWithImage:highlightedImage:",
+   "initWithFrame:",
+   "image",
+   "setImage:",
+   "highlightedImage",
+   "setHighlightedImage:",
+   "isHighlighted",
+   "setHighlighted:",
+   "animationImages",
+   "setAnimationImages:",
+   "animationDuration",
+   "setAnimationDuration:",
+   "animationRepeatCount",
+   "setAnimationRepeatCount:",
+   "startAnimating",
+   "stopAnimating",
+   "isAnimating",
+   "intrinsicContentSize",
+   "sizeThatFits:",
+   "macbox_current",
+   "macbox_imageRect",
+   "drawRect:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBConstraintState": {
+  "super": "NSObject",
+  "i": [
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBAnchorState": {
+  "super": "NSObject",
+  "i": [
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "NSLayoutXAxisAnchor": {
+  "super": "NSLayoutAnchor",
+  "i": [
+   "constraintEqualToSystemSpacingAfterAnchor:multiplier:",
+   "constraintGreaterThanOrEqualToSystemSpacingAfterAnchor:multiplier:"
+  ],
+  "c": []
+ },
+ "NSLayoutYAxisAnchor": {
+  "super": "NSLayoutAnchor",
+  "i": [
+   "constraintEqualToSystemSpacingBelowAnchor:multiplier:",
+   "constraintGreaterThanOrEqualToSystemSpacingBelowAnchor:multiplier:"
+  ],
+  "c": []
+ },
+ "UILayoutGuide": {
+  "super": "NSObject",
+  "i": [
+   "layoutFrame",
+   "owningView",
+   "setOwningView:",
+   "identifier",
+   "setIdentifier:",
+   "leadingAnchor",
+   "trailingAnchor",
+   "leftAnchor",
+   "rightAnchor",
+   "topAnchor",
+   "bottomAnchor",
+   "widthAnchor",
+   "heightAnchor",
+   "centerXAnchor",
+   "centerYAnchor",
+   "macbox_kind",
+   "setMacbox_kind:",
+   "macbox_frame",
+   "setMacbox_frame:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIStackView": {
+  "super": "UIView",
+  "i": [
+   "initWithFrame:",
+   "initWithArrangedSubviews:",
+   "arrangedSubviews",
+   "addArrangedSubview:",
+   "insertArrangedSubview:atIndex:",
+   "removeArrangedSubview:",
+   "willRemoveSubview:",
+   "axis",
+   "setAxis:",
+   "distribution",
+   "setDistribution:",
+   "alignment",
+   "setAlignment:",
+   "spacing",
+   "setSpacing:",
+   "setCustomSpacing:afterView:",
+   "customSpacingAfterView:",
+   "isBaselineRelativeArrangement",
+   "setBaselineRelativeArrangement:",
+   "isLayoutMarginsRelativeArrangement",
+   "setLayoutMarginsRelativeArrangement:",
+   "macbox_spacingAfter:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIBarItem": {
+  "super": "NSObject",
+  "i": [
+   "isEnabled",
+   "setEnabled:",
+   "title",
+   "setTitle:",
+   "image",
+   "setImage:",
+   "tag",
+   "setTag:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIBarButtonItem": {
+  "super": "UIBarItem",
+  "i": [
+   "init",
+   "initWithTitle:style:target:action:",
+   "initWithImage:style:target:action:",
+   "initWithBarButtonSystemItem:target:action:",
+   "initWithCustomView:",
+   "title",
+   "style",
+   "setStyle:",
+   "width",
+   "setWidth:",
+   "customView",
+   "setCustomView:",
+   "target",
+   "setTarget:",
+   "action",
+   "setAction:",
+   "tintColor",
+   "setTintColor:",
+   "macbox_isSystemItem",
+   "macbox_systemItem",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "flexibleSpaceItem",
+   "fixedSpaceItemOfWidth:"
+  ]
+ },
+ "UINavigationItem": {
+  "super": "NSObject",
+  "i": [
+   "initWithTitle:",
+   "title",
+   "setTitle:",
+   "macbox_displayTitle",
+   "titleView",
+   "setTitleView:",
+   "prompt",
+   "setPrompt:",
+   "backBarButtonItem",
+   "setBackBarButtonItem:",
+   "backButtonTitle",
+   "setBackButtonTitle:",
+   "hidesBackButton",
+   "setHidesBackButton:",
+   "setHidesBackButton:animated:",
+   "leftBarButtonItems",
+   "setLeftBarButtonItems:",
+   "rightBarButtonItems",
+   "setRightBarButtonItems:",
+   "setLeftBarButtonItems:animated:",
+   "setRightBarButtonItems:animated:",
+   "leftItemsSupplementBackButton",
+   "setLeftItemsSupplementBackButton:",
+   "leftBarButtonItem",
+   "setLeftBarButtonItem:",
+   "rightBarButtonItem",
+   "setRightBarButtonItem:",
+   "setLeftBarButtonItem:animated:",
+   "setRightBarButtonItem:animated:",
+   "largeTitleDisplayMode",
+   "setLargeTitleDisplayMode:",
+   "searchController",
+   "setSearchController:",
+   "hidesSearchBarWhenScrolling",
+   "setHidesSearchBarWhenScrolling:",
+   "macbox_viewController",
+   "setMacbox_viewController:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBBarButton": {
+  "super": "UIControl",
+  "i": [
+   "macbox_isPlus",
+   "intrinsicContentSize",
+   "drawRect:",
+   "fire:",
+   "item",
+   "setItem:",
+   "backTitle",
+   "setBackTitle:",
+   "bar",
+   "setBar:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UINavigationBar": {
+  "super": "UIView",
+  "i": [
+   "initWithFrame:",
+   "dealloc",
+   "itemChanged:",
+   "items",
+   "topItem",
+   "backItem",
+   "setItems:animated:",
+   "pushNavigationItem:animated:",
+   "popNavigationItemAnimated:",
+   "delegate",
+   "setDelegate:",
+   "barTintColor",
+   "setBarTintColor:",
+   "titleTextAttributes",
+   "setTitleTextAttributes:",
+   "largeTitleTextAttributes",
+   "setLargeTitleTextAttributes:",
+   "prefersLargeTitles",
+   "setPrefersLargeTitles:",
+   "isTranslucent",
+   "setTranslucent:",
+   "barStyle",
+   "setBarStyle:",
+   "intrinsicContentSize",
+   "sizeThatFits:",
+   "macbox_backTapped:",
+   "macbox_reload",
+   "layoutSubviews",
+   "viewForItem:",
+   "drawRect:",
+   "macbox_nav",
+   "setMacbox_nav:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBNavView": {
+  "super": "UIView",
+  "i": [
+   "layoutSubviews",
+   "nav",
+   "setNav:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UINavigationController": {
+  "super": "UIViewController",
+  "i": [
+   "init",
+   "initWithRootViewController:",
+   "initWithNavigationBarClass:toolbarClass:",
+   "initWithNibName:bundle:",
+   "loadView",
+   "macbox_contentRect",
+   "macbox_installTop",
+   "macbox_layout",
+   "macbox_refreshBar",
+   "macbox_appearanceChildren",
+   "navigationBar",
+   "topViewController",
+   "visibleViewController",
+   "viewControllers",
+   "setViewControllers:",
+   "delegate",
+   "setDelegate:",
+   "isNavigationBarHidden",
+   "setNavigationBarHidden:",
+   "setNavigationBarHidden:animated:",
+   "isToolbarHidden",
+   "setToolbarHidden:",
+   "setToolbarHidden:animated:",
+   "interactivePopGestureRecognizer",
+   "hidesBarsOnSwipe",
+   "setHidesBarsOnSwipe:",
+   "macbox_transitionFrom:to:animated:",
+   "pushViewController:animated:",
+   "popViewControllerAnimated:",
+   "popToViewController:animated:",
+   "popToRootViewControllerAnimated:",
+   "setViewControllers:animated:",
+   "setEditing:animated:",
+   ".cxx_destruct"
+  ],
+  "c": []
  },
  "UIRuntimeOutletConnection": {
   "super": "NSObject",
@@ -104,6 +714,464 @@
    "didFinish:"
   ]
  },
+ "UIListContentConfiguration": {
+  "super": "NSObject",
+  "i": [
+   "macbox_kind",
+   "copyWithZone:",
+   "text",
+   "setText:",
+   "secondaryText",
+   "setSecondaryText:",
+   "image",
+   "setImage:",
+   "macbox_textColor",
+   "setMacbox_textColor:",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "macbox:",
+   "cellConfiguration",
+   "subtitleCellConfiguration",
+   "valueCellConfiguration",
+   "groupedHeaderConfiguration",
+   "plainHeaderConfiguration"
+  ]
+ },
+ "UIContextualAction": {
+  "super": "NSObject",
+  "i": [
+   "style",
+   "handler",
+   "title",
+   "setTitle:",
+   "backgroundColor",
+   "setBackgroundColor:",
+   "image",
+   "setImage:",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "contextualActionWithStyle:title:handler:"
+  ]
+ },
+ "UISwipeActionsConfiguration": {
+  "super": "NSObject",
+  "i": [
+   "actions",
+   "performsFirstActionWithFullSwipe",
+   "setPerformsFirstActionWithFullSwipe:",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "configurationWithActions:"
+  ]
+ },
+ "MBRowControl": {
+  "super": "UIControl",
+  "i": [
+   "drawRect:",
+   "kind",
+   "setKind:",
+   "title",
+   "setTitle:",
+   "color",
+   "setColor:",
+   "payload",
+   "setPayload:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UITableViewCell": {
+  "super": "UIView",
+  "i": [
+   "initWithStyle:reuseIdentifier:",
+   "initWithFrame:",
+   "reuseIdentifier",
+   "macbox_setReuseIdentifier:",
+   "contentView",
+   "textLabel",
+   "detailTextLabel",
+   "imageView",
+   "backgroundView",
+   "setBackgroundView:",
+   "selectedBackgroundView",
+   "setSelectedBackgroundView:",
+   "selectionStyle",
+   "setSelectionStyle:",
+   "isSelected",
+   "setSelected:",
+   "setSelected:animated:",
+   "isHighlighted",
+   "setHighlighted:",
+   "setHighlighted:animated:",
+   "macbox_updateSelection",
+   "editingStyle",
+   "showsReorderControl",
+   "setShowsReorderControl:",
+   "shouldIndentWhileEditing",
+   "setShouldIndentWhileEditing:",
+   "accessoryType",
+   "setAccessoryType:",
+   "accessoryView",
+   "setAccessoryView:",
+   "editingAccessoryType",
+   "setEditingAccessoryType:",
+   "editingAccessoryView",
+   "setEditingAccessoryView:",
+   "indentationLevel",
+   "setIndentationLevel:",
+   "indentationWidth",
+   "setIndentationWidth:",
+   "separatorInset",
+   "setSeparatorInset:",
+   "isEditing",
+   "setEditing:",
+   "setEditing:animated:",
+   "showingDeleteConfirmation",
+   "prepareForReuse",
+   "defaultContentConfiguration",
+   "contentConfiguration",
+   "setContentConfiguration:",
+   "macbox_accessoryWidth",
+   "macbox_editIndent",
+   "macbox_textX",
+   "layoutSubviews",
+   "macbox_fittingHeightForWidth:",
+   "drawRect:",
+   "macbox_showActions:",
+   "macbox_hideActions",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UITableViewHeaderFooterView": {
+  "super": "UIView",
+  "i": [
+   "initWithReuseIdentifier:",
+   "initWithFrame:",
+   "reuseIdentifier",
+   "contentView",
+   "textLabel",
+   "detailTextLabel",
+   "prepareForReuse",
+   "layoutSubviews",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBSectionInfo": {
+  "super": "NSObject",
+  "i": [
+   "h",
+   "m",
+   "rowsHeight",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UITableView": {
+  "super": "UIScrollView",
+  "i": [
+   "initWithFrame:style:",
+   "initWithFrame:",
+   "style",
+   "dataSource",
+   "setDataSource:",
+   "delegate",
+   "setDelegate:",
+   "rowHeight",
+   "setRowHeight:",
+   "sectionHeaderHeight",
+   "setSectionHeaderHeight:",
+   "sectionFooterHeight",
+   "setSectionFooterHeight:",
+   "estimatedRowHeight",
+   "setEstimatedRowHeight:",
+   "estimatedSectionHeaderHeight",
+   "setEstimatedSectionHeaderHeight:",
+   "estimatedSectionFooterHeight",
+   "setEstimatedSectionFooterHeight:",
+   "separatorInset",
+   "setSeparatorInset:",
+   "separatorStyle",
+   "setSeparatorStyle:",
+   "separatorColor",
+   "setSeparatorColor:",
+   "backgroundView",
+   "setBackgroundView:",
+   "tableHeaderView",
+   "setTableHeaderView:",
+   "tableFooterView",
+   "setTableFooterView:",
+   "allowsSelection",
+   "setAllowsSelection:",
+   "allowsMultipleSelection",
+   "setAllowsMultipleSelection:",
+   "allowsSelectionDuringEditing",
+   "setAllowsSelectionDuringEditing:",
+   "allowsMultipleSelectionDuringEditing",
+   "setAllowsMultipleSelectionDuringEditing:",
+   "sectionHeaderTopPadding",
+   "setSectionHeaderTopPadding:",
+   "cellLayoutMarginsFollowReadableWidth",
+   "setCellLayoutMarginsFollowReadableWidth:",
+   "isEditing",
+   "setEditing:",
+   "setEditing:animated:",
+   "macbox_markReload",
+   "macbox_numberOfSectionsFromSource",
+   "macbox_defaultHeader:title:section:",
+   "macbox_rebuild",
+   "macbox_computeOffsets",
+   "macbox_ensureBuilt",
+   "macbox_reloadNow",
+   "numberOfSections",
+   "numberOfRowsInSection:",
+   "macbox_rowY:section:",
+   "macbox_inset",
+   "rectForRowAtIndexPath:",
+   "rectForSection:",
+   "rectForHeaderInSection:",
+   "rectForFooterInSection:",
+   "indexPathForRowAtPoint:",
+   "indexPathsForRowsInRect:",
+   "indexPathForCell:",
+   "cellForRowAtIndexPath:",
+   "visibleCells",
+   "indexPathsForVisibleRows",
+   "headerViewForSection:",
+   "footerViewForSection:",
+   "registerClass:forCellReuseIdentifier:",
+   "registerNib:forCellReuseIdentifier:",
+   "registerClass:forHeaderFooterViewReuseIdentifier:",
+   "dequeueReusableCellWithIdentifier:",
+   "dequeueReusableCellWithIdentifier:forIndexPath:",
+   "dequeueReusableHeaderFooterViewWithIdentifier:",
+   "macbox_enqueue:",
+   "macbox_cellFor:",
+   "macbox_tile",
+   "macbox_headerFooter:section:info:",
+   "macbox_tileHeaders",
+   "layoutSubviews",
+   "setContentOffset:",
+   "setFrameSize:",
+   "reloadData",
+   "reloadRowsAtIndexPaths:withRowAnimation:",
+   "reloadSections:withRowAnimation:",
+   "beginUpdates",
+   "endUpdates",
+   "performBatchUpdates:completion:",
+   "insertRowsAtIndexPaths:withRowAnimation:",
+   "deleteRowsAtIndexPaths:withRowAnimation:",
+   "insertSections:withRowAnimation:",
+   "deleteSections:withRowAnimation:",
+   "moveRowAtIndexPath:toIndexPath:",
+   "macbox_applyUpdates",
+   "indexPathForSelectedRow",
+   "indexPathsForSelectedRows",
+   "selectRowAtIndexPath:animated:scrollPosition:",
+   "deselectRowAtIndexPath:animated:",
+   "macbox_userSelect:",
+   "scrollToRowAtIndexPath:atScrollPosition:animated:",
+   "macbox_editingStyleFor:",
+   "macbox_hideSwipe",
+   "macbox_revealActionsFor:",
+   "macbox_editControlTapped:",
+   "macbox_actionTapped:",
+   "touchesBegan:withEvent:",
+   "macbox_unhighlight",
+   "touchesMoved:withEvent:",
+   "touchesEnded:withEvent:",
+   "touchesCancelled:withEvent:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UITableViewController": {
+  "super": "UIViewController",
+  "i": [
+   "initWithStyle:",
+   "init",
+   "initWithNibName:bundle:",
+   "loadView",
+   "tableView",
+   "setTableView:",
+   "clearsSelectionOnViewWillAppear",
+   "setClearsSelectionOnViewWillAppear:",
+   "refreshControl",
+   "setRefreshControl:",
+   "viewWillAppear:",
+   "setEditing:animated:",
+   "tableView:numberOfRowsInSection:",
+   "tableView:cellForRowAtIndexPath:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBTextHooks": {
+  "super": "NSObject",
+  "i": [],
+  "c": [
+   "load"
+  ]
+ },
+ "UITextField": {
+  "super": "UIControl",
+  "i": [
+   "initWithFrame:",
+   "text",
+   "setText:",
+   "attributedText",
+   "setAttributedText:",
+   "textColor",
+   "setTextColor:",
+   "font",
+   "setFont:",
+   "textAlignment",
+   "setTextAlignment:",
+   "borderStyle",
+   "setBorderStyle:",
+   "placeholder",
+   "setPlaceholder:",
+   "attributedPlaceholder",
+   "setAttributedPlaceholder:",
+   "clearsOnBeginEditing",
+   "setClearsOnBeginEditing:",
+   "adjustsFontSizeToFitWidth",
+   "setAdjustsFontSizeToFitWidth:",
+   "minimumFontSize",
+   "setMinimumFontSize:",
+   "delegate",
+   "setDelegate:",
+   "isEditing",
+   "clearButtonMode",
+   "setClearButtonMode:",
+   "leftView",
+   "setLeftView:",
+   "leftViewMode",
+   "setLeftViewMode:",
+   "rightView",
+   "setRightView:",
+   "rightViewMode",
+   "setRightViewMode:",
+   "inputView",
+   "setInputView:",
+   "inputAccessoryView",
+   "setInputAccessoryView:",
+   "autocapitalizationType",
+   "setAutocapitalizationType:",
+   "autocorrectionType",
+   "setAutocorrectionType:",
+   "spellCheckingType",
+   "setSpellCheckingType:",
+   "keyboardType",
+   "setKeyboardType:",
+   "keyboardAppearance",
+   "setKeyboardAppearance:",
+   "returnKeyType",
+   "setReturnKeyType:",
+   "enablesReturnKeyAutomatically",
+   "setEnablesReturnKeyAutomatically:",
+   "isSecureTextEntry",
+   "setSecureTextEntry:",
+   "textContentType",
+   "setTextContentType:",
+   "macbox_caret",
+   "setMacbox_caret:",
+   "hasText",
+   "macbox_show:",
+   "borderRectForBounds:",
+   "clearButtonRectForBounds:",
+   "textRectForBounds:",
+   "editingRectForBounds:",
+   "placeholderRectForBounds:",
+   "intrinsicContentSize",
+   "sizeThatFits:",
+   "layoutSubviews",
+   "macbox_display",
+   "drawRect:",
+   "canBecomeFirstResponder",
+   "acceptsFirstResponder",
+   "isFirstResponder",
+   "macbox_beginEditing",
+   "macbox_endEditing",
+   "becomeFirstResponder",
+   "resignFirstResponder",
+   "viewWillMoveToWindow:",
+   "touchesEnded:withEvent:",
+   "macbox_replace:with:ask:",
+   "insertText:",
+   "deleteBackward",
+   "keyDown:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UITextView": {
+  "super": "UIScrollView",
+  "i": [
+   "initWithFrame:",
+   "delegate",
+   "setDelegate:",
+   "text",
+   "setText:",
+   "attributedText",
+   "setAttributedText:",
+   "font",
+   "setFont:",
+   "textColor",
+   "setTextColor:",
+   "textAlignment",
+   "setTextAlignment:",
+   "isEditable",
+   "setEditable:",
+   "isSelectable",
+   "setSelectable:",
+   "textContainerInset",
+   "setTextContainerInset:",
+   "selectedRange",
+   "setSelectedRange:",
+   "autocapitalizationType",
+   "setAutocapitalizationType:",
+   "autocorrectionType",
+   "setAutocorrectionType:",
+   "keyboardType",
+   "setKeyboardType:",
+   "returnKeyType",
+   "setReturnKeyType:",
+   "isSecureTextEntry",
+   "setSecureTextEntry:",
+   "hasText",
+   "macbox_lines",
+   "macbox_relayout",
+   "setFrameSize:",
+   "intrinsicContentSize",
+   "drawRect:",
+   "canBecomeFirstResponder",
+   "acceptsFirstResponder",
+   "isFirstResponder",
+   "macbox_begin",
+   "macbox_end",
+   "becomeFirstResponder",
+   "resignFirstResponder",
+   "touchesEnded:withEvent:",
+   "macbox_replace:with:",
+   "insertText:",
+   "deleteBackward",
+   "keyDown:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBTrackingTicker": {
+  "super": "NSObject",
+  "i": [],
+  "c": [
+   "tick:"
+  ]
+ },
  "UITouch": {
   "super": "NSObject",
   "i": [
@@ -182,12 +1250,177 @@
   ],
   "c": []
  },
+ "MBViewState": {
+  "super": "NSObject",
+  "i": [
+   "init",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBCrashReport": {
+  "super": "NSObject",
+  "i": [],
+  "c": [
+   "load"
+  ]
+ },
+ "MBRunner": {
+  "super": "NSObject",
+  "i": [],
+  "c": [
+   "runBlock:",
+   "fireUpdate"
+  ]
+ },
+ "MBScreenSize": {
+  "super": "NSObject",
+  "i": [],
+  "c": [
+   "load"
+  ]
+ },
+ "MBLabelState": {
+  "super": "NSObject",
+  "i": [
+   "init",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBButtonState": {
+  "super": "NSObject",
+  "i": [
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBButtonTitleLabel": {
+  "super": "UILabel",
+  "i": [
+   "setFont:",
+   "setText:",
+   "text",
+   "setTextAlignment:",
+   "button",
+   "setButton:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIFeedbackGenerator": {
+  "super": "NSObject",
+  "i": [
+   "prepare"
+  ],
+  "c": []
+ },
+ "UIImpactFeedbackGenerator": {
+  "super": "UIFeedbackGenerator",
+  "i": [
+   "initWithStyle:",
+   "impactOccurred",
+   "impactOccurredWithIntensity:"
+  ],
+  "c": []
+ },
+ "UISelectionFeedbackGenerator": {
+  "super": "UIFeedbackGenerator",
+  "i": [
+   "selectionChanged"
+  ],
+  "c": []
+ },
+ "UINotificationFeedbackGenerator": {
+  "super": "UIFeedbackGenerator",
+  "i": [
+   "notificationOccurred:"
+  ],
+  "c": []
+ },
+ "MBLayerStyle": {
+  "super": "NSObject",
+  "i": [
+   "init",
+   "dealloc",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBViewBackgroundHook": {
+  "super": "NSObject",
+  "i": [],
+  "c": [
+   "load"
+  ]
+ },
+ "MBVCState": {
+  "super": "NSObject",
+  "i": [
+   "init",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBWindowHooks": {
+  "super": "NSObject",
+  "i": [],
+  "c": [
+   "load"
+  ]
+ },
+ "MBAlertExtra": {
+  "super": "NSObject",
+  "i": [
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBAlertButton": {
+  "super": "UIControl",
+  "i": [
+   "drawRect:",
+   "action",
+   "setAction:",
+   "bold",
+   "setBold:",
+   "sheet",
+   "setSheet:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBAlertView": {
+  "super": "UIView",
+  "i": [
+   "drawRect:",
+   "linesFor:font:width:",
+   "textHeight:",
+   "tapped:",
+   "layoutForWindowBounds:",
+   "touchesEnded:withEvent:",
+   "touchesBegan:withEvent:",
+   "touchesMoved:withEvent:",
+   "alert",
+   "setAlert:",
+   "box",
+   "setBox:",
+   "cancelBox",
+   "setCancelBox:",
+   "separators",
+   "setSeparators:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
  "UIAlertAction": {
   "super": "NSObject",
   "i": [
    "title",
    "style",
-   ".cxx_destruct"
+   ".cxx_destruct",
+   "isEnabled",
+   "setEnabled:"
   ],
   "c": [
    "actionWithTitle:style:handler:"
@@ -202,7 +1435,11 @@
    "preferredStyle",
    "addAction:",
    "actions",
-   ".cxx_destruct"
+   ".cxx_destruct",
+   "addTextFieldWithConfigurationHandler:",
+   "textFields",
+   "preferredAction",
+   "setPreferredAction:"
   ],
   "c": [
    "alertControllerWithTitle:message:preferredStyle:"
@@ -221,7 +1458,14 @@
    "applicationDidResignActive:",
    "applicationDidFinishLaunching:",
    "applicationWillTerminate:",
-   "applicationShouldTerminate:"
+   "applicationShouldTerminate:",
+   "windows",
+   "keyWindow",
+   "sendAction:to:from:forEvent:",
+   "isIdleTimerDisabled",
+   "setIdleTimerDisabled:",
+   "applicationIconBadgeNumber",
+   "setApplicationIconBadgeNumber:"
   ],
   "c": [
    "sharedApplication"
@@ -238,10 +1482,21 @@
    "setTitleColor:forState:",
    "titleColorForState:",
    ".cxx_destruct",
-   "drawRect:"
+   "drawRect:",
+   "titleLabel",
+   "currentTitle",
+   "currentImage",
+   "setImage:forState:",
+   "imageForState:",
+   "contentEdgeInsets",
+   "setContentEdgeInsets:",
+   "intrinsicContentSize",
+   "sizeThatFits:"
   ],
   "c": [
-   "buttonWithType:"
+   "buttonWithType:",
+   "load",
+   "systemButtonWithImage:target:action:"
   ]
  },
  "NSCollectionLayoutDimension": {
@@ -337,7 +1592,53 @@
    "clearColor",
    "redColor",
    "greenColor",
-   "blueColor"
+   "blueColor",
+   "colorWithHue:saturation:brightness:alpha:",
+   "colorWithDynamicProvider:",
+   "colorNamed:",
+   "darkGrayColor",
+   "lightGrayColor",
+   "grayColor",
+   "cyanColor",
+   "yellowColor",
+   "magentaColor",
+   "orangeColor",
+   "purpleColor",
+   "brownColor",
+   "systemRedColor",
+   "systemGreenColor",
+   "systemBlueColor",
+   "systemOrangeColor",
+   "systemYellowColor",
+   "systemPinkColor",
+   "systemPurpleColor",
+   "systemTealColor",
+   "systemIndigoColor",
+   "systemMintColor",
+   "systemCyanColor",
+   "systemBrownColor",
+   "systemGrayColor",
+   "systemGray2Color",
+   "systemGray3Color",
+   "systemGray4Color",
+   "systemGray5Color",
+   "systemGray6Color",
+   "labelColor",
+   "secondaryLabelColor",
+   "tertiaryLabelColor",
+   "quaternaryLabelColor",
+   "placeholderTextColor",
+   "linkColor",
+   "separatorColor",
+   "opaqueSeparatorColor",
+   "systemBackgroundColor",
+   "secondarySystemBackgroundColor",
+   "tertiarySystemBackgroundColor",
+   "systemGroupedBackgroundColor",
+   "secondarySystemGroupedBackgroundColor",
+   "systemFillColor",
+   "secondarySystemFillColor",
+   "tintColor"
   ]
  },
  "DarlingUIControlAction": {
@@ -405,12 +1706,26 @@
    "ascender",
    "descender",
    "nsFont",
-   ".cxx_destruct"
+   ".cxx_destruct",
+   "fontWithSize:",
+   "lineHeight",
+   "capHeight",
+   "xHeight",
+   "leading",
+   "familyName"
   ],
   "c": [
    "systemFontOfSize:",
    "boldSystemFontOfSize:",
-   "fontWithName:size:"
+   "fontWithName:size:",
+   "preferredFontForTextStyle:",
+   "systemFontOfSize:weight:",
+   "italicSystemFontOfSize:",
+   "monospacedDigitSystemFontOfSize:weight:",
+   "monospacedSystemFontOfSize:weight:",
+   "systemFontSize",
+   "labelFontSize",
+   "buttonFontSize"
   ]
  },
  "UIBitmapImageContextFrame": {
@@ -434,11 +1749,28 @@
    "scale",
    "imageOrientation",
    "size",
-   "copyWithZone:"
+   "copyWithZone:",
+   "initWithContentsOfFile:",
+   "initWithData:",
+   "initWithData:scale:",
+   "drawAtPoint:",
+   "drawInRect:",
+   "drawInRect:blendMode:alpha:",
+   "renderingMode",
+   "imageWithRenderingMode:",
+   "imageWithTintColor:",
+   "resizableImageWithCapInsets:",
+   "resizableImageWithCapInsets:resizingMode:"
   ],
   "c": [
    "imageWithCGImage:",
-   "imageWithCGImage:scale:orientation:"
+   "imageWithCGImage:scale:orientation:",
+   "imageNamed:",
+   "imageNamed:inBundle:compatibleWithTraitCollection:",
+   "imageWithContentsOfFile:",
+   "imageWithData:",
+   "imageWithData:scale:",
+   "systemImageNamed:"
   ]
  },
  "UILabel": {
@@ -456,9 +1788,32 @@
    "textAttributes",
    "drawRect:",
    "sizeThatFits:",
-   ".cxx_destruct"
+   ".cxx_destruct",
+   "intrinsicContentSize",
+   "numberOfLines",
+   "setNumberOfLines:",
+   "lineBreakMode",
+   "setLineBreakMode:",
+   "adjustsFontSizeToFitWidth",
+   "setAdjustsFontSizeToFitWidth:",
+   "minimumScaleFactor",
+   "setMinimumScaleFactor:",
+   "preferredMaxLayoutWidth",
+   "setPreferredMaxLayoutWidth:",
+   "highlightedTextColor",
+   "setHighlightedTextColor:",
+   "isHighlighted",
+   "setHighlighted:",
+   "isEnabled",
+   "setEnabled:",
+   "adjustsFontForContentSizeCategory",
+   "setAdjustsFontForContentSizeCategory:",
+   "attributedText",
+   "setAttributedText:"
   ],
-  "c": []
+  "c": [
+   "load"
+  ]
  },
  "UIResponder": {
   "super": "NSObject",
@@ -539,6 +1894,45 @@
    "layoutIfNeeded",
    "drawRect:",
    ".cxx_destruct",
+   "gestureRecognizers",
+   "setGestureRecognizers:",
+   "addGestureRecognizer:",
+   "removeGestureRecognizer:",
+   "gestureRecognizerShouldBegin:",
+   "leadingAnchor",
+   "trailingAnchor",
+   "leftAnchor",
+   "rightAnchor",
+   "topAnchor",
+   "bottomAnchor",
+   "widthAnchor",
+   "heightAnchor",
+   "centerXAnchor",
+   "centerYAnchor",
+   "firstBaselineAnchor",
+   "lastBaselineAnchor",
+   "safeAreaLayoutGuide",
+   "layoutMarginsGuide",
+   "readableContentGuide",
+   "constraints",
+   "addConstraint:",
+   "addConstraints:",
+   "removeConstraint:",
+   "removeConstraints:",
+   "layoutGuides",
+   "addLayoutGuide:",
+   "removeLayoutGuide:",
+   "contentHuggingPriorityForAxis:",
+   "setContentHuggingPriority:forAxis:",
+   "contentCompressionResistancePriorityForAxis:",
+   "setContentCompressionResistancePriority:forAxis:",
+   "setNeedsUpdateConstraints",
+   "updateConstraintsIfNeeded",
+   "updateConstraints",
+   "needsUpdateConstraints",
+   "hasAmbiguousLayout",
+   "systemLayoutSizeFittingSize:",
+   "systemLayoutSizeFittingSize:withHorizontalFittingPriority:verticalFittingPriority:",
    "isUserInteractionEnabled",
    "setUserInteractionEnabled:",
    "isMultipleTouchEnabled",
@@ -551,9 +1945,58 @@
    "touchesCancelled:withEvent:",
    "acceptsFirstMouse:",
    "mouseDown:",
-   "scrollWheel:"
+   "scrollWheel:",
+   "macbox_superview",
+   "macbox_uiWindow",
+   "setFrame:",
+   "setFrameSize:",
+   "setFrameOrigin:",
+   "setHidden:",
+   "contentMode",
+   "setContentMode:",
+   "tintColor",
+   "setTintColor:",
+   "layoutMargins",
+   "setLayoutMargins:",
+   "preservesSuperviewLayoutMargins",
+   "setPreservesSuperviewLayoutMargins:",
+   "safeAreaInsets",
+   "layoutMarginsDidChange",
+   "safeAreaInsetsDidChange",
+   "setOpaque:",
+   "isExclusiveTouch",
+   "setExclusiveTouch:",
+   "setNeedsDisplay",
+   "sizeThatFits:",
+   "sizeToFit",
+   "intrinsicContentSize",
+   "invalidateIntrinsicContentSize",
+   "insertSubview:atIndex:",
+   "insertSubview:aboveSubview:",
+   "insertSubview:belowSubview:",
+   "bringSubviewToFront:",
+   "sendSubviewToBack:",
+   "exchangeSubviewAtIndex:withSubviewAtIndex:",
+   "didMoveToSuperview",
+   "didMoveToWindow",
+   "canBecomeFirstResponder",
+   "isFirstResponder",
+   "endEditing:",
+   "overrideUserInterfaceStyle",
+   "setOverrideUserInterfaceStyle:",
+   "layer"
   ],
-  "c": []
+  "c": [
+   "load",
+   "animateWithDuration:animations:",
+   "animateWithDuration:animations:completion:",
+   "animateWithDuration:delay:options:animations:completion:",
+   "animateWithDuration:delay:usingSpringWithDamping:initialSpringVelocity:options:animations:completion:",
+   "transitionWithView:duration:options:animations:completion:",
+   "performWithoutAnimation:",
+   "areAnimationsEnabled",
+   "setAnimationsEnabled:"
+  ]
  },
  "UIViewController": {
   "super": "UIResponder",
@@ -571,9 +2014,64 @@
    "nibBundle",
    "storyboard",
    "isViewLoaded",
-   "setView:"
+   "setView:",
+   "viewWillAppear:",
+   "viewDidAppear:",
+   "viewWillDisappear:",
+   "viewDidDisappear:",
+   "viewWillLayoutSubviews",
+   "viewDidLayoutSubviews",
+   "shouldAutomaticallyForwardAppearanceMethods",
+   "viewIfLoaded",
+   "loadViewIfNeeded",
+   "macbox_appearanceChildren",
+   "beginAppearanceTransition:animated:",
+   "endAppearanceTransition",
+   "macbox_isAppeared",
+   "macbox_setMovingTo:from:",
+   "parentViewController",
+   "childViewControllers",
+   "addChildViewController:",
+   "removeFromParentViewController",
+   "willMoveToParentViewController:",
+   "didMoveToParentViewController:",
+   "isMovingToParentViewController",
+   "isMovingFromParentViewController",
+   "navigationItem",
+   "navigationController",
+   "hidesBottomBarWhenPushed",
+   "setHidesBottomBarWhenPushed:",
+   "edgesForExtendedLayout",
+   "setEdgesForExtendedLayout:",
+   "isEditing",
+   "setEditing:",
+   "setEditing:animated:",
+   "macbox_toggleEditing:",
+   "editButtonItem",
+   "preferredContentSize",
+   "setPreferredContentSize:",
+   "additionalSafeAreaInsets",
+   "setAdditionalSafeAreaInsets:",
+   "preferredStatusBarStyle",
+   "setNeedsStatusBarAppearanceUpdate",
+   "overrideUserInterfaceStyle",
+   "setOverrideUserInterfaceStyle:",
+   "modalPresentationStyle",
+   "setModalPresentationStyle:",
+   "modalTransitionStyle",
+   "setModalTransitionStyle:",
+   "isModalInPresentation",
+   "setModalInPresentation:",
+   "presentedViewController",
+   "presentingViewController",
+   "isBeingPresented",
+   "isBeingDismissed",
+   "presentViewController:animated:completion:",
+   "dismissViewControllerAnimated:completion:",
+   "showViewController:sender:"
   ],
   "c": [
+   "load",
    "load"
   ]
  },
@@ -591,7 +2089,9 @@
    "makeKeyWindow",
    ".cxx_destruct"
   ],
-  "c": []
+  "c": [
+   "macbox_windowForView:"
+  ]
  },
  "UIWindowScene": {
   "super": "NSObject",
@@ -612,10 +2112,130 @@
    "activateIfNeeded"
   ]
  },
+ "NSLayoutConstraint": {
+  "super": null,
+  "i": [
+   "firstItem",
+   "secondItem",
+   "firstAttribute",
+   "secondAttribute",
+   "relation",
+   "multiplier",
+   "constant",
+   "setConstant:",
+   "priority",
+   "setPriority:",
+   "isActive",
+   "setActive:",
+   "identifier",
+   "setIdentifier:",
+   "shouldBeArchived",
+   "setShouldBeArchived:",
+   "firstAnchor",
+   "secondAnchor",
+   "description"
+  ],
+  "c": [
+   "constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:",
+   "activateConstraints:",
+   "deactivateConstraints:",
+   "constraintsWithVisualFormat:options:metrics:views:"
+  ]
+ },
+ "NSLayoutAnchor": {
+  "super": null,
+  "i": [
+   "initWithMacboxItem:attribute:",
+   "item",
+   "attribute",
+   "mb:to:mult:constant:",
+   "constraintEqualToAnchor:",
+   "constraintGreaterThanOrEqualToAnchor:",
+   "constraintLessThanOrEqualToAnchor:",
+   "constraintEqualToAnchor:constant:",
+   "constraintGreaterThanOrEqualToAnchor:constant:",
+   "constraintLessThanOrEqualToAnchor:constant:"
+  ],
+  "c": []
+ },
+ "NSLayoutDimension": {
+  "super": null,
+  "i": [
+   "constraintEqualToConstant:",
+   "constraintGreaterThanOrEqualToConstant:",
+   "constraintLessThanOrEqualToConstant:",
+   "constraintEqualToAnchor:multiplier:",
+   "constraintGreaterThanOrEqualToAnchor:multiplier:",
+   "constraintLessThanOrEqualToAnchor:multiplier:",
+   "constraintEqualToAnchor:multiplier:constant:",
+   "constraintGreaterThanOrEqualToAnchor:multiplier:constant:",
+   "constraintLessThanOrEqualToAnchor:multiplier:constant:"
+  ],
+  "c": []
+ },
  "NSBundle": {
   "super": null,
   "i": [
    "loadNibNamed:owner:options:"
+  ],
+  "c": []
+ },
+ "NSIndexPath": {
+  "super": null,
+  "i": [
+   "section",
+   "row",
+   "item"
+  ],
+  "c": [
+   "indexPathForRow:inSection:",
+   "indexPathForItem:inSection:"
+  ]
+ },
+ "NSValue": {
+  "super": null,
+  "i": [
+   "CGPointValue",
+   "CGSizeValue",
+   "CGRectValue",
+   "CGAffineTransformValue",
+   "UIEdgeInsetsValue"
+  ],
+  "c": [
+   "valueWithCGPoint:",
+   "valueWithCGSize:",
+   "valueWithCGRect:",
+   "valueWithCGAffineTransform:",
+   "valueWithUIEdgeInsets:"
+  ]
+ },
+ "CALayer": {
+  "super": null,
+  "i": [
+   "backgroundColor",
+   "setBackgroundColor:",
+   "cornerRadius",
+   "setCornerRadius:",
+   "masksToBounds",
+   "setMasksToBounds:",
+   "borderWidth",
+   "setBorderWidth:",
+   "borderColor",
+   "setBorderColor:",
+   "shadowColor",
+   "setShadowColor:",
+   "shadowOpacity",
+   "setShadowOpacity:",
+   "shadowOffset",
+   "setShadowOffset:",
+   "shadowRadius",
+   "setShadowRadius:",
+   "shadowPath",
+   "setShadowPath:",
+   "cornerCurve",
+   "setCornerCurve:",
+   "maskedCorners",
+   "setMaskedCorners:"
   ],
   "c": []
  },

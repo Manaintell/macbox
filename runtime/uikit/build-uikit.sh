@@ -193,7 +193,7 @@ framework() {
 		-current_version 1.0 -compatibility_version 1.0 \
 		-o "$FW/Versions/A/UIKit" "$OUT"/obj/*.o \
 		-framework Foundation -framework AppKit -framework CoreFoundation -framework CoreGraphics \
-		-framework ImageIO -lobjc -lSystem
+		-framework ImageIO -framework QuartzCore -lobjc -lSystem
 	log "link: $(ms "$s") ms"
 	cp "$OUT"/include/UIKit/*.h "$FW/Versions/A/Headers/"
 	ln -sfn A "$FW/Versions/Current"; ln -sfn Versions/Current/UIKit "$FW/UIKit"; ln -sfn Versions/Current/Headers "$FW/Headers"
