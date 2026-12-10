@@ -1,0 +1,637 @@
+{
+ "MacboxBoldSystemFontFix": {
+  "super": "NSObject",
+  "i": [],
+  "c": [
+   "load"
+  ]
+ },
+ "UIRuntimeOutletConnection": {
+  "super": "NSObject",
+  "i": [
+   "label",
+   "setLabel:",
+   "source",
+   "setSource:",
+   "destination",
+   "setDestination:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIRuntimeEventConnection": {
+  "super": "UIRuntimeOutletConnection",
+  "i": [
+   "eventMask",
+   "setEventMask:"
+  ],
+  "c": []
+ },
+ "UIProxyObject": {
+  "super": "NSObject",
+  "i": [
+   "proxiedObjectIdentifier",
+   "setProxiedObjectIdentifier:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MBNibArchiveDecoder": {
+  "super": "NSCoder",
+  "i": [
+   "initWithData:error:",
+   "dealloc",
+   "allowsKeyedCoding",
+   "requiresSecureCoding",
+   "versionForClassName:",
+   "valueForKey:inObject:",
+   "v:",
+   "containsValueForKey:",
+   "valueObject:",
+   "decodeObjectForKey:",
+   "decodeObjectOfClass:forKey:",
+   "decodeObjectOfClasses:forKey:",
+   "decodeBoolForKey:",
+   "decodeIntForKey:",
+   "decodeInt32ForKey:",
+   "decodeInt64ForKey:",
+   "decodeIntegerForKey:",
+   "decodeFloatForKey:",
+   "decodeDoubleForKey:",
+   "decodeBytesForKey:returnedLength:",
+   "decodeRectForKey:",
+   "decodePointForKey:",
+   "decodeSizeForKey:",
+   "decodeCGRectForKey:",
+   "decodeCGPointForKey:",
+   "decodeCGSizeForKey:",
+   "elementsOf:",
+   "decodeBuiltin:index:handled:",
+   "applyUIKitKeys:index:",
+   "objectAtIndex:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UINib": {
+  "super": "NSObject",
+  "i": [
+   "instantiateWithOwner:options:",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "nibWithNibName:bundle:",
+   "nibWithData:bundle:"
+  ]
+ },
+ "UIStoryboard": {
+  "super": "NSObject",
+  "i": [
+   "instantiateViewControllerWithIdentifier:",
+   "instantiateInitialViewController",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "storyboardWithName:bundle:"
+  ]
+ },
+ "MacboxMainStoryboard": {
+  "super": "NSObject",
+  "i": [],
+  "c": [
+   "load",
+   "willFinish:",
+   "didFinish:"
+  ]
+ },
+ "UITouch": {
+  "super": "NSObject",
+  "i": [
+   "timestamp",
+   "phase",
+   "tapCount",
+   "type",
+   "majorRadius",
+   "force",
+   "maximumPossibleForce",
+   "view",
+   "window",
+   "locationInView:",
+   "previousLocationInView:",
+   "description",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIEvent": {
+  "super": "NSObject",
+  "i": [
+   "type",
+   "subtype",
+   "timestamp",
+   "allTouches",
+   "touchesForView:",
+   "touchesForWindow:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIScrollView": {
+  "super": "UIView",
+  "i": [
+   "initWithFrame:",
+   "contentOffset",
+   "setContentOffset:",
+   "setContentOffset:animated:",
+   "macbox_maxOffset",
+   "macbox_setClampedOffset:",
+   "scrollRectToVisible:animated:",
+   "contentSize",
+   "setContentSize:",
+   "contentInset",
+   "setContentInset:",
+   "delegate",
+   "setDelegate:",
+   "isScrollEnabled",
+   "setScrollEnabled:",
+   "isPagingEnabled",
+   "setPagingEnabled:",
+   "bounces",
+   "setBounces:",
+   "alwaysBounceVertical",
+   "setAlwaysBounceVertical:",
+   "alwaysBounceHorizontal",
+   "setAlwaysBounceHorizontal:",
+   "showsVerticalScrollIndicator",
+   "setShowsVerticalScrollIndicator:",
+   "showsHorizontalScrollIndicator",
+   "setShowsHorizontalScrollIndicator:",
+   "canCancelContentTouches",
+   "setCanCancelContentTouches:",
+   "delaysContentTouches",
+   "setDelaysContentTouches:",
+   "isTracking",
+   "isDragging",
+   "isDecelerating",
+   "touchesBegan:withEvent:",
+   "touchesMoved:withEvent:",
+   "macbox_endDrag",
+   "touchesEnded:withEvent:",
+   "touchesCancelled:withEvent:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIAlertAction": {
+  "super": "NSObject",
+  "i": [
+   "title",
+   "style",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "actionWithTitle:style:handler:"
+  ]
+ },
+ "UIAlertController": {
+  "super": "UIViewController",
+  "i": [
+   "init",
+   "message",
+   "setMessage:",
+   "preferredStyle",
+   "addAction:",
+   "actions",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "alertControllerWithTitle:message:preferredStyle:"
+  ]
+ },
+ "UIApplication": {
+  "super": "UIResponder",
+  "i": [
+   "delegate",
+   "setDelegate:",
+   "init",
+   "applicationState",
+   "run",
+   "applicationWillFinishLaunching:",
+   "applicationDidBecomeActive:",
+   "applicationDidResignActive:",
+   "applicationDidFinishLaunching:",
+   "applicationWillTerminate:",
+   "applicationShouldTerminate:"
+  ],
+  "c": [
+   "sharedApplication"
+  ]
+ },
+ "UIButton": {
+  "super": "UIControl",
+  "i": [
+   "initWithFrame:",
+   "initWithCoder:",
+   "buttonType",
+   "setTitle:forState:",
+   "titleForState:",
+   "setTitleColor:forState:",
+   "titleColorForState:",
+   ".cxx_destruct",
+   "drawRect:"
+  ],
+  "c": [
+   "buttonWithType:"
+  ]
+ },
+ "NSCollectionLayoutDimension": {
+  "super": "NSObject",
+  "i": [
+   "init",
+   "initWithDimension:kind:",
+   "dimension",
+   "isAbsolute",
+   "isEstimated",
+   "isFractionalWidth",
+   "isFractionalHeight",
+   "copyWithZone:"
+  ],
+  "c": [
+   "absoluteDimension:",
+   "estimatedDimension:",
+   "fractionalWidthDimension:",
+   "fractionalHeightDimension:"
+  ]
+ },
+ "NSCollectionLayoutSize": {
+  "super": "NSObject",
+  "i": [
+   "init",
+   "initWithWidthDimension:heightDimension:",
+   "widthDimension",
+   "heightDimension",
+   "copyWithZone:",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "sizeWithWidthDimension:heightDimension:"
+  ]
+ },
+ "NSCollectionLayoutSpacing": {
+  "super": "NSObject",
+  "i": [
+   "init",
+   "initWithSpacing:fixed:",
+   "spacing",
+   "isFixedSpacing",
+   "isFlexibleSpacing",
+   "copyWithZone:"
+  ],
+  "c": [
+   "fixedSpacing:",
+   "flexibleSpacing:"
+  ]
+ },
+ "NSCollectionLayoutEdgeSpacing": {
+  "super": "NSObject",
+  "i": [
+   "init",
+   "initWithLeading:top:trailing:bottom:",
+   "leading",
+   "top",
+   "trailing",
+   "bottom",
+   "copyWithZone:",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "spacingForLeading:top:trailing:bottom:"
+  ]
+ },
+ "UIColor": {
+  "super": "NSObject",
+  "i": [
+   "initWithRed:green:blue:alpha:",
+   "initWithWhite:alpha:",
+   "initWithCGColor:",
+   "dealloc",
+   "CGColor",
+   "getRed:green:blue:alpha:",
+   "getWhite:alpha:",
+   "copyWithZone:",
+   "colorWithAlphaComponent:",
+   "redComponent",
+   "greenComponent",
+   "blueComponent",
+   "alphaComponent",
+   "nsColor",
+   "set",
+   "setFill"
+  ],
+  "c": [
+   "colorWithRed:green:blue:alpha:",
+   "colorWithWhite:alpha:",
+   "colorWithCGColor:",
+   "blackColor",
+   "whiteColor",
+   "clearColor",
+   "redColor",
+   "greenColor",
+   "blueColor"
+  ]
+ },
+ "DarlingUIControlAction": {
+  "super": "NSObject",
+  "i": [
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIControl": {
+  "super": "UIView",
+  "i": [
+   "initWithFrame:",
+   "initWithCoder:",
+   "state",
+   "isEnabled",
+   "setEnabled:",
+   "isSelected",
+   "setSelected:",
+   "isHighlighted",
+   "setHighlighted:",
+   "addTarget:action:forControlEvents:",
+   "removeTarget:action:forControlEvents:",
+   "allTargets",
+   "allControlEvents",
+   "sendActionsForControlEvents:",
+   ".cxx_destruct",
+   "isTracking",
+   "isTouchInside",
+   "beginTrackingWithTouch:withEvent:",
+   "continueTrackingWithTouch:withEvent:",
+   "endTrackingWithTouch:withEvent:",
+   "cancelTrackingWithEvent:",
+   "touchesBegan:withEvent:",
+   "touchesMoved:withEvent:",
+   "touchesEnded:withEvent:",
+   "touchesCancelled:withEvent:"
+  ],
+  "c": []
+ },
+ "UIDevice": {
+  "super": "NSObject",
+  "i": [
+   "name",
+   "systemVersion",
+   "model",
+   "localizedModel",
+   "systemName",
+   "userInterfaceIdiom",
+   "orientation",
+   "isMultitaskingSupported",
+   "isGeneratingDeviceOrientationNotifications",
+   "beginGeneratingDeviceOrientationNotifications",
+   "endGeneratingDeviceOrientationNotifications"
+  ],
+  "c": [
+   "currentDevice"
+  ]
+ },
+ "UIFont": {
+  "super": "NSObject",
+  "i": [
+   "pointSize",
+   "fontName",
+   "ascender",
+   "descender",
+   "nsFont",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "systemFontOfSize:",
+   "boldSystemFontOfSize:",
+   "fontWithName:size:"
+  ]
+ },
+ "UIBitmapImageContextFrame": {
+  "super": "NSObject",
+  "i": [
+   "initWithContext:scale:",
+   "dealloc",
+   "context",
+   "scale"
+  ],
+  "c": []
+ },
+ "UIImage": {
+  "super": "NSObject",
+  "i": [
+   "init",
+   "initWithCGImage:",
+   "initWithCGImage:scale:orientation:",
+   "dealloc",
+   "CGImage",
+   "scale",
+   "imageOrientation",
+   "size",
+   "copyWithZone:"
+  ],
+  "c": [
+   "imageWithCGImage:",
+   "imageWithCGImage:scale:orientation:"
+  ]
+ },
+ "UILabel": {
+  "super": "UIView",
+  "i": [
+   "initWithFrame:",
+   "text",
+   "setText:",
+   "textColor",
+   "setTextColor:",
+   "font",
+   "setFont:",
+   "textAlignment",
+   "setTextAlignment:",
+   "textAttributes",
+   "drawRect:",
+   "sizeThatFits:",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIResponder": {
+  "super": "NSObject",
+  "i": [
+   "nextResponder",
+   "setNextResponder:",
+   "canBecomeFirstResponder",
+   "canResignFirstResponder",
+   "becomeFirstResponder",
+   "isFirstResponder",
+   "resignFirstResponder",
+   "canPerformAction:withSender:",
+   ".cxx_destruct",
+   "touchesBegan:withEvent:",
+   "touchesMoved:withEvent:",
+   "touchesEnded:withEvent:",
+   "touchesCancelled:withEvent:"
+  ],
+  "c": []
+ },
+ "UISceneConfiguration": {
+  "super": "NSObject",
+  "i": [
+   "init",
+   "initWithName:sessionRole:",
+   "name",
+   "role",
+   "copyWithZone:",
+   "sceneClass",
+   "setSceneClass:",
+   "delegateClass",
+   "setDelegateClass:",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "configurationWithName:sessionRole:"
+  ]
+ },
+ "UIScreen": {
+  "super": "NSObject",
+  "i": [
+   "nativeScreen",
+   "bounds",
+   "scale",
+   "nativeBounds",
+   ".cxx_destruct"
+  ],
+  "c": [
+   "mainScreen",
+   "screens"
+  ]
+ },
+ "UIView": {
+  "super": "NSView",
+  "i": [
+   "initWithFrame:",
+   "initWithCoder:",
+   "center",
+   "setCenter:",
+   "transform",
+   "setTransform:",
+   "alpha",
+   "setAlpha:",
+   "tag",
+   "setTag:",
+   "clipsToBounds",
+   "setClipsToBounds:",
+   "isFlipped",
+   "setBackgroundColor:",
+   "backgroundColor",
+   "uiWindow",
+   "setWindow:",
+   "attachToWindow:",
+   "addSubview:",
+   "isDescendantOfView:",
+   "layoutSubviews",
+   "setNeedsLayout",
+   "layoutIfNeeded",
+   "drawRect:",
+   ".cxx_destruct",
+   "isUserInteractionEnabled",
+   "setUserInteractionEnabled:",
+   "isMultipleTouchEnabled",
+   "setMultipleTouchEnabled:",
+   "pointInside:withEvent:",
+   "hitTest:withEvent:",
+   "touchesBegan:withEvent:",
+   "touchesMoved:withEvent:",
+   "touchesEnded:withEvent:",
+   "touchesCancelled:withEvent:",
+   "acceptsFirstMouse:",
+   "mouseDown:",
+   "scrollWheel:"
+  ],
+  "c": []
+ },
+ "UIViewController": {
+  "super": "UIResponder",
+  "i": [
+   "view",
+   "loadView",
+   "viewDidLoad",
+   "viewWillAppear",
+   "viewDidAppear",
+   "title",
+   "setTitle:",
+   ".cxx_destruct",
+   "initWithNibName:bundle:",
+   "nibName",
+   "nibBundle",
+   "storyboard",
+   "isViewLoaded",
+   "setView:"
+  ],
+  "c": [
+   "load"
+  ]
+ },
+ "UIWindow": {
+  "super": "UIView",
+  "i": [
+   "initWithFrame:",
+   "dealloc",
+   "windowScene",
+   "setWindowScene:",
+   "isKeyWindow",
+   "rootViewController",
+   "setRootViewController:",
+   "makeKeyAndVisible",
+   "makeKeyWindow",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "UIWindowScene": {
+  "super": "NSObject",
+  "i": [
+   "init",
+   "windows",
+   "keyWindow",
+   ".cxx_destruct"
+  ],
+  "c": []
+ },
+ "MacboxLaunchActivation": {
+  "super": "NSObject",
+  "i": [],
+  "c": [
+   "load",
+   "launched:",
+   "activateIfNeeded"
+  ]
+ },
+ "NSBundle": {
+  "super": null,
+  "i": [
+   "loadNibNamed:owner:options:"
+  ],
+  "c": []
+ },
+ "NSScreen": {
+  "super": null,
+  "i": [
+   "backingScaleFactor"
+  ],
+  "c": []
+ },
+ "NSView": {
+  "super": null,
+  "i": [
+   "alphaValue",
+   "setAlphaValue:"
+  ],
+  "c": []
+ }
+}

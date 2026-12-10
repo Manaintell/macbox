@@ -1,0 +1,13 @@
+{
+  "name": "macbox-e2b-uikit-template",
+  "private": true,
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "verify": "node verify.mjs"
+  },
+  "dependencies": {
+    "e2b": "^2.67.1"
+  }
+}
