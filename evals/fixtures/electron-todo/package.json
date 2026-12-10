@@ -1,0 +1,19 @@
+{
+  "name": "eval-todo",
+  "version": "1.0.0",
+  "description": "macbox eval: a tiny Electron todo list",
+  "author": "macbox evals",
+  "license": "MIT",
+  "main": "main.js",
+  "build": {
+    "appId": "dev.macbox.evaltodo",
+    "productName": "EvalTodo",
+    "directories": { "output": "dist" },
+    "linux": { "target": "dir" },
+    "mac": { "target": "zip", "identity": null }
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  }
+}

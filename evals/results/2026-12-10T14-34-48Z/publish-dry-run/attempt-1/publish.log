@@ -1,0 +1,28 @@
+2026-12-10T14:38:44.252968Z  INFO UILaunchScreen is an empty dictionary (accepted by iOS 14+; App Store validation of an empty dict is unverified) code=launch-screen-empty severity=Info
+2026-12-10T14:38:44.253086Z  INFO Info.plist has no CFBundleIconName; apps built with the iOS 11+ SDK must supply icons in an asset catalog (ITMS-90713) code=icon-name-missing severity=Error
+2026-12-10T14:38:44.253095Z  INFO the app has no Assets.car (compiled asset catalog with the app icon) code=assets-car-missing severity=Error
+2026-12-10T14:38:44.253101Z  INFO ITSAppUsesNonExemptEncryption is not set: App Store Connect will ask the export-compliance questions for every build, and TestFlight distribution waits until they are answered code=export-compliance severity=Warning
+2026-12-10T14:38:44.253109Z  INFO Info.plist is missing keys Xcode adds (DTCompiler, DTPlatformBuild, DTPlatformName, DTPlatformVersion, DTSDKBuild, DTSDKName, DTXcode, DTXcodeBuild); App Store Connect may reject the build with "Unsupported SDK or Xcode version" (ITMS-90534) code=xcode-stamps-missing severity=Warning
+2026-12-10T14:38:44.253120Z  INFO BuildMachineOSBuild is absent (there is no truthful value on Linux; acceptance without it is unverified) code=build-machine-os severity=Info
+2026-12-10T14:38:45.429391Z  INFO packaged App Store ipa ipa=/home/user/pub/EvalApp.ipa
+2026-12-10T14:38:45.454806Z  INFO ipa: UILaunchScreen is an empty dictionary (accepted by iOS 14+; App Store validation of an empty dict is unverified) code=launch-screen-empty severity=Info
+2026-12-10T14:38:45.454852Z  INFO ipa: BuildMachineOSBuild is absent (there is no truthful value on Linux; acceptance without it is unverified) code=build-machine-os severity=Info
+macbox publish (dry run)
+xcode: 26.1 (17B55), SDK iphoneos26.1 (23B77)
+preflight of the .app (before packaging): 2 error(s), 2 warning(s), 2 info
+  error[icon-name-missing]: Info.plist has no CFBundleIconName; apps built with the iOS 11+ SDK must supply icons in an asset catalog (ITMS-90713)
+      fix: package with an icon (macbox publish --icon icon-1024.png) or a precompiled Assets.car
+  error[assets-car-missing]: the app has no Assets.car (compiled asset catalog with the app icon)
+      fix: package with an icon (generates Assets.car) or supply one compiled by actool
+  warning[export-compliance]: ITSAppUsesNonExemptEncryption is not set: App Store Connect will ask the export-compliance questions for every build, and TestFlight distribution waits until they are answered
+      fix: set ITSAppUsesNonExemptEncryption = NO if the app uses no or only exempt encryption
+  warning[xcode-stamps-missing]: Info.plist is missing keys Xcode adds (DTCompiler, DTPlatformBuild, DTPlatformName, DTPlatformVersion, DTSDKBuild, DTSDKName, DTXcode, DTXcodeBuild); App Store Connect may reject the build with "Unsupported SDK or Xcode version" (ITMS-90534)
+      fix: package with macbox publish, which stamps them from your Xcode.xip
+  info[launch-screen-empty]: UILaunchScreen is an empty dictionary (accepted by iOS 14+; App Store validation of an empty dict is unverified)
+  info[build-machine-os]: BuildMachineOSBuild is absent (there is no truthful value on Linux; acceptance without it is unverified)
+preflight of the signed .ipa: 0 error(s), 0 warning(s), 2 info
+  info[launch-screen-empty]: UILaunchScreen is an empty dictionary (accepted by iOS 14+; App Store validation of an empty dict is unverified)
+  info[build-machine-os]: BuildMachineOSBuild is absent (there is no truthful value on Linux; acceptance without it is unverified)
+ipa: /home/user/pub/EvalApp.ipa
+bundle id: dev.macbox.evalapp  version 1.0.0 (1)
+upload: skipped (dry run)

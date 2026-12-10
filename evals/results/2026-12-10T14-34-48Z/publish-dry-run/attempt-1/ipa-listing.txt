@@ -1,0 +1,15 @@
+Archive:  EvalApp.ipa
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  1980-01-01 00:00   Payload/
+        0  1980-01-01 00:00   Payload/EvalApp.app/
+     2768  1980-01-01 00:00   Payload/EvalApp.app/AppIcon60x60@2x.png
+     3627  1980-01-01 00:00   Payload/EvalApp.app/AppIcon76x76@2x~ipad.png
+    41496  1980-01-01 00:00   Payload/EvalApp.app/Assets.car
+    47264  1980-01-01 00:00   Payload/EvalApp.app/EvalApp
+     2565  1980-01-01 00:00   Payload/EvalApp.app/Info.plist
+        0  1980-01-01 00:00   Payload/EvalApp.app/_CodeSignature/
+     2704  1980-01-01 00:00   Payload/EvalApp.app/_CodeSignature/CodeResources
+     1143  1980-01-01 00:00   Payload/EvalApp.app/embedded.mobileprovision
+---------                     -------
+   101567                     10 files

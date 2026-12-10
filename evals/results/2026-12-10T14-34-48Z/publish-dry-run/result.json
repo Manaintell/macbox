@@ -1,0 +1,170 @@
+{
+  "scenario": "publish-dry-run",
+  "description": "`macbox publish --dry-run` on a synthetic .app (real arm64 iOS Mach-O, self-signed p12, synthetic profile): an .ipa with Payload/<App>.app/Assets.car is written, rcodesign signs it, and the app and ipa preflights run.",
+  "attempt": 1,
+  "status": "pass",
+  "passed": true,
+  "assertions": [
+    {
+      "name": "arm64 iOS Mach-O linked on Linux",
+      "passed": true,
+      "expected": "Mach-O 64-bit arm64 executable",
+      "actual": "EvalApp: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>"
+    },
+    {
+      "name": "fixtures prepared (bundle, icon, p12, profile)",
+      "passed": true,
+      "expected": 0,
+      "actual": "w-r--r--  1 user user      227 Dec 10 14:38 libSystem.tbd\n-rw-r--r--  1 user user      114 Dec 10 14:38 main.c\n-rw-r--r--  1 user user      528 Dec 10 14:38 main.o\n-rw-r--r--  1 user user     1128 Dec 10 14:38 profile.plist\n-rwxr-xr-x  1 user user 29775664 Dec 10 14:38 rcodesign\n-rw-r--r--  1 user user 10704555 Dec 10 14:38 rcs.tgz\n-rw-r--r--  1 user user      267 Dec 10 14:38 xcode-identity.json\n"
+    },
+    {
+      "name": "macbox publish --dry-run exits 0",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "name": "the .app preflight ran and reported",
+      "passed": true,
+      "expected": "preflight of the .app (before packaging): ...",
+      "actual": "preflight of the .app (before packaging): 2 error(s), 2 warning(s), 2 info"
+    },
+    {
+      "name": "packaging was reached (\"packaged App Store ipa\")",
+      "passed": true,
+      "expected": "packaged App Store ipa",
+      "actual": null
+    },
+    {
+      "name": "report says upload skipped (dry run)",
+      "passed": true,
+      "expected": "upload: skipped (dry run)",
+      "actual": null
+    },
+    {
+      "name": "no network / App Store Connect key was needed",
+      "passed": true,
+      "expected": "no ASC key error",
+      "actual": null
+    },
+    {
+      "name": "EvalApp.ipa was written",
+      "passed": true,
+      "expected": "zip",
+      "actual": "zip"
+    },
+    {
+      "name": "ipa has Payload/EvalApp.app/Assets.car",
+      "passed": true,
+      "expected": "Payload/EvalApp.app/Assets.car",
+      "actual": null
+    },
+    {
+      "name": "ipa has embedded.mobileprovision",
+      "passed": true,
+      "expected": "embedded.mobileprovision",
+      "actual": null
+    },
+    {
+      "name": "ipa has _CodeSignature/CodeResources (rcodesign signed the bundle)",
+      "passed": true,
+      "expected": "_CodeSignature/CodeResources",
+      "actual": null
+    },
+    {
+      "name": "Info.plist got CFBundleIconName",
+      "passed": true,
+      "expected": "AppIcon (any)",
+      "actual": "AppIcon"
+    },
+    {
+      "name": "Info.plist stamped with DT* keys from the Xcode identity",
+      "passed": true,
+      "expected": "DTXcode=2610 DTSDKName=iphoneos26.1",
+      "actual": {
+        "dtx": "2610",
+        "sdk": "iphoneos26.1"
+      }
+    },
+    {
+      "name": "ITSAppUsesNonExemptEncryption=false set",
+      "passed": true,
+      "expected": "False",
+      "actual": "False"
+    },
+    {
+      "name": "the executable carries a CMS signature",
+      "passed": true,
+      "expected": "cms present",
+      "actual": "- slot: Entitlements (5)\n        - slot: DER Entitlements (7)\n        - slot: CMS Signature (65536)\n          identifier: dev.macbox.evalapp\n          - 'Entitlements (5): 541a403251dba84e1580df009fd559bd9fde746314549ebf3682c59c34d93854'\n          - 'DER Entitlements (7): 8fd9d92e46384fab03344ab5b7903af2df8d314afea7b4313ee0f772eb696bb6'\n        entitlements_plist:\n        - '  <key>application-ide"
+    },
+    {
+      "name": "the signed .ipa preflight ran with 0 errors",
+      "passed": true,
+      "expected": "preflight of the signed .ipa: 0 error(s)",
+      "actual": "preflight of the signed .ipa: 0 error(s), 0 warning(s)"
+    }
+  ],
+  "timings_ms": {
+    "total": 9051,
+    "rcodesign_install": 4422,
+    "publish_dry_run": 1557
+  },
+  "rss_mb": 459,
+  "top_rss": [
+    {
+      "comm": "mldr",
+      "rss_mb": 71
+    },
+    {
+      "comm": "darlingserver",
+      "rss_mb": 27
+    },
+    {
+      "comm": "envd",
+      "rss_mb": 26
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 24
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 13
+    },
+    {
+      "comm": "systemd",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 10
+    }
+  ],
+  "notes": [
+    "rcodesign: apple-codesign 0.29.0",
+    "macbox publish --dry-run exit 0",
+    "preflight of the .app (before packaging): 2 error(s), 2 warning(s), 2 info: error[icon-name-missing]: Info.plist has no CFBundleIconName; apps built with the iOS 11+ SDK must supply icons in an asset catalog (ITMS-90713) | error[assets-car-missing]: the app has no Assets.car (compiled asset catalog with the app icon) | warning[export-compliance]: ITSAppUsesNonExemptEncryption is not set: App Store Connect will ask the export-compliance questions for every build, and TestFlight distribution waits until they are answered | warning[xcode-stamps-missing]: Info.plist is missing keys Xcode adds (DTCompiler, DTPlatformBuild, DTPlatformName, DTPlatformVersion, DTSDKBuild, DTSDKName, DTXcode, DTXcodeBuild); App Store Connect may reject the build with \"Unsupported SDK or Xcode version\" (ITMS-90534) (the .app errors are the icon/Assets.car that packaging then adds from --icon)",
+    "preflight of the signed .ipa: 0 error(s), 0 warning(s); the self-signed (non-Apple) certificate was not flagged by the offline preflight"
+  ],
+  "skip_reason": null,
+  "error": null,
+  "artifacts": [
+    "evals/results/2026-12-10T14-34-48Z/publish-dry-run/attempt-1/publish.log",
+    "evals/results/2026-12-10T14-34-48Z/publish-dry-run/attempt-1/ipa-listing.txt"
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "pass",
+      "failing": [],
+      "error": null
+    }
+  ],
+  "duration_ms": 9051,
+  "key": "exit 0; preflight of the signed .ipa: 0 error(s), 0 warning(s); Assets.car yes"
+}

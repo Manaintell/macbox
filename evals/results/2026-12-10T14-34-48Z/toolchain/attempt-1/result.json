@@ -1,0 +1,75 @@
+{
+  "scenario": "toolchain",
+  "description": "runtime/tests/darwin-bins/run_tests.sh: mac-cc builds C/ObjC/AppKit test programs on Linux, they run under Darling, 9/9 checks pass.",
+  "attempt": 1,
+  "status": "pass",
+  "passed": true,
+  "assertions": [
+    {
+      "name": "run_tests.sh exit status 0",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "name": "9 of 9 checks pass",
+      "passed": true,
+      "expected": "pass=9 fail=0",
+      "actual": "pass=9 fail=0 skip=0"
+    },
+    {
+      "name": "no skipped checks",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    }
+  ],
+  "timings_ms": {
+    "total": 12309,
+    "run_tests": 10897
+  },
+  "rss_mb": 412,
+  "top_rss": [
+    {
+      "comm": "mldr",
+      "rss_mb": 71
+    },
+    {
+      "comm": "darlingserver",
+      "rss_mb": 27
+    },
+    {
+      "comm": "envd",
+      "rss_mb": 25
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 24
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 13
+    },
+    {
+      "comm": "systemd",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 10
+    }
+  ],
+  "notes": [
+    "summary: PASS toolchain:build_version; PASS toolchain:marker_dead_strip; PASS toolchain:two_step_objc; PASS toolchain:load_commands; PASS toolchain:bundle_plist; PASS hello (190ms); PASS files (109ms); PASS objc_foundation (346ms); PASS appkit_window (7832ms)"
+  ],
+  "skip_reason": null,
+  "error": null,
+  "artifacts": [
+    "evals/results/2026-12-10T14-34-48Z/toolchain/attempt-1/run_tests.log",
+    "evals/results/2026-12-10T14-34-48Z/toolchain/attempt-1/appkit_window.png"
+  ]
+}

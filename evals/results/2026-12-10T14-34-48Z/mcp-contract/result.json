@@ -1,0 +1,284 @@
+{
+  "scenario": "mcp-contract",
+  "description": "macbox mcp (darling backend): tools/list matches the committed #[tool] set; unsupported op, invalid args, unknown tool -> isError/JSON-RPC error with hint; server keeps answering.",
+  "attempt": 1,
+  "status": "pass",
+  "passed": true,
+  "assertions": [
+    {
+      "name": "MCP session ran and produced a transcript",
+      "passed": true,
+      "expected": "transcript",
+      "actual": "transcript"
+    },
+    {
+      "name": "initialize returns serverInfo.name \"macbox\"",
+      "passed": true,
+      "expected": "macbox",
+      "actual": "macbox"
+    },
+    {
+      "name": "initialize advertises the tools capability",
+      "passed": true,
+      "expected": "capabilities.tools",
+      "actual": {
+        "tools": {}
+      }
+    },
+    {
+      "name": "tools/list contains every #[tool] in server.rs at the pinned commit",
+      "passed": true,
+      "expected": [
+        "build",
+        "doctor",
+        "boot",
+        "status",
+        "shutdown",
+        "install",
+        "launch",
+        "terminate",
+        "screenshot",
+        "ui_tree",
+        "logs",
+        "tap",
+        "tap_element",
+        "swipe",
+        "type_text",
+        "press_button",
+        "observe",
+        "act",
+        "wait_for"
+      ],
+      "actual": {
+        "names": [
+          "act",
+          "boot",
+          "build",
+          "doctor",
+          "install",
+          "launch",
+          "logs",
+          "observe",
+          "press_button",
+          "screenshot",
+          "shutdown",
+          "status",
+          "swipe",
+          "tap",
+          "tap_element",
+          "terminate",
+          "type_text",
+          "ui_tree",
+          "wait_for"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "tools/list has no tools beyond server.rs",
+      "passed": true,
+      "expected": [],
+      "actual": []
+    },
+    {
+      "name": "tool count equals #[tool] count (19)",
+      "passed": true,
+      "expected": 19,
+      "actual": 19
+    },
+    {
+      "name": "every tool has a description (>= 20 chars)",
+      "passed": true,
+      "expected": [],
+      "actual": []
+    },
+    {
+      "name": "every tool has an object inputSchema",
+      "passed": true,
+      "expected": [],
+      "actual": []
+    },
+    {
+      "name": "tap schema requires x and y",
+      "passed": true,
+      "expected": [
+        "x",
+        "y"
+      ],
+      "actual": [
+        "x",
+        "y"
+      ]
+    },
+    {
+      "name": "unsupported: tools/call result has isError=true (not a JSON-RPC failure or crash)",
+      "passed": true,
+      "expected": true,
+      "actual": {
+        "is_error": true,
+        "transport_error": null
+      }
+    },
+    {
+      "name": "unsupported: message carries a \"Hint:\" line",
+      "passed": true,
+      "expected": "Hint: ...",
+      "actual": "ui_tree failed: unsupported by backend 'darling': ui_tree: no accessibility bridge from Darling's AppKit to the host is known (no AT-SPI export, and macOS AX APIs are not wired up); use screenshot + tap by pixel\nHint: this needs WebDriverAgent, which this backend does not have (on vphone set `wda_po"
+    },
+    {
+      "name": "unsupported: message mentions unsupported|cannot|not support",
+      "passed": true,
+      "expected": "unsupported|cannot|not support",
+      "actual": "ui_tree failed: unsupported by backend 'darling': ui_tree: no accessibility bridge from Darling's AppKit to the host is known (no AT-SPI export, and macOS AX APIs are not wired up); use screenshot + tap by pixel\nHint: this needs WebDriverAgent, which this backend does not have (on vphone set `wda_po"
+    },
+    {
+      "name": "bad_coord: tools/call result has isError=true (not a JSON-RPC failure or crash)",
+      "passed": true,
+      "expected": true,
+      "actual": {
+        "is_error": true,
+        "transport_error": null
+      }
+    },
+    {
+      "name": "bad_coord: message carries a \"Hint:\" line",
+      "passed": true,
+      "expected": "Hint: ...",
+      "actual": "tap failed: configuration error: x must be a finite, non-negative number of device points (got -5)\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+    },
+    {
+      "name": "bad_coord: message mentions x",
+      "passed": true,
+      "expected": "x",
+      "actual": "tap failed: configuration error: x must be a finite, non-negative number of device points (got -5)\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+    },
+    {
+      "name": "missing_path: tools/call result has isError=true (not a JSON-RPC failure or crash)",
+      "passed": true,
+      "expected": true,
+      "actual": {
+        "is_error": true,
+        "transport_error": null
+      }
+    },
+    {
+      "name": "missing_path: message carries a \"Hint:\" line",
+      "passed": true,
+      "expected": "Hint: ...",
+      "actual": "install failed: not found: /nonexistent/Nope.app does not exist\nHint: check that the path / bundle id / element exists (paths are on the machine running macbox)."
+    },
+    {
+      "name": "missing_path: message mentions does not exist",
+      "passed": true,
+      "expected": "does not exist",
+      "actual": "install failed: not found: /nonexistent/Nope.app does not exist\nHint: check that the path / bundle id / element exists (paths are on the machine running macbox)."
+    },
+    {
+      "name": "empty_bundle: tools/call result has isError=true (not a JSON-RPC failure or crash)",
+      "passed": true,
+      "expected": true,
+      "actual": {
+        "is_error": true,
+        "transport_error": null
+      }
+    },
+    {
+      "name": "empty_bundle: message carries a \"Hint:\" line",
+      "passed": true,
+      "expected": "Hint: ...",
+      "actual": "launch failed: configuration error: `bundle_id` must not be empty\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+    },
+    {
+      "name": "empty_bundle: message mentions bundle_id",
+      "passed": true,
+      "expected": "bundle_id",
+      "actual": "launch failed: configuration error: `bundle_id` must not be empty\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+    },
+    {
+      "name": "unknown tool: JSON-RPC error response (server did not crash)",
+      "passed": true,
+      "expected": "error object",
+      "actual": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "error": {
+          "code": -32602,
+          "message": "tool not found"
+        }
+      }
+    },
+    {
+      "name": "status still answers after the error cases",
+      "passed": true,
+      "expected": "non-error text",
+      "actual": {
+        "error": null,
+        "is_error": false,
+        "text": "{\n  \"backend\": \"darling\",\n  \"platform\": \"macos\",\n  \"ready\": false,\n  \"detail\": \"not booted; prefix /home/user/.darling; session /tmp/eval-mcp-contract-state\"\n}"
+      }
+    },
+    {
+      "name": "server exits 0 when stdin closes",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    }
+  ],
+  "timings_ms": {
+    "total": 2639,
+    "mcp_session_contract": 718,
+    "tools_list_ms": 2
+  },
+  "rss_mb": 408,
+  "top_rss": [
+    {
+      "comm": "mldr",
+      "rss_mb": 71
+    },
+    {
+      "comm": "darlingserver",
+      "rss_mb": 26
+    },
+    {
+      "comm": "envd",
+      "rss_mb": 25
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 24
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 13
+    },
+    {
+      "comm": "systemd",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 12
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 10
+    }
+  ],
+  "notes": [],
+  "skip_reason": null,
+  "error": null,
+  "artifacts": [
+    "evals/results/2026-12-10T14-34-48Z/mcp-contract/attempt-1/mcp-contract-transcript.json",
+    "evals/results/2026-12-10T14-34-48Z/mcp-contract/attempt-1/mcp-contract-server-stderr.log"
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "pass",
+      "failing": [],
+      "error": null
+    }
+  ],
+  "duration_ms": 2639,
+  "key": "tools: 19"
+}

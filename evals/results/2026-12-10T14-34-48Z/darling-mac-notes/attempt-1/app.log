@@ -1,0 +1,15 @@
+MACBOX_PID_5466_0=85
+Validation layer requested but not available. Ignoring...
+Failed to create /Users for shader cache (Permission denied)---disabling.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+Fontconfig error: No writable cache directories
+Fontconfig error: No writable cache directories
+Failed to create /Users for shader cache (Permission denied)---disabling.
+2026-12-10 14:36:19.259 NotesApp[85:3e9] convertFont:toHaveTrait: failed, San Francisco 2
+2026-12-10 14:36:19.263 NotesApp[85:3e9] convertFont:toHaveTrait: failed, San Francisco 2
+window shown
+2026-12-10 14:36:19.399 NotesApp[85:3e9] MapNotify
+2026-12-10 14:36:19.401 NotesApp[85:3e9] VisibilityNotify
+2026-12-10 14:36:22.979 NotesApp[85:3e9] EnterNotify
+ADD Buy milk

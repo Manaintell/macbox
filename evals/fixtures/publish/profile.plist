@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>AppIDName</key><string>EvalApp</string>
+<key>ApplicationIdentifierPrefix</key><array><string>EVALTEAM01</string></array>
+<key>CreationDate</key><date>2026-01-01T00:00:00Z</date>
+<key>Platform</key><array><string>iOS</string></array>
+<key>Entitlements</key><dict>
+<key>application-identifier</key><string>EVALTEAM01.dev.macbox.evalapp</string>
+<key>com.apple.developer.team-identifier</key><string>EVALTEAM01</string>
+<key>get-task-allow</key><false/>
+<key>beta-reports-active</key><true/>
+<key>keychain-access-groups</key><array><string>EVALTEAM01.*</string></array>
+</dict>
+<key>ExpirationDate</key><date>2030-01-01T00:00:00Z</date>
+<key>Name</key><string>EvalApp App Store (synthetic, not from Apple)</string>
+<key>TeamIdentifier</key><array><string>EVALTEAM01</string></array>
+<key>TeamName</key><string>macbox evals</string>
+<key>UUID</key><string>00000000-0000-4000-8000-0000000e7a11</string>
+<key>Version</key><integer>1</integer>
+</dict></plist>

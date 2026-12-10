@@ -1,0 +1,213 @@
+{
+  "scenario": "darling-mac-notes",
+  "description": "examples/darling-notes: compile NotesApp.m on Linux, bundle, and add 3 notes through `macbox --backend darling` boot/install/launch/screenshot/tap/type; assert via the app stdout (ADD lines) and pixel change.",
+  "attempt": 1,
+  "status": "known_issue",
+  "passed": false,
+  "assertions": [
+    {
+      "name": "mac-cc compiles NotesApp.m on Linux",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "name": "output is a Mach-O x86_64 executable",
+      "passed": true,
+      "expected": "Mach-O 64-bit x86_64 executable",
+      "actual": "NotesApp: Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>"
+    },
+    {
+      "name": "mac-bundle makes NotesApp.app",
+      "passed": true,
+      "expected": "Contents/Info.plist + Contents/MacOS/NotesApp",
+      "actual": "NotesApp.app\nNotesApp.app/Contents/Info.plist\nNotesApp.app/Contents/MacOS/NotesApp"
+    },
+    {
+      "name": "macbox boot exits 0",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "name": "macbox install exits 0",
+      "passed": true,
+      "expected": 0,
+      "actual": {
+        "code": 0,
+        "out": "{\n  \"action\": \"install\",\n  \"backend\": \"darling\",\n  \"ok\": true,\n  \"path\": \"/home/user/notes/NotesApp.app\"\n}\n"
+      }
+    },
+    {
+      "name": "macbox launch exits 0",
+      "passed": true,
+      "expected": 0,
+      "actual": {
+        "code": 0,
+        "out": "{\n  \"action\": \"launch\",\n  \"backend\": \"darling\",\n  \"bundle_id\": \"dev.macbox.notes\",\n  \"ok\": true\n}\n"
+      }
+    },
+    {
+      "name": "status lists the app as running",
+      "passed": true,
+      "expected": "running includes dev.macbox.notes",
+      "actual": {
+        "backend": "darling",
+        "detail": "display :90 (Xvfb pid 5448, detached); darling warm; prefix /home/user/.darling; session /tmp/eval-darling-notes-state; running: [dev.macbox.notes]",
+        "platform": "macos",
+        "ready": true
+      }
+    },
+    {
+      "name": "the \"macbox Notes\" window appears on the macbox display",
+      "passed": true,
+      "expected": "window",
+      "actual": {
+        "wid": "2097156",
+        "x": 80,
+        "y": 278,
+        "w": 560,
+        "h": 442,
+        "waited_ms": 0
+      }
+    },
+    {
+      "name": "macbox screenshot writes a PNG",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "name": "launched screenshot is not blank (> 10 colours)",
+      "passed": true,
+      "expected": "> 10",
+      "actual": 430
+    },
+    {
+      "name": "app printed \"window shown\"",
+      "passed": true,
+      "expected": "window shown",
+      "actual": "MACBOX_PID_5466_0=85\nValidation layer requested but not available. Ignoring...\nFailed to create /Users for shader cache (Permission denied)---disabling.\nlibEGL warning: DRI3 error: Could not get DRI3 "
+    },
+    {
+      "name": "macbox logs returns the app output",
+      "passed": true,
+      "expected": "lines from NotesApp",
+      "actual": "{\n  \"lines\": [\n    {\n      \"message\": \"MACBOX_PID_5466_0=85\",\n      \"process\": \"NotesApp\"\n    },\n    {\n      \"message\": \"Validation layer requested but not available. Ignoring...\",\n      \"process\": \"NotesApp\"\n    },\n    {\n      \"message\": \"Failed to create /Users for shader cache (Permission denied)"
+    },
+    {
+      "name": "first note added (ADD \"Buy milk\")",
+      "passed": true,
+      "expected": "Buy milk",
+      "actual": "Buy milk"
+    },
+    {
+      "name": "all 3 notes added, in order",
+      "passed": false,
+      "expected": [
+        "Buy milk",
+        "Walk the dog",
+        "Ship macbox"
+      ],
+      "actual": [
+        "Buy milk"
+      ],
+      "known_issue": "examples/darling-notes/README.md: only the first note is added; the text field does not regain keyboard focus after the button click (Darling AppKit focus bug, being fixed)"
+    },
+    {
+      "name": "screen changed after adding notes (> 500 px)",
+      "passed": true,
+      "expected": "> 500",
+      "actual": 706
+    },
+    {
+      "name": "screen changed between note 1 and note 3 (> 200 px)",
+      "passed": false,
+      "expected": "> 200",
+      "actual": 8,
+      "known_issue": "examples/darling-notes/README.md: only the first note is added; the text field does not regain keyboard focus after the button click (Darling AppKit focus bug, being fixed)"
+    },
+    {
+      "name": "macbox terminate exits 0",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "name": "macbox shutdown exits 0",
+      "passed": true,
+      "expected": 0,
+      "actual": 0
+    }
+  ],
+  "timings_ms": {
+    "total": 21193,
+    "compile": 403,
+    "boot": 577,
+    "install": 307,
+    "launch": 437,
+    "window_wait": 643,
+    "add_note_1": 3261,
+    "add_note_2": 3304,
+    "add_note_3": 3271
+  },
+  "rss_mb": 492,
+  "top_rss": [
+    {
+      "comm": "mldr",
+      "rss_mb": 212
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 71
+    },
+    {
+      "comm": "Xvfb",
+      "rss_mb": 64
+    },
+    {
+      "comm": "darlingserver",
+      "rss_mb": 27
+    },
+    {
+      "comm": "envd",
+      "rss_mb": 24
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 24
+    },
+    {
+      "comm": "mldr",
+      "rss_mb": 13
+    },
+    {
+      "comm": "systemd",
+      "rss_mb": 12
+    }
+  ],
+  "notes": [],
+  "skip_reason": null,
+  "error": null,
+  "artifacts": [
+    "evals/results/2026-12-10T14-34-48Z/darling-mac-notes/attempt-1/01-launched.png",
+    "evals/results/2026-12-10T14-34-48Z/darling-mac-notes/attempt-1/02-after-add-1.png",
+    "evals/results/2026-12-10T14-34-48Z/darling-mac-notes/attempt-1/03-after-add-2.png",
+    "evals/results/2026-12-10T14-34-48Z/darling-mac-notes/attempt-1/04-after-add-3.png",
+    "evals/results/2026-12-10T14-34-48Z/darling-mac-notes/attempt-1/app.log",
+    "evals/results/2026-12-10T14-34-48Z/darling-mac-notes/attempt-1/macbox-logs.json"
+  ],
+  "attempts": [
+    {
+      "attempt": 1,
+      "status": "known_issue",
+      "failing": [
+        "all 3 notes added, in order",
+        "screen changed between note 1 and note 3 (> 200 px)"
+      ],
+      "error": null
+    }
+  ],
+  "duration_ms": 21193,
+  "key": "ADD lines: [\"Buy milk\"]"
+}

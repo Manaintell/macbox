@@ -1,0 +1,64 @@
+{
+  "lines": [
+    {
+      "message": "MACBOX_PID_5466_0=85",
+      "process": "NotesApp"
+    },
+    {
+      "message": "Validation layer requested but not available. Ignoring...",
+      "process": "NotesApp"
+    },
+    {
+      "message": "Failed to create /Users for shader cache (Permission denied)---disabling.",
+      "process": "NotesApp"
+    },
+    {
+      "message": "libEGL warning: DRI3 error: Could not get DRI3 device",
+      "process": "NotesApp"
+    },
+    {
+      "message": "libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering",
+      "process": "NotesApp"
+    },
+    {
+      "message": "Fontconfig error: No writable cache directories",
+      "process": "NotesApp"
+    },
+    {
+      "message": "Fontconfig error: No writable cache directories",
+      "process": "NotesApp"
+    },
+    {
+      "message": "Failed to create /Users for shader cache (Permission denied)---disabling.",
+      "process": "NotesApp"
+    },
+    {
+      "message": "2026-12-10 14:36:19.259 NotesApp[85:3e9] convertFont:toHaveTrait: failed, San Francisco 2",
+      "process": "NotesApp"
+    },
+    {
+      "message": "2026-12-10 14:36:19.263 NotesApp[85:3e9] convertFont:toHaveTrait: failed, San Francisco 2",
+      "process": "NotesApp"
+    },
+    {
+      "message": "window shown",
+      "process": "NotesApp"
+    },
+    {
+      "message": "2026-12-10 14:36:19.399 NotesApp[85:3e9] MapNotify",
+      "process": "NotesApp"
+    },
+    {
+      "message": "2026-12-10 14:36:19.401 NotesApp[85:3e9] VisibilityNotify",
+      "process": "NotesApp"
+    },
+    {
+      "message": "2026-12-10 14:36:22.979 NotesApp[85:3e9] EnterNotify",
+      "process": "NotesApp"
+    },
+    {
+      "message": "ADD Buy milk",
+      "process": "NotesApp"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+uikit compile: 23 files, 6236 ms, fail=0
+uikit link: 38 ms
+/home/user/uikout/fw/UIKit.framework/Versions/A/UIKit: Mach-O 64-bit x86_64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
+-rwxr-xr-x 1 user user 123480 Dec 10 14:40 /home/user/uikout/fw/UIKit.framework/Versions/A/UIKit
+/home/user/uikout/uikit_tap: Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>

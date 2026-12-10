@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+  <title>EvalTodo</title>
+  <style>
+    body { font: 18px sans-serif; margin: 32px; background: #f4f6fb; color: #1d2433; }
+    h1 { font-size: 26px; margin: 0 0 16px; }
+    .row { display: flex; gap: 8px; }
+    input { flex: 0 0 360px; font-size: 18px; padding: 8px; }
+    button { font-size: 18px; padding: 8px 18px; background: #2f6fed; color: #fff; border: 0; border-radius: 6px; }
+    #count { font-weight: bold; margin: 16px 0 8px; }
+    li { padding: 6px 0; }
+  </style>
+</head>
+<body>
+  <h1>Todo</h1>
+  <div class="row">
+    <input id="new" type="text" aria-label="New todo" placeholder="What needs doing?">
+    <button id="add" type="button">Add</button>
+  </div>
+  <p id="count" role="status">Items: 0</p>
+  <ul id="list" aria-label="Todo items"></ul>
+  <script>
+    const input = document.getElementById('new')
+    const list = document.getElementById('list')
+    const count = document.getElementById('count')
+    function add() {
+      const text = input.value.trim()
+      if (!text) return
+      const li = document.createElement('li')
+      li.textContent = text
+      list.appendChild(li)
+      count.textContent = 'Items: ' + list.children.length
+      console.log('ADD ' + text)
+      input.value = ''
+      input.focus()
+    }
+    document.getElementById('add').addEventListener('click', add)
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') add() })
+  </script>
+</body>
+</html>

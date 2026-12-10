@@ -1,0 +1,723 @@
+
+$ rm -rf /home/user/macbox && mkdir -p /home/user/macbox && tar -xzf /home/user/src.tar.gz -C /home/user/macbox && ls /home/user/macbox
+Cargo.lock
+Cargo.toml
+README.md
+crates
+deny.toml
+docker
+docs
+examples
+hosts
+research
+runtime
+scripts
+templates
+[exit 0, 0.6 s]
+
+$ command -v cargo >/dev/null || (curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable > /tmp/rustup.log 2>&1); . /home/user/.cargo/env 2>/dev/null; cargo --version
+cargo 1.100.1 (3acc79c0c 2026-11-05)
+[exit 0, 11.6 s]
+
+$ cd /home/user/macbox && . /home/user/.cargo/env 2>/dev/null; cargo build -p macbox-cli > /tmp/cargo-build.log 2>&1; rc=$?; tail -3 /tmp/cargo-build.log; exit $rc
+Compiling macbox-server v0.1.0 (/home/user/macbox/crates/macbox-server)
+   Compiling macbox-cli v0.1.0 (/home/user/macbox/crates/macbox-cli)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 52.31s
+[exit 0, 52.8 s]
+
+$ sudo ln -sf /home/user/macbox/target/debug/macbox /usr/local/bin/macbox
+
+[exit 0, 0.4 s]
+
+$ /usr/local/bin/macbox --version
+macbox 0.1.0
+[exit 0, 0.3 s]
+
+======== mcp-contract attempt 1 ========
+
+$ rm -rf /tmp/eval-mcp-contract && mkdir -p /tmp/eval-mcp-contract/shots
+
+[exit 0, 0.3 s]
+
+$ cd /tmp/eval-mcp-contract && MACBOX_DARLING_STATE=/tmp/eval-mcp-contract-state python3 /home/user/evals/lib/mcp_driver.py steps.json transcript.json shots -- /usr/local/bin/macbox --backend darling mcp
+mcp_driver: 7 steps, exit 0
+[exit 0, 0.7 s]
+ASSERT PASS MCP session ran and produced a transcript: expected "transcript", actual "transcript"
+ASSERT PASS initialize returns serverInfo.name "macbox": expected "macbox", actual "macbox"
+ASSERT PASS initialize advertises the tools capability: expected "capabilities.tools", actual {"tools":{}}
+ASSERT PASS tools/list contains every #[tool] in server.rs at the pinned commit: expected ["build","doctor","boot","status","shutdown","install","launch","terminate","screenshot","ui_tree","logs","tap","tap_element","swipe","type_text","press_button","observe","act","wait_for"], actual {"names":["act","boot","build","doctor","install","launch","logs","observe","press_button","screenshot","shutdown","status","swipe","tap","tap_element","terminate","type_text","ui_tree","wait_for"],"missing":[]}
+ASSERT PASS tools/list has no tools beyond server.rs: expected [], actual []
+ASSERT PASS tool count equals #[tool] count (19): expected 19, actual 19
+ASSERT PASS every tool has a description (>= 20 chars): expected [], actual []
+ASSERT PASS every tool has an object inputSchema: expected [], actual []
+ASSERT PASS tap schema requires x and y: expected ["x","y"], actual ["x","y"]
+ASSERT PASS unsupported: tools/call result has isError=true (not a JSON-RPC failure or crash): expected true, actual {"is_error":true,"transport_error":null}
+ASSERT PASS unsupported: message carries a "Hint:" line: expected "Hint: ...", actual "ui_tree failed: unsupported by backend 'darling': ui_tree: no accessibility bridge from Darling's AppKit to the host is known (no AT-SPI export, and macOS AX APIs are not wired up); use screenshot + tap by pixel\nHint: this needs WebDriverAgent, which this backend does not have (on vphone set `wda_po"
+ASSERT PASS unsupported: message mentions unsupported|cannot|not support: expected "unsupported|cannot|not support", actual "ui_tree failed: unsupported by backend 'darling': ui_tree: no accessibility bridge from Darling's AppKit to the host is known (no AT-SPI export, and macOS AX APIs are not wired up); use screenshot + tap by pixel\nHint: this needs WebDriverAgent, which this backend does not have (on vphone set `wda_po"
+ASSERT PASS bad_coord: tools/call result has isError=true (not a JSON-RPC failure or crash): expected true, actual {"is_error":true,"transport_error":null}
+ASSERT PASS bad_coord: message carries a "Hint:" line: expected "Hint: ...", actual "tap failed: configuration error: x must be a finite, non-negative number of device points (got -5)\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+ASSERT PASS bad_coord: message mentions x: expected "x", actual "tap failed: configuration error: x must be a finite, non-negative number of device points (got -5)\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+ASSERT PASS missing_path: tools/call result has isError=true (not a JSON-RPC failure or crash): expected true, actual {"is_error":true,"transport_error":null}
+ASSERT PASS missing_path: message carries a "Hint:" line: expected "Hint: ...", actual "install failed: not found: /nonexistent/Nope.app does not exist\nHint: check that the path / bundle id / element exists (paths are on the machine running macbox)."
+ASSERT PASS missing_path: message mentions does not exist: expected "does not exist", actual "install failed: not found: /nonexistent/Nope.app does not exist\nHint: check that the path / bundle id / element exists (paths are on the machine running macbox)."
+ASSERT PASS empty_bundle: tools/call result has isError=true (not a JSON-RPC failure or crash): expected true, actual {"is_error":true,"transport_error":null}
+ASSERT PASS empty_bundle: message carries a "Hint:" line: expected "Hint: ...", actual "launch failed: configuration error: `bundle_id` must not be empty\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+ASSERT PASS empty_bundle: message mentions bundle_id: expected "bundle_id", actual "launch failed: configuration error: `bundle_id` must not be empty\nHint: check the arguments and macbox.toml (`doctor` prints the effective setup)."
+ASSERT PASS unknown tool: JSON-RPC error response (server did not crash): expected "error object", actual {"jsonrpc":"2.0","id":7,"error":{"code":-32602,"message":"tool not found"}}
+ASSERT PASS status still answers after the error cases: expected "non-error text", actual {"error":null,"is_error":false,"text":"{\n  \"backend\": \"darling\",\n  \"platform\": \"macos\",\n  \"ready\": false,\n  \"detail\": \"not booted; prefix /home/user/.darling; session /tmp/eval-mcp-contract-state\"\n}"}
+ASSERT PASS server exits 0 when stdin closes: expected 0, actual 0
+
+$ free -m | awk '/^Mem:/{print $3}'; ps -eo rss=,comm= --sort=-rss | head -8
+408
+72392 mldr
+27052 darlingserver
+25648 envd
+24632 mldr
+12824 mldr
+12608 systemd
+11920 mldr
+10708 mldr
+[exit 0, 0.4 s]
+
+======== toolchain attempt 1 ========
+
+$ cd /home/user/macbox && rm -rf /tmp/eval-darwin-bins && env -u DISPLAY BUILD_DIR=/tmp/eval-darwin-bins MACBOX_SCREENSHOT=1 bash runtime/tests/darwin-bins/run_tests.sh </dev/null > /tmp/eval-toolchain.log 2>&1; echo rc=$?
+rc=0
+[exit 0, 10.9 s]
+ASSERT PASS run_tests.sh exit status 0: expected 0, actual 0
+ASSERT PASS 9 of 9 checks pass: expected "pass=9 fail=0", actual "pass=9 fail=0 skip=0"
+ASSERT PASS no skipped checks: expected 0, actual 0
+NOTE summary: PASS toolchain:build_version; PASS toolchain:marker_dead_strip; PASS toolchain:two_step_objc; PASS toolchain:load_commands; PASS toolchain:bundle_plist; PASS hello (190ms); PASS files (109ms); PASS objc_foundation (346ms); PASS appkit_window (7832ms)
+
+$ ls /tmp/eval-darwin-bins/*.png 2>/dev/null | head -1
+/tmp/eval-darwin-bins/appkit_window.png
+[exit 0, 0.3 s]
+
+$ free -m | awk '/^Mem:/{print $3}'; ps -eo rss=,comm= --sort=-rss | head -8
+412
+72392 mldr
+27496 darlingserver
+25724 envd
+24632 mldr
+12824 mldr
+12608 systemd
+11964 mldr
+10708 mldr
+[exit 0, 0.3 s]
+
+======== darling-mac-notes attempt 1 ========
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling shutdown
+darling: shut down
+[exit 0, 0.3 s]
+
+$ rm -rf /home/user/notes /tmp/eval-darling-notes-state && mkdir -p /home/user/notes
+
+[exit 0, 0.3 s]
+
+$ cd /home/user/notes && /home/user/macbox/runtime/scripts/mac-cc -fobjc-arc -framework AppKit -framework Foundation -o NotesApp /home/user/macbox/examples/darling-notes/NotesApp.m && file NotesApp
+NotesApp: Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>
+[exit 0, 0.4 s]
+ASSERT PASS mac-cc compiles NotesApp.m on Linux: expected 0, actual 0
+ASSERT PASS output is a Mach-O x86_64 executable: expected "Mach-O 64-bit x86_64 executable", actual "NotesApp: Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>"
+
+$ cd /home/user/notes && /home/user/macbox/runtime/scripts/mac-bundle NotesApp dev.macbox.notes NotesApp.app "macbox Notes" && find NotesApp.app -type f | sort
+NotesApp.app
+NotesApp.app/Contents/Info.plist
+NotesApp.app/Contents/MacOS/NotesApp
+[exit 0, 0.3 s]
+ASSERT PASS mac-bundle makes NotesApp.app: expected "Contents/Info.plist + Contents/MacOS/NotesApp", actual "NotesApp.app\nNotesApp.app/Contents/Info.plist\nNotesApp.app/Contents/MacOS/NotesApp"
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling --json boot
+{
+  "action": "boot",
+  "backend": "darling",
+  "ok": true
+}
+[exit 0, 0.6 s]
+ASSERT PASS macbox boot exits 0: expected 0, actual 0
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling --json install /home/user/notes/NotesApp.app
+{
+  "action": "install",
+  "backend": "darling",
+  "ok": true,
+  "path": "/home/user/notes/NotesApp.app"
+}
+[exit 0, 0.3 s]
+ASSERT PASS macbox install exits 0: expected 0, actual {"code":0,"out":"{\n  \"action\": \"install\",\n  \"backend\": \"darling\",\n  \"ok\": true,\n  \"path\": \"/home/user/notes/NotesApp.app\"\n}\n"}
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling --json launch dev.macbox.notes
+{
+  "action": "launch",
+  "backend": "darling",
+  "bundle_id": "dev.macbox.notes",
+  "ok": true
+}
+[exit 0, 0.4 s]
+ASSERT PASS macbox launch exits 0: expected 0, actual {"code":0,"out":"{\n  \"action\": \"launch\",\n  \"backend\": \"darling\",\n  \"bundle_id\": \"dev.macbox.notes\",\n  \"ok\": true\n}\n"}
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling --json status
+{
+  "backend": "darling",
+  "detail": "display :90 (Xvfb pid 5448, detached); darling warm; prefix /home/user/.darling; session /tmp/eval-darling-notes-state; running: [dev.macbox.notes]",
+  "platform": "macos",
+  "ready": true
+}
+[exit 0, 0.3 s]
+ASSERT PASS status lists the app as running: expected "running includes dev.macbox.notes", actual {"backend":"darling","detail":"display :90 (Xvfb pid 5448, detached); darling warm; prefix /home/user/.darling; session /tmp/eval-darling-notes-state; running: [dev.macbox.notes]","platform":"macos","ready":true}
+
+$ DISPLAY=:90 xdotool search --name 'macbox Notes' 2>/dev/null | head -1
+2097156
+[exit 0, 0.3 s]
+
+$ DISPLAY=:90 xdotool getwindowgeometry --shell 2097156
+WINDOW=2097156
+X=80
+Y=278
+WIDTH=560
+HEIGHT=442
+SCREEN=0
+[exit 0, 0.3 s]
+ASSERT PASS the "macbox Notes" window appears on the macbox display: expected "window", actual {"wid":"2097156","x":80,"y":278,"w":560,"h":442,"waited_ms":0}
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling screenshot -o /tmp/eval-notes-0-launched.png
+wrote /tmp/eval-notes-0-launched.png (png, 1280x800)
+[exit 0, 0.4 s]
+ASSERT PASS macbox screenshot writes a PNG: expected 0, actual 0
+
+$ identify -format '%k' '/tmp/eval-notes-0-launched.png' 2>/dev/null
+430
+[exit 0, 0.4 s]
+ASSERT PASS launched screenshot is not blank (> 10 colours): expected "> 10", actual 430
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling tap 270 396
+tapped (270, 396)
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling type 'Buy milk'
+typed 8 characters
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling tap 492 396
+tapped (492, 396)
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling screenshot -o /tmp/eval-notes-1.png
+wrote /tmp/eval-notes-1.png (png, 1280x800)
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling tap 270 396
+tapped (270, 396)
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling type 'Walk the dog'
+typed 12 characters
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling tap 492 396
+tapped (492, 396)
+[exit 0, 0.5 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling screenshot -o /tmp/eval-notes-2.png
+wrote /tmp/eval-notes-2.png (png, 1280x800)
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling tap 270 396
+tapped (270, 396)
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling type 'Ship macbox'
+typed 11 characters
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling tap 492 396
+tapped (492, 396)
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling screenshot -o /tmp/eval-notes-3.png
+wrote /tmp/eval-notes-3.png (png, 1280x800)
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling --json logs --process NotesApp --seconds 1 --limit 200
+{
+  "lines": [
+    {
+      "message": "MACBOX_PID_5466_0=85",
+      "process": "NotesApp"
+    },
+    {
+      "message": "Validation layer requested but not available. Ignoring...",
+      "process": "NotesApp"
+    },
+    {
+      "message": "Failed to create /Users for shader cache (Permission denied)---disabling.",
+      "process": "NotesApp"
+    },
+    {
+      "message": "libEGL warning: DRI3 error: Could not get DRI3 device",
+      "process": "NotesApp"
+    },
+    {
+      "message": "libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering",
+      "process": "NotesApp"
+    },
+    {
+      "message": "Fontconfig error: No writable cache directories",
+      "process": "NotesApp"
+    },
+    {
+      "message": "Fontconfig error: No writable cache directories",
+      "process": "NotesApp"
+    },
+    {
+      "message": "Failed to create /Users for shader cache (Permission denied)---disabling.",
+      "process": "NotesApp"
+    },
+    {
+      "message": "2026-12-10 14:36:19.259 NotesApp[85:3e9] convertFont:toHaveTrait: failed, San Francisco 2",
+      "process": "NotesApp"
+    },
+    {
+      "message": "2026-12-10 14:36:19.263 NotesApp[85:3e9] convertFont:toHaveTrait: failed, San Francisco 2",
+      "process": "NotesApp"
+    },
+    {
+      "message": "window shown",
+      "process": "NotesApp"
+    },
+    {
+      "message": "2026-12-10 14:36:19.399 NotesApp[85:3e9] MapNotify",
+      "process": "NotesApp"
+    },
+    {
+      "message": "2026-12-10 14:36:19.401 NotesApp[85:3e9] VisibilityNotify",
+      "process": "NotesApp"
+    },
+    {
+      "message": "2026-12-10 14:36:22.979 NotesApp[85:3e9] EnterNotify",
+      "process": "NotesApp"
+    },
+    {
+      "message": "ADD Buy milk",
+      "process": "NotesApp"
+    }
+  ]
+}
+[exit 0, 0.3 s]
+ASSERT PASS app printed "window shown": expected "window shown", actual "MACBOX_PID_5466_0=85\nValidation layer requested but not available. Ignoring...\nFailed to create /Users for shader cache (Permission denied)---disabling.\nlibEGL warning: DRI3 error: Could not get DRI3 "
+ASSERT PASS macbox logs returns the app output: expected "lines from NotesApp", actual "{\n  \"lines\": [\n    {\n      \"message\": \"MACBOX_PID_5466_0=85\",\n      \"process\": \"NotesApp\"\n    },\n    {\n      \"message\": \"Validation layer requested but not available. Ignoring...\",\n      \"process\": \"NotesApp\"\n    },\n    {\n      \"message\": \"Failed to create /Users for shader cache (Permission denied)"
+ASSERT PASS first note added (ADD "Buy milk"): expected "Buy milk", actual "Buy milk"
+ASSERT FAIL all 3 notes added, in order: expected ["Buy milk","Walk the dog","Ship macbox"], actual ["Buy milk"]
+
+$ compare -metric AE -fuzz 2% '/tmp/eval-notes-0-launched.png' '/tmp/eval-notes-3.png' null: 2>&1; true
+706
+[exit 0, 0.4 s]
+ASSERT PASS screen changed after adding notes (> 500 px): expected "> 500", actual 706
+
+$ compare -metric AE -fuzz 2% '/tmp/eval-notes-1.png' '/tmp/eval-notes-3.png' null: 2>&1; true
+8
+[exit 0, 0.4 s]
+ASSERT FAIL screen changed between note 1 and note 3 (> 200 px): expected "> 200", actual 8
+
+$ free -m | awk '/^Mem:/{print $3}'; ps -eo rss=,comm= --sort=-rss | head -8
+492
+216596 mldr
+72392 mldr
+65980 Xvfb
+27496 darlingserver
+24688 envd
+24632 mldr
+12824 mldr
+12608 systemd
+[exit 0, 0.3 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling terminate dev.macbox.notes
+terminated dev.macbox.notes
+[exit 0, 0.6 s]
+ASSERT PASS macbox terminate exits 0: expected 0, actual 0
+
+$ MACBOX_DARLING_STATE=/tmp/eval-darling-notes-state /usr/local/bin/macbox --backend darling shutdown
+darling: shut down
+[exit 0, 0.4 s]
+ASSERT PASS macbox shutdown exits 0: expected 0, actual 0
+
+======== electron-todo attempt 1 ========
+
+$ (command -v node >/dev/null || (curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -)) > /tmp/eval-nodesource.log 2>&1; sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs libnss3 libatk-bridge2.0-0t64 libgtk-3-0t64 libgbm1 libasound2t64 libxss1 xvfb > /tmp/eval-apt.log 2>&1; rc=$?; node --version; npm --version; exit $rc
+v22.24.0
+10.9.9
+[exit 0, 46.1 s]
+ASSERT PASS node/npm and Electron libraries installed: expected 0, actual {"code":0,"out":"v22.24.0\n10.9.9"}
+NOTE node v22.24.0 / npm 10.9.9
+
+$ rm -rf /home/user/evaltodo && mkdir -p /home/user/evaltodo && cp /home/user/evals/fixtures/electron-todo/* /home/user/evaltodo/
+
+[exit 0, 0.3 s]
+
+$ cd /home/user/evaltodo && npm install --no-audit --no-fund > /tmp/eval-npm.log 2>&1; rc=$?; tail -3 /tmp/eval-npm.log; exit $rc
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+[exit 0, 15.3 s]
+ASSERT PASS npm install (electron, electron-builder) succeeds: expected 0, actual {"code":0,"out":"npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3\nnpm notice To update run: npm install -g npm@12.2.3\nnpm notice\n"}
+
+$  /usr/local/bin/macbox --json build /home/user/evaltodo
+{
+  "bundle_id": "dev.macbox.evaltodo",
+  "path": "/home/user/evaltodo/dist/linux-unpacked",
+  "platform": "linux",
+  "signed": false
+}
+[exit 0, 3.7 s]
+ASSERT PASS macbox build (linux) exits 0: expected 0, actual {"code":0,"err":""}
+ASSERT PASS build artifact is a linux*-unpacked directory: expected ".../dist/linux-unpacked", actual "/home/user/evaltodo/dist/linux-unpacked"
+
+$ ls -la '/home/user/evaltodo/dist/linux-unpacked' | head -40; file '/home/user/evaltodo/dist/linux-unpacked'/* | grep -i 'ELF.*executable' | head -3
+total 227408
+drwxr-xr-x 4 user user      4096 Dec 10 14:37 .
+drwxr-xr-x 3 user user      4096 Dec 10 14:37 ..
+-rw-r--r-- 1 user user      1096 Dec 10 14:37 LICENSE.electron.txt
+-rw-r--r-- 1 user user   9169546 Dec 10 14:37 LICENSES.chromium.html
+-rwxr-xr-x 1 user user     38448 Dec 10 14:37 chrome-sandbox
+-rw-r--r-- 1 user user    151994 Dec 10 14:37 chrome_100_percent.pak
+-rw-r--r-- 1 user user    230172 Dec 10 14:37 chrome_200_percent.pak
+-rwxr-xr-x 1 user user   2630640 Dec 10 14:37 chrome_crashpad_handler
+-rwxr-xr-x 1 user user 186276400 Dec 10 14:37 eval-todo
+-rw-r--r-- 1 user user  10468208 Dec 10 14:37 icudtl.dat
+-rwxr-xr-x 1 user user    259856 Dec 10 14:37 libEGL.so
+-rwxr-xr-x 1 user user   6921488 Dec 10 14:37 libGLESv2.so
+-rwxr-xr-x 1 user user   2691504 Dec 10 14:37 libffmpeg.so
+-rwxr-xr-x 1 user user   4772328 Dec 10 14:37 libvk_swiftshader.so
+-rwxr-xr-x 1 user user   2238416 Dec 10 14:37 libvulkan.so.1
+drwxr-xr-x 2 user user      4096 Dec 10 14:37 locales
+drwxr-xr-x 2 user user      4096 Dec 10 14:37 resources
+-rw-r--r-- 1 user user   5954460 Dec 10 14:37 resources.pak
+-rw-r--r-- 1 user user    316538 Dec 10 14:37 snapshot_blob.bin
+-rw-r--r-- 1 user user    687473 Dec 10 14:37 v8_context_snapshot.bin
+-rw-r--r-- 1 user user       107 Dec 10 14:37 vk_swiftshader_icd.json
+/home/user/evaltodo/dist/linux-unpacked/chrome-sandbox:          ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=e348af15b8a6fcd2c4941da68ed6a01e8c5be38d, with debug_info, not stripped
+/home/user/evaltodo/dist/linux-unpacked/chrome_crashpad_handler: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=0c2d8e22ef5f2efb220631be0f0689b3e660b2e9, not stripped
+/home/user/evaltodo/dist/linux-unpacked/eval-todo:               ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=67c76173a2c42fd6e376bb9bbe31fe85809c7670, not stripped
+[exit 0, 0.4 s]
+ASSERT PASS the unpacked build contains an ELF executable: expected "ELF executable", actual "rpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=0c2d8e22ef5f2efb220631be0f0689b3e660b2e9, not stripped\n/home/user/evaltodo/dist/linux-unpacked/eval-todo:               ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=67c76173a2c42fd6e376bb9bbe31fe85809c7670, not stripped\n"
+
+$ rm -rf /tmp/eval-mcp-electron && mkdir -p /tmp/eval-mcp-electron/shots
+
+[exit 0, 0.3 s]
+
+$ cd /tmp/eval-mcp-electron &&  python3 /home/user/evals/lib/mcp_driver.py steps.json transcript.json shots -- /usr/local/bin/macbox --backend electron mcp
+mcp_driver: 20 steps, exit 0
+[exit 0, 5.0 s]
+ASSERT PASS MCP session produced a transcript: expected "transcript", actual null
+ASSERT PASS mcp boot succeeds: expected "success", actual {"error":null,"text":"Booted. Status:\n{\n  \"backend\": \"electron\",\n  \"platform\": \"linux\",\n  \"ready\": true,\n  \"detail\": \"display :99 (Xvfb, ours)\"\n}"}
+ASSERT PASS mcp install succeeds: expected "success", actual {"error":null,"text":"Installed /home/user/evaltodo/dist/linux-unpacked (linux). Next: `launch` with the app's bundle id."}
+ASSERT PASS mcp launch succeeds: expected "success", actual {"error":null,"text":"Launched dev.macbox.evaltodo. Take a `screenshot` to see it."}
+ASSERT PASS ui_tree shows the "New todo" input: expected "label \"New todo\"", actual "UI tree: 12 of 13 nodes shown (points).\n{\"center\":[450.0,306.5],\"children\":[{\"center\":[450.0,47.0],\"children\":[{\"center\":[66.3,47.0],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,32.0,68.6,30.0],\"label\":\"Todo\",\"role\":\"StaticText\"}],\"frame\":[32.0,32.0,836.0,30.0],\"label\":\"Todo\",\"role\":\"heading\"},{\"center\":[222.0,98.5],\"children\":[{\"frame\":[42.0,88.0,360.0,21.0],\"role\":\"generic\"}],\"frame\":[32.0,78.0,380.0,41.0],\"label\":\"New todo\",\"role\":\"textbox\"},{\"center\":[455.4,98.5],\"children\":[{\"center\":[455.4,98.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox"
+ASSERT PASS ui_tree shows the "Add" button: expected "button \"Add\"", actual "UI tree: 12 of 13 nodes shown (points).\n{\"center\":[450.0,306.5],\"children\":[{\"center\":[450.0,47.0],\"children\":[{\"center\":[66.3,47.0],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox\"}],\"frame\":[32.0,32.0,68.6,30.0],\"label\":\"Todo\",\"role\":\"StaticText\"}],\"frame\":[32.0,32.0,836.0,30.0],\"label\":\"Todo\",\"role\":\"heading\"},{\"center\":[222.0,98.5],\"children\":[{\"frame\":[42.0,88.0,360.0,21.0],\"role\":\"generic\"}],\"frame\":[32.0,78.0,380.0,41.0],\"label\":\"New todo\",\"role\":\"textbox\"},{\"center\":[455.4,98.5],\"children\":[{\"center\":[455.4,98.5],\"children\":[{\"frame\":[0.0,0.0,0.0,0.0],\"role\":\"InlineTextBox"
+ASSERT PASS ui_tree shows "Items: 0" before input: expected "Items: 0", actual null
+ASSERT PASS mcp shot_launched succeeds: expected "success", actual {"error":null,"text":"Screenshot 900x613 px (image/png, 10368 bytes). tap/swipe use device points, not these pixels; use `ui_tree` for exact coordinates."}
+ASSERT PASS mcp focus_1 succeeds: expected "success", actual {"error":null,"text":"Tapped textbox \"New todo\" at (222, 98.5)."}
+ASSERT PASS mcp type_1 succeeds: expected "success", actual {"error":null,"text":"Typed 8 characters."}
+ASSERT PASS mcp add_1 succeeds: expected "success", actual {"error":null,"text":"Tapped button \"Add\" at (455.4296875, 98.5)."}
+ASSERT PASS mcp focus_2 succeeds: expected "success", actual {"error":null,"text":"Tapped textbox \"New todo\" at (222, 98.5)."}
+ASSERT PASS mcp type_2 succeeds: expected "success", actual {"error":null,"text":"Typed 12 characters."}
+ASSERT PASS mcp add_2 succeeds: expected "success", actual {"error":null,"text":"Tapped button \"Add\" at (455.4296875, 98.5)."}
+ASSERT PASS mcp focus_3 succeeds: expected "success", actual {"error":null,"text":"Tapped textbox \"New todo\" at (222, 98.5)."}
+ASSERT PASS mcp type_3 succeeds: expected "success", actual {"error":null,"text":"Typed 11 characters."}
+ASSERT PASS mcp add_3 succeeds: expected "success", actual {"error":null,"text":"Tapped button \"Add\" at (455.4296875, 98.5)."}
+ASSERT PASS ui_tree shows "Items: 3": expected "Items: 3", actual "Items: 3"
+ASSERT PASS ui_tree lists "Buy milk": expected "Buy milk", actual true
+ASSERT PASS ui_tree lists "Walk the dog": expected "Walk the dog", actual true
+ASSERT PASS ui_tree lists "Ship macbox": expected "Ship macbox", actual true
+ASSERT PASS mcp shot_after succeeds: expected "success", actual {"error":null,"text":"Screenshot 900x613 px (image/png, 16855 bytes). tap/swipe use device points, not these pixels; use `ui_tree` for exact coordinates."}
+
+$ compare -metric AE -fuzz 2% '/tmp/eval-mcp-electron/shots/01-launched.png' '/tmp/eval-mcp-electron/shots/02-three-items.png' null: 2>&1; true
+5233
+[exit 0, 0.4 s]
+ASSERT PASS screenshot changed after adding items (> 1000 px): expected "> 1000", actual 5233
+ASSERT PASS app console log has the 3 ADD lines: expected ["ADD Buy milk","ADD Walk the dog","ADD Ship macbox"], actual "ng a mailbox from it.\n[stderr] main: [6752:1210/143745.654502:ERROR:one_copy_raster_buffer_provider.cc(348)] Creation of StagingBuffer's SharedImage failed.\n[stderr] main: [6752:1210/143745.654552:ERROR:shared_image_interface_proxy.cc(134)] Buffer handle is null. Not creating a mailbox from it.\n[stderr] main: [6752:1210/143745.654572:ERROR:one_copy_raster_buffer_provider.cc(348)] Creation of StagingBuffer's SharedImage failed.\n2026-12-10T14:37:46.263Z [log] renderer: ADD Buy milk\n2026-12-10T14:37:47.388Z [log] renderer: ADD Walk the dog\n2026-12-10T14:37:48.520Z [log] renderer: ADD Ship macbox\n"
+ASSERT PASS mcp terminate succeeds: expected "success", actual {"error":null,"text":"Terminated dev.macbox.evaltodo."}
+ASSERT PASS mcp shutdown succeeds: expected "success", actual {"error":null,"text":"Device shut down."}
+
+$ free -m | awk '/^Mem:/{print $3}'; ps -eo rss=,comm= --sort=-rss | head -8
+453
+72392 mldr
+27496 darlingserver
+26548 envd
+24632 mldr
+12824 mldr
+12608 systemd
+11972 mldr
+10708 mldr
+[exit 0, 0.4 s]
+
+$  /usr/local/bin/macbox --json build /home/user/evaltodo --platform macos
+{
+  "bundle_id": "dev.macbox.evaltodo",
+  "path": "/home/user/evaltodo/dist/mac-arm64/EvalTodo.app",
+  "platform": "macos",
+  "signed": false
+}
+[exit 0, 45.6 s]
+ASSERT PASS macbox build --platform macos exits 0: expected 0, actual {"code":0,"err":""}
+ASSERT PASS macOS artifact is an .app: expected "*.app", actual "/home/user/evaltodo/dist/mac-arm64/EvalTodo.app"
+
+$ exe=$(/usr/bin/python3 -c "import plistlib,sys;print(plistlib.load(open(sys.argv[1],'rb'))['CFBundleExecutable'])" '/home/user/evaltodo/dist/mac-arm64/EvalTodo.app'/Contents/Info.plist); echo "exe=$exe"; file '/home/user/evaltodo/dist/mac-arm64/EvalTodo.app'/Contents/MacOS/"$exe"; ls '/home/user/evaltodo/dist/mac-arm64/EvalTodo.app'/../*.zip '/home/user/evaltodo/dist/mac-arm64/EvalTodo.app'/../../*.zip 2>/dev/null | head -2
+exe=EvalTodo
+/home/user/evaltodo/dist/mac-arm64/EvalTodo.app/Contents/MacOS/EvalTodo: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>
+/home/user/evaltodo/dist/mac-arm64/EvalTodo.app/../../EvalTodo-1.0.0-arm64-mac.zip
+[exit 0, 0.4 s]
+ASSERT PASS the .app main executable is Mach-O (x86_64 or arm64): expected "Mach-O 64-bit x86_64|arm64 executable", actual "exe=EvalTodo\n/home/user/evaltodo/dist/mac-arm64/EvalTodo.app/Contents/MacOS/EvalTodo: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>\n/home/user/evaltodo/dist/mac-arm64/EvalTodo.app/../../EvalTodo-1.0.0-arm64-mac.zip"
+
+$ test -d '/home/user/evaltodo/dist/mac-arm64/EvalTodo.app'/Contents/_CodeSignature
+
+[exit 1, 0.3 s]
+ASSERT PASS the .app is unsigned (no _CodeSignature): expected "no _CodeSignature", actual null
+NOTE macOS artifact: /home/user/evaltodo/dist/mac-arm64/EvalTodo.app; exe=EvalTodo | /home/user/evaltodo/dist/mac-arm64/EvalTodo.app/Contents/MacOS/EvalTodo: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE> | /home/user/evaltodo/dist/mac-arm64/EvalTodo.app/../../EvalTodo-1.0.0-arm64-mac.zip
+
+======== publish-dry-run attempt 1 ========
+
+$ rm -rf /home/user/pub && mkdir -p /home/user/pub && cp /home/user/evals/fixtures/publish/* /home/user/pub/
+
+[exit 0, 0.3 s]
+
+$ cd /home/user/pub && (curl -fsSL https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz -o rcs.tgz && tar -xzf rcs.tgz && cp apple-codesign-*/rcodesign ./rcodesign) > /tmp/eval-rcs.log 2>&1 || (. /home/user/.cargo/env 2>/dev/null; cargo install apple-codesign --locked --root /home/user/pub/rcs >> /tmp/eval-rcs.log 2>&1 && cp /home/user/pub/rcs/bin/rcodesign ./rcodesign); ./rcodesign --version
+apple-codesign 0.29.0
+[exit 0, 4.4 s]
+NOTE rcodesign: apple-codesign 0.29.0
+
+$ cd /home/user/pub && clang -target arm64-apple-ios17.0 -c main.c -o main.o && ld64.lld -arch arm64 -platform_version ios 17.0 26.1 -o EvalApp main.o -L. -lSystem && file EvalApp
+EvalApp: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>
+[exit 0, 0.4 s]
+ASSERT PASS arm64 iOS Mach-O linked on Linux: expected "Mach-O 64-bit arm64 executable", actual "EvalApp: Mach-O 64-bit arm64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>"
+
+$ cd /home/user/pub && mkdir -p EvalApp.app && cp EvalApp EvalApp.app/ && cp Info.plist EvalApp.app/Info.plist && convert -size 1024x1024 xc:'#2f6fed' -fill white -draw 'circle 512,512 512,200' -alpha off PNG24:icon.png && openssl req -x509 -newkey rsa:2048 -nodes -days 365 -keyout key.pem -out cert.pem -subj '/CN=Apple Distribution: macbox evals (EVALTEAM01)/OU=EVALTEAM01/O=macbox evals/C=US' 2>/dev/null && openssl pkcs12 -export -inkey key.pem -in cert.pem -out dist.p12 -passout pass:evalpw -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1 && (printf '\x30\x82\x1f\x00\x06\x09\x2a\x86\x48'; cat profile.plist; printf '\xa0\x82\x0b\xff\x30\x82') > EvalApp.mobileprovision && ls -la
+total 39624
+drwxr-xr-x  4 user user     4096 Dec 10 14:38 .
+drwxr-x--- 14 user user     4096 Dec 10 14:38 ..
+-rwxr-xr-x  1 user user    32920 Dec 10 14:38 EvalApp
+drwxr-xr-x  2 user user     4096 Dec 10 14:38 EvalApp.app
+-rw-r--r--  1 user user     1143 Dec 10 14:38 EvalApp.mobileprovision
+-rw-r--r--  1 user user     1452 Dec 10 14:38 Info.plist
+drwxr-xr-x  2 user user     4096 Jan  1  2022 apple-codesign-0.29.0-x86_64-unknown-linux-musl
+-rw-r--r--  1 user user     1367 Dec 10 14:38 cert.pem
+-rw-------  1 user user     2565 Dec 10 14:38 dist.p12
+-rw-r--r--  1 user user    16989 Dec 10 14:38 icon.png
+-rw-------  1 user user     1704 Dec 10 14:38 key.pem
+-rw-r--r--  1 user user      227 Dec 10 14:38 libSystem.tbd
+-rw-r--r--  1 user user      114 Dec 10 14:38 main.c
+-rw-r--r--  1 user user      528 Dec 10 14:38 main.o
+-rw-r--r--  1 user user     1128 Dec 10 14:38 profile.plist
+-rwxr-xr-x  1 user user 29775664 Dec 10 14:38 rcodesign
+-rw-r--r--  1 user user 10704555 Dec 10 14:38 rcs.tgz
+-rw-r--r--  1 user user      267 Dec 10 14:38 xcode-identity.json
+[exit 0, 0.7 s]
+ASSERT PASS fixtures prepared (bundle, icon, p12, profile): expected 0, actual "w-r--r--  1 user user      227 Dec 10 14:38 libSystem.tbd\n-rw-r--r--  1 user user      114 Dec 10 14:38 main.c\n-rw-r--r--  1 user user      528 Dec 10 14:38 main.o\n-rw-r--r--  1 user user     1128 Dec 10 14:38 profile.plist\n-rwxr-xr-x  1 user user 29775664 Dec 10 14:38 rcodesign\n-rw-r--r--  1 user user 10704555 Dec 10 14:38 rcs.tgz\n-rw-r--r--  1 user user      267 Dec 10 14:38 xcode-identity.json\n"
+
+$ EVAL_P12_PW=evalpw /usr/local/bin/macbox -v publish /home/user/pub/EvalApp.app --profile /home/user/pub/EvalApp.mobileprovision --p12 /home/user/pub/dist.p12 --p12-password-env EVAL_P12_PW --icon /home/user/pub/icon.png --xcode /home/user/pub/xcode-identity.json --uses-non-exempt-encryption false --rcodesign /home/user/pub/rcodesign --output /home/user/pub/EvalApp.ipa --dry-run > /home/user/pub/publish.log 2>&1
+
+[exit 0, 1.6 s]
+NOTE macbox publish --dry-run exit 0
+ASSERT PASS macbox publish --dry-run exits 0: expected 0, actual 0
+ASSERT PASS the .app preflight ran and reported: expected "preflight of the .app (before packaging): ...", actual "preflight of the .app (before packaging): 2 error(s), 2 warning(s), 2 info"
+ASSERT PASS packaging was reached ("packaged App Store ipa"): expected "packaged App Store ipa", actual null
+ASSERT PASS report says upload skipped (dry run): expected "upload: skipped (dry run)", actual null
+ASSERT PASS no network / App Store Connect key was needed: expected "no ASC key error", actual null
+
+$ cd /home/user/pub && unzip -l EvalApp.ipa
+Archive:  EvalApp.ipa
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  1980-01-01 00:00   Payload/
+        0  1980-01-01 00:00   Payload/EvalApp.app/
+     2768  1980-01-01 00:00   Payload/EvalApp.app/AppIcon60x60@2x.png
+     3627  1980-01-01 00:00   Payload/EvalApp.app/AppIcon76x76@2x~ipad.png
+    41496  1980-01-01 00:00   Payload/EvalApp.app/Assets.car
+    47264  1980-01-01 00:00   Payload/EvalApp.app/EvalApp
+     2565  1980-01-01 00:00   Payload/EvalApp.app/Info.plist
+        0  1980-01-01 00:00   Payload/EvalApp.app/_CodeSignature/
+     2704  1980-01-01 00:00   Payload/EvalApp.app/_CodeSignature/CodeResources
+     1143  1980-01-01 00:00   Payload/EvalApp.app/embedded.mobileprovision
+---------                     -------
+   101567                     10 files
+[exit 0, 0.3 s]
+ASSERT PASS EvalApp.ipa was written: expected "zip", actual "zip"
+ASSERT PASS ipa has Payload/EvalApp.app/Assets.car: expected "Payload/EvalApp.app/Assets.car", actual null
+ASSERT PASS ipa has embedded.mobileprovision: expected "embedded.mobileprovision", actual null
+ASSERT PASS ipa has _CodeSignature/CodeResources (rcodesign signed the bundle): expected "_CodeSignature/CodeResources", actual null
+
+$ cd /home/user/pub && rm -rf ipa-x && mkdir ipa-x && cd ipa-x && unzip -q ../EvalApp.ipa && python3 -c "import plistlib;d=plistlib.load(open('Payload/EvalApp.app/Info.plist','rb'));print(d.get('CFBundleIconName'),d.get('DTXcode'),d.get('DTSDKName'),d.get('ITSAppUsesNonExemptEncryption'))"
+AppIcon 2610 iphoneos26.1 False
+[exit 0, 0.4 s]
+ASSERT PASS Info.plist got CFBundleIconName: expected "AppIcon (any)", actual "AppIcon"
+ASSERT PASS Info.plist stamped with DT* keys from the Xcode identity: expected "DTXcode=2610 DTSDKName=iphoneos26.1", actual {"dtx":"2610","sdk":"iphoneos26.1"}
+ASSERT PASS ITSAppUsesNonExemptEncryption=false set: expected "False", actual "False"
+
+$ cd /home/user/pub/ipa-x && /home/user/pub/rcodesign print-signature-info Payload/EvalApp.app/EvalApp 2>&1 | grep -iE 'team|identifier|cms|entitlement' | head -8
+- slot: Entitlements (5)
+        - slot: DER Entitlements (7)
+        - slot: CMS Signature (65536)
+          identifier: dev.macbox.evalapp
+          - 'Entitlements (5): 541a403251dba84e1580df009fd559bd9fde746314549ebf3682c59c34d93854'
+          - 'DER Entitlements (7): 8fd9d92e46384fab03344ab5b7903af2df8d314afea7b4313ee0f772eb696bb6'
+        entitlements_plist:
+        - '  <key>application-identifier</key>'
+[exit 0, 0.3 s]
+ASSERT PASS the executable carries a CMS signature: expected "cms present", actual "- slot: Entitlements (5)\n        - slot: DER Entitlements (7)\n        - slot: CMS Signature (65536)\n          identifier: dev.macbox.evalapp\n          - 'Entitlements (5): 541a403251dba84e1580df009fd559bd9fde746314549ebf3682c59c34d93854'\n          - 'DER Entitlements (7): 8fd9d92e46384fab03344ab5b7903af2df8d314afea7b4313ee0f772eb696bb6'\n        entitlements_plist:\n        - '  <key>application-ide"
+ASSERT PASS the signed .ipa preflight ran with 0 errors: expected "preflight of the signed .ipa: 0 error(s)", actual "preflight of the signed .ipa: 0 error(s), 0 warning(s)"
+NOTE preflight of the .app (before packaging): 2 error(s), 2 warning(s), 2 info: error[icon-name-missing]: Info.plist has no CFBundleIconName; apps built with the iOS 11+ SDK must supply icons in an asset catalog (ITMS-90713) | error[assets-car-missing]: the app has no Assets.car (compiled asset catalog with the app icon) | warning[export-compliance]: ITSAppUsesNonExemptEncryption is not set: App Store Connect will ask the export-compliance questions for every build, and TestFlight distribution waits until they are answered | warning[xcode-stamps-missing]: Info.plist is missing keys Xcode adds (DTCompiler, DTPlatformBuild, DTPlatformName, DTPlatformVersion, DTSDKBuild, DTSDKName, DTXcode, DTXcodeBuild); App Store Connect may reject the build with "Unsupported SDK or Xcode version" (ITMS-90534) (the .app errors are the icon/Assets.car that packaging then adds from --icon)
+NOTE preflight of the signed .ipa: 0 error(s), 0 warning(s); the self-signed (non-Apple) certificate was not flagged by the offline preflight
+
+$ free -m | awk '/^Mem:/{print $3}'; ps -eo rss=,comm= --sort=-rss | head -8
+459
+72392 mldr
+27496 darlingserver
+26140 envd
+24632 mldr
+12824 mldr
+12608 systemd
+11972 mldr
+10708 mldr
+[exit 0, 0.3 s]
+
+======== uikit-tap attempt 1 ========
+
+$ MACBOX_DARLING_STATE=/tmp/eval-uikit-state /usr/local/bin/macbox --backend darling shutdown
+darling: shut down
+[exit 0, 0.3 s]
+
+$ test -d /home/user/dt/src/external || bash /home/user/macbox/runtime/ios/scripts/setup_sdk.sh > /tmp/eval-uikit-sdk.log 2>&1; tail -2 /tmp/eval-uikit-sdk.log; test -d /home/user/dt/Developer
+1.9G	/home/user/dt
+/dev/root        23G  8.4G   15G  38% /
+[exit 0, 100.3 s]
+
+$ test -d /home/user/dhead/src/frameworks/UIKit || (git clone -q --filter=blob:none --sparse https://github.com/darlinghq/darling.git /home/user/dhead && cd /home/user/dhead && git checkout -q 0f49f030b4db8edf0c57275bd3dbe6742f5699bb && git sparse-checkout set src/frameworks/UIKit tests) > /tmp/eval-uikit-head.log 2>&1; ls /home/user/dhead/src/frameworks/UIKit/src | wc -l
+22
+[exit 0, 2.9 s]
+
+$ rm -rf /home/user/uikout && bash /home/user/macbox/runtime/ios/scripts/build_uikit.sh /home/user/dt /home/user/dhead/src/frameworks/UIKit /home/user/uikout /home/user/macbox/runtime/ios/apps/uikit_tap.m > /tmp/eval-uikit-build.log 2>&1; cat /tmp/eval-uikit-build.log | grep -E 'uikit (compile|link)|Mach-O|FAIL' | head -10
+uikit compile: 23 files, 6236 ms, fail=0
+uikit link: 38 ms
+/home/user/uikout/fw/UIKit.framework/Versions/A/UIKit: Mach-O 64-bit x86_64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
+/home/user/uikout/uikit_tap: Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>
+[exit 0, 7.1 s]
+ASSERT PASS UIKit compiles with 0 failures: expected "fail=0", actual "uikit compile: 23 files, 6236 ms, fail=0"
+
+$ file /home/user/uikout/fw/UIKit.framework/Versions/A/UIKit /home/user/uikout/uikit_tap
+/home/user/uikout/fw/UIKit.framework/Versions/A/UIKit: Mach-O 64-bit x86_64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>
+/home/user/uikout/uikit_tap:                           Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>
+[exit 0, 0.3 s]
+ASSERT PASS UIKit.framework is a Mach-O x86_64 dylib: expected "Mach-O dylib", actual "/home/user/uikout/fw/UIKit.framework/Versions/A/UIKit: Mach-O 64-bit x86_64 dynamically linked shared library, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|NO_REEXPORTED_DYLIBS>"
+ASSERT PASS uikit_tap is a Mach-O x86_64 executable: expected "Mach-O executable", actual "/home/user/uikout/uikit_tap:                           Mach-O 64-bit x86_64 executable, flags:<NOUNDEFS|DYLDLINK|TWOLEVEL|PIE>"
+
+$ bash /home/user/macbox/runtime/ios/scripts/install_uikit.sh /home/user/uikout/fw/UIKit.framework > /tmp/eval-uikit-install.log 2>&1; echo rc=$?; tail -3 /tmp/eval-uikit-install.log
+rc=0
+drwxr-xr-x  2 user  user    4096 Dec 10 14:40 .
+drwxr-xr-x  3 user  user    4096 Dec 10 14:40 ..
+-rwxr-xr-x  1 user  user  123480 Dec 10 14:40 UIKit
+[exit 0, 1.8 s]
+ASSERT PASS install_uikit.sh puts UIKit in the prefix: expected "rc=0 + listing", actual "rc=0\ndrwxr-xr-x  2 user  user    4096 Dec 10 14:40 .\ndrwxr-xr-x  3 user  user    4096 Dec 10 14:40 ..\n-rwxr-xr-x  1 user  user  123480 Dec 10 14:40 UIKit"
+
+$ cd /home/user/uikout && rm -rf UikitTap.app && /home/user/macbox/runtime/scripts/mac-bundle uikit_tap dev.macbox.uikittap UikitTap.app "UIKit Tap"
+UikitTap.app
+[exit 0, 0.3 s]
+ASSERT PASS mac-bundle wraps uikit_tap into an .app: expected 0, actual 0
+
+$ rm -rf /tmp/eval-uikit-state
+
+[exit 0, 0.3 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-uikit-state /usr/local/bin/macbox --backend darling boot
+darling: booted
+[exit 0, 0.5 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-uikit-state /usr/local/bin/macbox --backend darling install /home/user/uikout/UikitTap.app
+installed /home/user/uikout/UikitTap.app
+[exit 0, 0.3 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-uikit-state /usr/local/bin/macbox --backend darling launch dev.macbox.uikittap
+launched dev.macbox.uikittap
+[exit 0, 0.4 s]
+ASSERT PASS macbox boot/install/launch exit 0: expected [0,0,0], actual [0,0,0]
+ASSERT PASS app logged "uikit_tap: launched": expected "uikit_tap: launched", actual "MACBOX_PID_12284_0=34\nValidation layer requested but not available. Ignoring...\nFailed to create /Users for shader cache (Permission denied)---disabling.\nlibEGL warning: DRI3 error: Could not get DRI3 device\nlibEGL warning: Ensure your X server supports DRI3 to get accelerated rendering\nFontconfig e"
+
+$ DISPLAY=:90 xdotool search --name '' 2>/dev/null | head -1
+543
+[exit 0, 0.3 s]
+
+$ DISPLAY=:90 xdotool getwindowgeometry --shell 543
+WINDOW=543
+X=0
+Y=0
+WIDTH=1280
+HEIGHT=800
+SCREEN=0
+[exit 0, 0.3 s]
+NOTE first window on :90: {"wid":"543","x":0,"y":0,"w":1280,"h":800,"waited_ms":0}
+
+$ MACBOX_DARLING_STATE=/tmp/eval-uikit-state /usr/local/bin/macbox --backend darling screenshot -o /tmp/eval-uikit-0.png
+wrote /tmp/eval-uikit-0.png (png, 1280x800)
+[exit 0, 0.4 s]
+
+$ convert /tmp/eval-uikit-0.png -fuzz 8% -fill black +opaque 'rgb(0,0,255)' -trim -format '%w %h %X %Y' info:
+200 80 +95 +400
+[exit 0, 0.4 s]
+ASSERT PASS blue "Tap me" button found in the screenshot: expected "~200x80 box", actual "200 80 +95 +400"
+NOTE button bbox 200x80+95+400; tapping (195, 440)
+
+$ MACBOX_DARLING_STATE=/tmp/eval-uikit-state /usr/local/bin/macbox --backend darling tap 195 440
+tapped (195, 440)
+[exit 0, 0.4 s]
+ASSERT PASS macbox tap 1 exits 0: expected 0, actual 0
+
+$ MACBOX_DARLING_STATE=/tmp/eval-uikit-state /usr/local/bin/macbox --backend darling screenshot -o /tmp/eval-uikit-1.png
+wrote /tmp/eval-uikit-1.png (png, 1280x800)
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-uikit-state /usr/local/bin/macbox --backend darling tap 195 440
+tapped (195, 440)
+[exit 0, 0.4 s]
+ASSERT PASS macbox tap 2 exits 0: expected 0, actual 0
+
+$ MACBOX_DARLING_STATE=/tmp/eval-uikit-state /usr/local/bin/macbox --backend darling screenshot -o /tmp/eval-uikit-2.png
+wrote /tmp/eval-uikit-2.png (png, 1280x800)
+[exit 0, 0.4 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-uikit-state /usr/local/bin/macbox --backend darling tap 335 520
+tapped (335, 520)
+[exit 0, 0.4 s]
+ASSERT PASS log has "TAP 1 received": expected "TAP 1", actual "TAP 1 received (sender UIButton) | TAP 2 received (sender UIButton)"
+ASSERT PASS log has "TAP 2 received": expected "TAP 2", actual "TAP 1 received (sender UIButton) | TAP 2 received (sender UIButton)"
+ASSERT PASS a tap outside the button is not counted (no TAP 3): expected "no TAP 3", actual 2
+
+$ compare -metric AE -fuzz 2% '/tmp/eval-uikit-0.png' '/tmp/eval-uikit-1.png' null: 2>&1; true
+2032
+[exit 0, 0.4 s]
+
+$ compare -metric AE -fuzz 2% '/tmp/eval-uikit-1.png' '/tmp/eval-uikit-2.png' null: 2>&1; true
+129
+[exit 0, 0.4 s]
+ASSERT PASS label changed after tap 1 (> 300 px differ): expected "> 300", actual 2032
+ASSERT PASS label changed after tap 2 (> 50 px differ): expected "> 50", actual 129
+
+$ free -m | awk '/^Mem:/{print $3}'; ps -eo rss=,comm= --sort=-rss | head -8
+536
+206712 mldr
+73812 mldr
+66168 Xvfb
+27104 darlingserver
+25268 envd
+24556 mldr
+13984 mldr
+12972 mldr
+[exit 0, 0.3 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-uikit-state /usr/local/bin/macbox --backend darling terminate dev.macbox.uikittap
+terminated dev.macbox.uikittap
+[exit 0, 0.5 s]
+
+$ MACBOX_DARLING_STATE=/tmp/eval-uikit-state /usr/local/bin/macbox --backend darling shutdown
+darling: shut down
+[exit 0, 0.4 s]
+ASSERT PASS macbox shutdown exits 0: expected 0, actual 0

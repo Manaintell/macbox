@@ -1,0 +1,22 @@
+MACBOX_PID_12284_0=34
+Validation layer requested but not available. Ignoring...
+Failed to create /Users for shader cache (Permission denied)---disabling.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+Fontconfig error: No writable cache directories
+Fontconfig error: No writable cache directories
+2026-12-10 14:40:43.148 uikit_tap[34:3e9] convertFont:toHaveTrait: failed, San Francisco 2
+2026-12-10 14:40:43.161 uikit_tap[34:3e9] convertFont:toHaveTrait: failed, San Francisco 2
+Failed to create /Users for shader cache (Permission denied)---disabling.
+uikit_tap: launched; window 390x600, button frame 95,200 200x80
+2026-12-10 14:40:43.241 uikit_tap[34:3e9] MapNotify
+2026-12-10 14:40:43.243 uikit_tap[34:3e9] VisibilityNotify
+2026-12-10 14:40:48.472 uikit_tap[34:3e9] EnterNotify
+2026-12-10 14:40:48.478 uikit_tap[34:3e9] convertFont:toHaveTrait: failed, San Francisco 2
+uikit_tap: TAP 1 received (sender UIButton)
+2026-12-10 14:40:48.488 uikit_tap[34:3e9] convertFont:toHaveTrait: failed, San Francisco 2
+2026-12-10 14:40:48.502 uikit_tap[34:3e9] convertFont:toHaveTrait: failed, San Francisco 2
+2026-12-10 14:40:51.638 uikit_tap[34:3e9] convertFont:toHaveTrait: failed, San Francisco 2
+uikit_tap: TAP 2 received (sender UIButton)
+2026-12-10 14:40:51.646 uikit_tap[34:3e9] convertFont:toHaveTrait: failed, San Francisco 2
+2026-12-10 14:40:51.658 uikit_tap[34:3e9] convertFont:toHaveTrait: failed, San Francisco 2
