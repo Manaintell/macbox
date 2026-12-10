@@ -1,0 +1,324 @@
+{
+ "label": "active_cli_loop",
+ "seconds": 20.0,
+ "groups": {
+  "Xvfb": {
+   "n": 1,
+   "cpu_pct": 2.85,
+   "rss_kb": 67700,
+   "pss_kb": 35545,
+   "procs": [
+    {
+     "pid": 4301,
+     "comm": "Xvfb",
+     "cmd": "Xvfb :90 -screen 0 1280x800x24 -nolisten tcp -extension MIT-SHM ",
+     "cpu_pct": 2.85,
+     "rss_kb": 67700,
+     "pss_kb": 35545
+    }
+   ]
+  },
+  "darlingserver": {
+   "n": 1,
+   "cpu_pct": 2.3,
+   "rss_kb": 27640,
+   "pss_kb": 24188,
+   "procs": [
+    {
+     "pid": 4312,
+     "comm": "darlingserver",
+     "cmd": "darlingserver /home/user/.darling 1001 1001 5 0 ",
+     "cpu_pct": 2.3,
+     "rss_kb": 27640,
+     "pss_kb": 24188
+    }
+   ]
+  },
+  "mldr(other)": {
+   "n": 29,
+   "cpu_pct": 0.0,
+   "rss_kb": 155000,
+   "pss_kb": 60674,
+   "procs": [
+    {
+     "pid": 4327,
+     "comm": "mldr",
+     "cmd": "/sbin/launchd                                                                                ",
+     "cpu_pct": 0.0,
+     "rss_kb": 13088,
+     "pss_kb": 4609
+    },
+    {
+     "pid": 4332,
+     "comm": "mldr",
+     "cmd": "/usr/libexec/opendirectoryd                                                                                             ",
+     "cpu_pct": 0.0,
+     "rss_kb": 11232,
+     "pss_kb": 2760
+    },
+    {
+     "pid": 4333,
+     "comm": "mldr",
+     "cmd": "/usr/sbin/memberd -x                                                                                    ",
+     "cpu_pct": 0.0,
+     "rss_kb": 11064,
+     "pss_kb": 2739
+    },
+    {
+     "pid": 4334,
+     "comm": "mldr",
+     "cmd": "/usr/sbin/iokitd                                                                                   ",
+     "cpu_pct": 0.0,
+     "rss_kb": 74680,
+     "pss_kb": 32138
+    },
+    {
+     "pid": 4335,
+     "comm": "mldr",
+     "cmd": "/usr/libexec/shellspawn                                                                                          ",
+     "cpu_pct": 0.0,
+     "rss_kb": 12084,
+     "pss_kb": 3015
+    },
+    {
+     "pid": 4336,
+     "comm": "mldr",
+     "cmd": "/usr/sbin/securityd -i                                                                                      ",
+     "cpu_pct": 0.0,
+     "rss_kb": 25388,
+     "pss_kb": 12907
+    },
+    {
+     "pid": 5246,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 5497,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 5758,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 6014,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 6265,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 6521,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 6785,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 7031,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 7277,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 7533,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 7789,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 8040,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 8291,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 8542,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 8801,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 9052,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 9293,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 9549,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 9800,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 10051,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 10302,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 10553,
+     "comm": "mldr",
+     "cmd": "",
+     "cpu_pct": 0.0,
+     "rss_kb": 0,
+     "pss_kb": 0
+    },
+    {
+     "pid": 10800,
+     "comm": "mldr",
+     "cmd": "/usr/libexec/shellspawn                                                                                          ",
+     "cpu_pct": 0.0,
+     "rss_kb": 7464,
+     "pss_kb": 2506
+    }
+   ]
+  },
+  "app(mldr hello_appkit)": {
+   "n": 2,
+   "cpu_pct": 96.98,
+   "rss_kb": 230740,
+   "pss_kb": 183491,
+   "procs": [
+    {
+     "pid": 10796,
+     "comm": "darling",
+     "cmd": "/usr/bin/darling shell /bin/sh -c echo MACBOX_PID_10791_0=$$; exec \"$0\" \"$@\" /Applications/MacboxDemo.app/Contents/MacOS",
+     "cpu_pct": 0.0,
+     "rss_kb": 2136,
+     "pss_kb": 233
+    },
+    {
+     "pid": 10801,
+     "comm": "mldr",
+     "cmd": "/Applications/MacboxDemo.app/Contents/MacOS/hello_appkit                                                                ",
+     "cpu_pct": 96.98,
+     "rss_kb": 228604,
+     "pss_kb": 183258
+    }
+   ]
+  },
+  "macbox": {
+   "n": 1,
+   "cpu_pct": 0.0,
+   "rss_kb": 7908,
+   "pss_kb": 5707,
+   "procs": [
+    {
+     "pid": 17663,
+     "comm": "macbox",
+     "cmd": "/home/user/bin/macbox --backend darling tap 280 507 ",
+     "cpu_pct": 0.0,
+     "rss_kb": 7908,
+     "pss_kb": 5707
+    }
+   ]
+  }
+ },
+ "free_used_mb": 463,
+ "loadavg": [
+  "1.31",
+  "0.69",
+  "0.29"
+ ]
+}

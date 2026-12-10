@@ -1,0 +1,1062 @@
+{
+  "schema_version": 1,
+  "started_at": "2026-12-10T14:44:14.130Z",
+  "finished_at": "2026-12-10T14:46:21.922Z",
+  "total_ms": 127791.216635,
+  "env": {
+    "backend": "darling",
+    "host": {
+      "os": "linux",
+      "arch": "x86_64",
+      "cpu_model": "Intel(R) Xeon(R) Processor @ 2.60GHz",
+      "cpus": 4,
+      "mem_mb": 5940,
+      "kernel": "6.1.190+"
+    },
+    "versions": {
+      "macbox": "0.1.0",
+      "macbox_git_sha": null,
+      "qemu": null
+    },
+    "notes": []
+  },
+  "config": {
+    "warmup": 2,
+    "runs": 20,
+    "scenarios": [
+      {
+        "kind": "status"
+      },
+      {
+        "kind": "screenshot"
+      },
+      {
+        "kind": "screenshot_fps",
+        "seconds": 5
+      },
+      {
+        "kind": "ui_tree"
+      },
+      {
+        "kind": "install"
+      },
+      {
+        "kind": "launch"
+      },
+      {
+        "kind": "tap_to_pixel_change"
+      }
+    ],
+    "bundle_id": "dev.macbox.demo",
+    "artifact": "/tmp/demo/MacboxDemo.app",
+    "project_dir": null,
+    "tap_point": {
+      "x": 550.0,
+      "y": 507.0
+    }
+  },
+  "scenarios": [
+    {
+      "scenario": {
+        "kind": "status"
+      },
+      "name": "status",
+      "unit": "ms",
+      "status": {
+        "state": "ok"
+      },
+      "warmup": 2,
+      "runs_requested": 20,
+      "samples": [
+        {
+          "ns": 32566,
+          "value": 0.032566,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 32494,
+          "value": 0.032494,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 31536,
+          "value": 0.031536,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 30897,
+          "value": 0.030897,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 29945,
+          "value": 0.029945,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 30537,
+          "value": 0.030537,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 31561,
+          "value": 0.031561,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 30978,
+          "value": 0.030978,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 83877,
+          "value": 0.083877,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 32786,
+          "value": 0.032786,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 37035,
+          "value": 0.037035,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 55121,
+          "value": 0.055121,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 63483,
+          "value": 0.063483,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 55484,
+          "value": 0.055484,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 54027,
+          "value": 0.054027,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 33101,
+          "value": 0.033101,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 30878,
+          "value": 0.030878,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 32149,
+          "value": 0.032149,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 69620,
+          "value": 0.06962,
+          "detail": {
+            "ready": 1.0
+          }
+        },
+        {
+          "ns": 39743,
+          "value": 0.039743,
+          "detail": {
+            "ready": 1.0
+          }
+        }
+      ],
+      "stats": {
+        "n": 20,
+        "mean": 0.041890899999999995,
+        "stddev": 0.015911514598917945,
+        "median": 0.032676,
+        "min": 0.029945,
+        "max": 0.083877,
+        "p95": 0.06962,
+        "mad": 0.0019684999999999963,
+        "outliers": [
+          8,
+          12,
+          18
+        ]
+      },
+      "resolution_ms": null,
+      "errors": [],
+      "warnings": [
+        "3 of 20 runs are outliers (> 10%): interference or caching effects likely",
+        "high variance: stddev/mean = 0.38 (> 0.2)"
+      ]
+    },
+    {
+      "scenario": {
+        "kind": "screenshot"
+      },
+      "name": "screenshot",
+      "unit": "ms",
+      "status": {
+        "state": "ok"
+      },
+      "warmup": 2,
+      "runs_requested": 20,
+      "samples": [
+        {
+          "ns": 64078881,
+          "value": 64.078881,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 74932564,
+          "value": 74.932564,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 63904249,
+          "value": 63.904249,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 68111793,
+          "value": 68.111793,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 68327509,
+          "value": 68.327509,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 68749284,
+          "value": 68.749284,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 79765853,
+          "value": 79.765853,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 68527905,
+          "value": 68.527905,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 76340839,
+          "value": 76.340839,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 92092488,
+          "value": 92.092488,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 86767187,
+          "value": 86.767187,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 70968211,
+          "value": 70.968211,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 87537563,
+          "value": 87.537563,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 77005866,
+          "value": 77.005866,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 69064585,
+          "value": 69.064585,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 67585789,
+          "value": 67.585789,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 67521678,
+          "value": 67.521678,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 65908817,
+          "value": 65.908817,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 65351884,
+          "value": 65.351884,
+          "detail": {
+            "bytes": 5240.0
+          }
+        },
+        {
+          "ns": 68844728,
+          "value": 68.844728,
+          "detail": {
+            "bytes": 5240.0
+          }
+        }
+      ],
+      "stats": {
+        "n": 20,
+        "mean": 72.56938364999999,
+        "stddev": 8.238263115907673,
+        "median": 68.79700600000001,
+        "min": 63.904249,
+        "max": 92.092488,
+        "p95": 87.537563,
+        "mad": 3.1666555000000116,
+        "outliers": []
+      },
+      "resolution_ms": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "scenario": {
+        "kind": "screenshot_fps",
+        "seconds": 5
+      },
+      "name": "screenshot_fps_5s",
+      "unit": "fps",
+      "status": {
+        "state": "ok"
+      },
+      "warmup": 2,
+      "runs_requested": 20,
+      "samples": [
+        {
+          "ns": 5052561762,
+          "value": 14.448116309834829,
+          "detail": {
+            "captures": 73.0,
+            "max_call_ms": 114.195612,
+            "mean_call_ms": 69.21317482191782
+          }
+        },
+        {
+          "ns": 5006563387,
+          "value": 14.780597843252673,
+          "detail": {
+            "captures": 74.0,
+            "max_call_ms": 86.179516,
+            "mean_call_ms": 67.65626198648648
+          }
+        },
+        {
+          "ns": 5021395259,
+          "value": 13.741200690451363,
+          "detail": {
+            "captures": 69.0,
+            "max_call_ms": 111.51575,
+            "mean_call_ms": 72.77384433333333
+          }
+        },
+        {
+          "ns": 5043998951,
+          "value": 13.283111406420275,
+          "detail": {
+            "captures": 67.0,
+            "max_call_ms": 122.961018,
+            "mean_call_ms": 75.28356643283581
+          }
+        },
+        {
+          "ns": 5012642720,
+          "value": 14.563176367774323,
+          "detail": {
+            "captures": 73.0,
+            "max_call_ms": 87.772843,
+            "mean_call_ms": 68.66633863013698
+          }
+        },
+        {
+          "ns": 5021336620,
+          "value": 13.940511321465639,
+          "detail": {
+            "captures": 70.0,
+            "max_call_ms": 119.100991,
+            "mean_call_ms": 71.73338028571429
+          }
+        },
+        {
+          "ns": 5050849664,
+          "value": 14.848986802074812,
+          "detail": {
+            "captures": 75.0,
+            "max_call_ms": 105.006017,
+            "mean_call_ms": 67.34466218666667
+          }
+        },
+        {
+          "ns": 5055431246,
+          "value": 14.83552962160095,
+          "detail": {
+            "captures": 75.0,
+            "max_call_ms": 89.534153,
+            "mean_call_ms": 67.40574994666667
+          }
+        },
+        {
+          "ns": 5054766831,
+          "value": 15.233145775938166,
+          "detail": {
+            "captures": 77.0,
+            "max_call_ms": 77.999461,
+            "mean_call_ms": 65.64632248051947
+          }
+        },
+        {
+          "ns": 5055613997,
+          "value": 14.241593611127112,
+          "detail": {
+            "captures": 72.0,
+            "max_call_ms": 100.005787,
+            "mean_call_ms": 70.21686106944445
+          }
+        },
+        {
+          "ns": 5035061084,
+          "value": 14.696941857398926,
+          "detail": {
+            "captures": 74.0,
+            "max_call_ms": 100.094155,
+            "mean_call_ms": 68.041366
+          }
+        },
+        {
+          "ns": 5047148369,
+          "value": 14.463612848865706,
+          "detail": {
+            "captures": 73.0,
+            "max_call_ms": 92.69457,
+            "mean_call_ms": 69.13901875342465
+          }
+        },
+        {
+          "ns": 5044392976,
+          "value": 14.075033475345954,
+          "detail": {
+            "captures": 71.0,
+            "max_call_ms": 118.69286,
+            "mean_call_ms": 71.0477883943662
+          }
+        },
+        {
+          "ns": 5054261213,
+          "value": 14.443258257455637,
+          "detail": {
+            "captures": 73.0,
+            "max_call_ms": 104.416998,
+            "mean_call_ms": 69.23645497260274
+          }
+        },
+        {
+          "ns": 5051919873,
+          "value": 14.845841162453448,
+          "detail": {
+            "captures": 75.0,
+            "max_call_ms": 95.564257,
+            "mean_call_ms": 67.35893164
+          }
+        },
+        {
+          "ns": 5033119938,
+          "value": 14.503926172879531,
+          "detail": {
+            "captures": 73.0,
+            "max_call_ms": 87.14922,
+            "mean_call_ms": 68.94684846575342
+          }
+        },
+        {
+          "ns": 5007081086,
+          "value": 14.978786784520628,
+          "detail": {
+            "captures": 75.0,
+            "max_call_ms": 84.122287,
+            "mean_call_ms": 66.76108114666667
+          }
+        },
+        {
+          "ns": 5014621980,
+          "value": 14.158594662403644,
+          "detail": {
+            "captures": 71.0,
+            "max_call_ms": 103.160262,
+            "mean_call_ms": 70.6284785915493
+          }
+        },
+        {
+          "ns": 5005947923,
+          "value": 14.382890335153812,
+          "detail": {
+            "captures": 72.0,
+            "max_call_ms": 91.257152,
+            "mean_call_ms": 69.52705448611111
+          }
+        },
+        {
+          "ns": 5058277118,
+          "value": 14.234095586377874,
+          "detail": {
+            "captures": 72.0,
+            "max_call_ms": 106.954756,
+            "mean_call_ms": 70.25384886111111
+          }
+        }
+      ],
+      "stats": {
+        "n": 20,
+        "mean": 14.434947544639767,
+        "stddev": 0.45784473620761784,
+        "median": 14.455864579350267,
+        "min": 13.283111406420275,
+        "max": 15.233145775938166,
+        "p95": 14.978786784520628,
+        "mad": 0.3110015904245147,
+        "outliers": []
+      },
+      "resolution_ms": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "scenario": {
+        "kind": "ui_tree"
+      },
+      "name": "ui_tree",
+      "unit": "ms",
+      "status": {
+        "state": "skipped",
+        "reason": "unsupported by backend 'darling': ui_tree: no accessibility bridge from Darling's AppKit to the host is known (no AT-SPI export, and macOS AX APIs are not wired up); use screenshot + tap by pixel"
+      },
+      "warmup": 2,
+      "runs_requested": 20,
+      "samples": [],
+      "stats": null,
+      "resolution_ms": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "scenario": {
+        "kind": "install"
+      },
+      "name": "install",
+      "unit": "ms",
+      "status": {
+        "state": "ok"
+      },
+      "warmup": 2,
+      "runs_requested": 20,
+      "samples": [
+        {
+          "ns": 555857,
+          "value": 0.555857
+        },
+        {
+          "ns": 687999,
+          "value": 0.687999
+        },
+        {
+          "ns": 599576,
+          "value": 0.599576
+        },
+        {
+          "ns": 645248,
+          "value": 0.645248
+        },
+        {
+          "ns": 648332,
+          "value": 0.648332
+        },
+        {
+          "ns": 612292,
+          "value": 0.612292
+        },
+        {
+          "ns": 536828,
+          "value": 0.536828
+        },
+        {
+          "ns": 587330,
+          "value": 0.58733
+        },
+        {
+          "ns": 582157,
+          "value": 0.582157
+        },
+        {
+          "ns": 586681,
+          "value": 0.586681
+        },
+        {
+          "ns": 577160,
+          "value": 0.57716
+        },
+        {
+          "ns": 413591,
+          "value": 0.413591
+        },
+        {
+          "ns": 409882,
+          "value": 0.409882
+        },
+        {
+          "ns": 447947,
+          "value": 0.447947
+        },
+        {
+          "ns": 423798,
+          "value": 0.423798
+        },
+        {
+          "ns": 538865,
+          "value": 0.538865
+        },
+        {
+          "ns": 563863,
+          "value": 0.563863
+        },
+        {
+          "ns": 630940,
+          "value": 0.63094
+        },
+        {
+          "ns": 638670,
+          "value": 0.63867
+        },
+        {
+          "ns": 525963,
+          "value": 0.525963
+        }
+      ],
+      "stats": {
+        "n": 20,
+        "mean": 0.56064895,
+        "stddev": 0.08158416921739232,
+        "median": 0.5796585000000001,
+        "min": 0.409882,
+        "max": 0.687999,
+        "p95": 0.648332,
+        "mad": 0.04705599999999999,
+        "outliers": []
+      },
+      "resolution_ms": null,
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "scenario": {
+        "kind": "launch"
+      },
+      "name": "launch",
+      "unit": "ms",
+      "status": {
+        "state": "ok"
+      },
+      "warmup": 2,
+      "runs_requested": 20,
+      "samples": [
+        {
+          "ns": 154408954,
+          "value": 154.408954
+        },
+        {
+          "ns": 154421034,
+          "value": 154.421034
+        },
+        {
+          "ns": 154199011,
+          "value": 154.199011
+        },
+        {
+          "ns": 154104045,
+          "value": 154.104045
+        },
+        {
+          "ns": 155464389,
+          "value": 155.464389
+        },
+        {
+          "ns": 155788194,
+          "value": 155.788194
+        },
+        {
+          "ns": 154550188,
+          "value": 154.550188
+        },
+        {
+          "ns": 155411705,
+          "value": 155.411705
+        },
+        {
+          "ns": 155126253,
+          "value": 155.126253
+        },
+        {
+          "ns": 154356892,
+          "value": 154.356892
+        },
+        {
+          "ns": 155356974,
+          "value": 155.356974
+        },
+        {
+          "ns": 155319136,
+          "value": 155.319136
+        },
+        {
+          "ns": 155206810,
+          "value": 155.20681
+        },
+        {
+          "ns": 154079496,
+          "value": 154.079496
+        },
+        {
+          "ns": 155204618,
+          "value": 155.204618
+        },
+        {
+          "ns": 155388792,
+          "value": 155.388792
+        },
+        {
+          "ns": 155239251,
+          "value": 155.239251
+        },
+        {
+          "ns": 154545562,
+          "value": 154.545562
+        },
+        {
+          "ns": 155395742,
+          "value": 155.395742
+        },
+        {
+          "ns": 154588158,
+          "value": 154.588158
+        }
+      ],
+      "stats": {
+        "n": 20,
+        "mean": 154.90776019999998,
+        "stddev": 0.5379954546464821,
+        "median": 155.1654355,
+        "min": 154.079496,
+        "max": 155.788194,
+        "p95": 155.464389,
+        "mad": 0.4381155000000092,
+        "outliers": []
+      },
+      "resolution_ms": null,
+      "errors": [],
+      "warnings": [
+        "terminate before launch failed (not found: app 'dev.macbox.demo' is not running (not launched in session /tmp/macbox-darling-1001)); the launch may have been warm"
+      ]
+    },
+    {
+      "scenario": {
+        "kind": "tap_to_pixel_change"
+      },
+      "name": "tap_to_pixel_change",
+      "unit": "ms",
+      "status": {
+        "state": "ok"
+      },
+      "warmup": 2,
+      "runs_requested": 20,
+      "samples": [
+        {
+          "ns": 170495725,
+          "value": 170.495725,
+          "detail": {
+            "poll_ms": 65.939244,
+            "polls": 1.0,
+            "tap_rpc_ms": 104.549751
+          }
+        },
+        {
+          "ns": 193253014,
+          "value": 193.253014,
+          "detail": {
+            "poll_ms": 89.298744,
+            "polls": 1.0,
+            "tap_rpc_ms": 103.94747
+          }
+        },
+        {
+          "ns": 170723402,
+          "value": 170.723402,
+          "detail": {
+            "poll_ms": 66.052287,
+            "polls": 1.0,
+            "tap_rpc_ms": 104.663984
+          }
+        },
+        {
+          "ns": 172520104,
+          "value": 172.520104,
+          "detail": {
+            "poll_ms": 68.596262,
+            "polls": 1.0,
+            "tap_rpc_ms": 103.917261
+          }
+        },
+        {
+          "ns": 167869028,
+          "value": 167.869028,
+          "detail": {
+            "poll_ms": 64.115765,
+            "polls": 1.0,
+            "tap_rpc_ms": 103.745754
+          }
+        },
+        {
+          "ns": 169698263,
+          "value": 169.698263,
+          "detail": {
+            "poll_ms": 65.957557,
+            "polls": 1.0,
+            "tap_rpc_ms": 103.734047
+          }
+        },
+        {
+          "ns": 170040375,
+          "value": 170.040375,
+          "detail": {
+            "poll_ms": 65.925486,
+            "polls": 1.0,
+            "tap_rpc_ms": 104.108212
+          }
+        },
+        {
+          "ns": 198090763,
+          "value": 198.090763,
+          "detail": {
+            "poll_ms": 94.355252,
+            "polls": 1.0,
+            "tap_rpc_ms": 103.728828
+          }
+        },
+        {
+          "ns": 173386449,
+          "value": 173.386449,
+          "detail": {
+            "poll_ms": 69.264278,
+            "polls": 1.0,
+            "tap_rpc_ms": 104.115135
+          }
+        },
+        {
+          "ns": 169730800,
+          "value": 169.7308,
+          "detail": {
+            "poll_ms": 64.496834,
+            "polls": 1.0,
+            "tap_rpc_ms": 105.226765
+          }
+        },
+        {
+          "ns": 168694201,
+          "value": 168.694201,
+          "detail": {
+            "poll_ms": 64.93608,
+            "polls": 1.0,
+            "tap_rpc_ms": 103.751319
+          }
+        },
+        {
+          "ns": 169905901,
+          "value": 169.905901,
+          "detail": {
+            "poll_ms": 66.098967,
+            "polls": 1.0,
+            "tap_rpc_ms": 103.800013
+          }
+        },
+        {
+          "ns": 178290594,
+          "value": 178.290594,
+          "detail": {
+            "poll_ms": 73.651887,
+            "polls": 1.0,
+            "tap_rpc_ms": 104.631837
+          }
+        },
+        {
+          "ns": 168776907,
+          "value": 168.776907,
+          "detail": {
+            "poll_ms": 64.40384,
+            "polls": 1.0,
+            "tap_rpc_ms": 104.366345
+          }
+        },
+        {
+          "ns": 169399347,
+          "value": 169.399347,
+          "detail": {
+            "poll_ms": 65.711808,
+            "polls": 1.0,
+            "tap_rpc_ms": 103.680247
+          }
+        },
+        {
+          "ns": 174023790,
+          "value": 174.02379,
+          "detail": {
+            "poll_ms": 69.801254,
+            "polls": 1.0,
+            "tap_rpc_ms": 104.215666
+          }
+        },
+        {
+          "ns": 169720176,
+          "value": 169.720176,
+          "detail": {
+            "poll_ms": 65.842391,
+            "polls": 1.0,
+            "tap_rpc_ms": 103.871046
+          }
+        },
+        {
+          "ns": 167747750,
+          "value": 167.74775,
+          "detail": {
+            "poll_ms": 64.052225,
+            "polls": 1.0,
+            "tap_rpc_ms": 103.688812
+          }
+        },
+        {
+          "ns": 174859850,
+          "value": 174.85985,
+          "detail": {
+            "poll_ms": 71.261847,
+            "polls": 1.0,
+            "tap_rpc_ms": 103.591266
+          }
+        },
+        {
+          "ns": 170457481,
+          "value": 170.457481,
+          "detail": {
+            "poll_ms": 66.436315,
+            "polls": 1.0,
+            "tap_rpc_ms": 104.014353
+          }
+        }
+      ],
+      "stats": {
+        "n": 20,
+        "mean": 173.384196,
+        "stddev": 8.083466161479189,
+        "median": 170.248928,
+        "min": 167.74775,
+        "max": 198.090763,
+        "p95": 193.253014,
+        "mad": 1.513374000000013,
+        "outliers": [
+          1,
+          7
+        ]
+      },
+      "resolution_ms": 94.355252,
+      "errors": [],
+      "warnings": [
+        "home before tap failed (unsupported by backend 'darling': press_button('home'): a Mac has no home/power/volume buttons; use a key name (return, escape, tab, backspace, delete, space, up/down/left/right) or an X keysym chord like 'ctrl+a'); taps start from whatever screen is showing",
+        "median 170.249 ms is < 3 × poll resolution 94.355 ms: result is quantization-limited"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+15389 14:36:38.035510 execve("/home/user/bin/macbox", ["/home/user/bin/macbox", "--backend", "darling", "tap", "1100", "100"], 0x7ffda82d5630 /* 13 vars */) = 0 <0.000207>
+15389 14:36:38.043332 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7f139b3ff990, parent_tid=0x7f139b3ff990, exit_signal=0, stack=0x7f139b1ff000, stack_size=0x1ffc40, tls=0x7f139b3ff6c0} => {parent_tid=[15390]}, 88) = 15390 <0.000098>
+15389 14:36:38.043802 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7f139b1fe990, parent_tid=0x7f139b1fe990, exit_signal=0, stack=0x7f139affe000, stack_size=0x1ffc40, tls=0x7f139b1fe6c0} => {parent_tid=[15391]}, 88) = 15391 <0.000108>
+15389 14:36:38.044225 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7f1392ffd990, parent_tid=0x7f1392ffd990, exit_signal=0, stack=0x7f1392dfd000, stack_size=0x1ffc40, tls=0x7f1392ffd6c0} => {parent_tid=[15392]}, 88) = 15392 <0.000090>
+15389 14:36:38.044718 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7f139affd990, parent_tid=0x7f139affd990, exit_signal=0, stack=0x7f139adfd000, stack_size=0x1ffc40, tls=0x7f139affd6c0} => {parent_tid=[15393]}, 88) = 15393 <0.000125>
+15389 14:36:38.048234 clone3({flags=CLONE_VM|CLONE_VFORK|CLONE_CLEAR_SIGHAND, exit_signal=SIGCHLD, stack=0x7f139b730000, stack_size=0x9000}, 88 <unfinished ...>
+15394 14:36:38.048943 execve("/home/user/bin/xdotool", ["xdotool", "mousemove", "1100", "100", "click", "1"], 0x557aee9ae570 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000113>
+15394 14:36:38.049154 execve("/home/user/bin/xdotool", ["xdotool", "mousemove", "1100", "100", "click", "1"], 0x557aee9ae570 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000059>
+15394 14:36:38.049284 execve("/usr/local/sbin/xdotool", ["xdotool", "mousemove", "1100", "100", "click", "1"], 0x557aee9ae570 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000056>
+15394 14:36:38.049403 execve("/usr/local/bin/xdotool", ["xdotool", "mousemove", "1100", "100", "click", "1"], 0x557aee9ae570 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000054>
+15394 14:36:38.049523 execve("/usr/sbin/xdotool", ["xdotool", "mousemove", "1100", "100", "click", "1"], 0x557aee9ae570 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000054>
+15394 14:36:38.049639 execve("/usr/bin/xdotool", ["xdotool", "mousemove", "1100", "100", "click", "1"], 0x557aee9ae570 /* 13 vars */ <unfinished ...>
+15389 14:36:38.049762 <... clone3 resumed>) = 15394 <0.001504>
+15394 14:36:38.049893 <... execve resumed>) = 0 <0.000236>
+15394 14:36:38.170175 exit_group(0)     = ?
+15394 14:36:38.170508 +++ exited with 0 +++
+15389 14:36:38.170615 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=15394, si_uid=1001, si_status=0, si_utime=0, si_stime=0} ---
+15389 14:36:38.170786 wait4(15394, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], WNOHANG, NULL) = 15394 <0.000082>
+15390 14:36:38.172356 +++ exited with 0 +++
+15393 14:36:38.172374 +++ exited with 0 +++
+15392 14:36:38.172494 +++ exited with 0 +++
+15391 14:36:38.173021 +++ exited with 0 +++
+15389 14:36:38.173125 exit_group(0)     = ?
+15389 14:36:38.173679 +++ exited with 0 +++

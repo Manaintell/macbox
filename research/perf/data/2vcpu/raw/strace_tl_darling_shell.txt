@@ -1,0 +1,3 @@
+13756 14:36:28.205421 execve("/usr/bin/darling", ["/usr/bin/darling", "shell", "/bin/sh", "-c", "true"], 0x7fffadc975e8 /* 13 vars */) = 0 <0.000348>
+13756 14:36:28.207234 exit_group(1)     = ?
+13756 14:36:28.207307 +++ exited with 1 +++

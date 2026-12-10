@@ -1,0 +1,20 @@
+13734 14:36:27.988732 execve("/home/user/bin/macbox", ["/home/user/bin/macbox", "--backend", "darling", "tap", "1100", "100"], 0x7ffeb4cfe500 /* 13 vars */) = 0 <0.000098>
+13734 14:36:27.991249 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fddf59ff990, parent_tid=0x7fddf59ff990, exit_signal=0, stack=0x7fddf57ff000, stack_size=0x1ffc40, tls=0x7fddf59ff6c0} => {parent_tid=[13735]}, 88) = 13735 <0.000028>
+13734 14:36:27.991351 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fddf57fe990, parent_tid=0x7fddf57fe990, exit_signal=0, stack=0x7fddf55fe000, stack_size=0x1ffc40, tls=0x7fddf57fe6c0} => {parent_tid=[13736]}, 88) = 13736 <0.000014>
+13734 14:36:27.992399 clone3({flags=CLONE_VM|CLONE_VFORK|CLONE_CLEAR_SIGHAND, exit_signal=SIGCHLD, stack=0x7fddf5ce6000, stack_size=0x9000}, 88 <unfinished ...>
+13737 14:36:27.992794 execve("/home/user/bin/xdotool", ["xdotool", "mousemove", "1100", "100", "click", "1"], 0x55c658d1c910 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000020>
+13737 14:36:27.992849 execve("/home/user/bin/xdotool", ["xdotool", "mousemove", "1100", "100", "click", "1"], 0x55c658d1c910 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000013>
+13737 14:36:27.992879 execve("/usr/local/sbin/xdotool", ["xdotool", "mousemove", "1100", "100", "click", "1"], 0x55c658d1c910 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000013>
+13737 14:36:27.992906 execve("/usr/local/bin/xdotool", ["xdotool", "mousemove", "1100", "100", "click", "1"], 0x55c658d1c910 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000014>
+13737 14:36:27.992962 execve("/usr/sbin/xdotool", ["xdotool", "mousemove", "1100", "100", "click", "1"], 0x55c658d1c910 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000015>
+13737 14:36:27.992995 execve("/usr/bin/xdotool", ["xdotool", "mousemove", "1100", "100", "click", "1"], 0x55c658d1c910 /* 13 vars */ <unfinished ...>
+13734 14:36:27.993035 <... clone3 resumed>) = 13737 <0.000616>
+13737 14:36:27.993336 <... execve resumed>) = 0 <0.000330>
+13737 14:36:28.097630 exit_group(0)     = ?
+13737 14:36:28.097874 +++ exited with 0 +++
+13734 14:36:28.097906 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=13737, si_uid=1001, si_status=0, si_utime=0, si_stime=0} ---
+13734 14:36:28.097993 wait4(13737, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], WNOHANG, NULL) = 13737 <0.000037>
+13736 14:36:28.098688 +++ exited with 0 +++
+13735 14:36:28.098818 +++ exited with 0 +++
+13734 14:36:28.098848 exit_group(0)     = ?
+13734 14:36:28.099216 +++ exited with 0 +++

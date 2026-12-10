@@ -1,0 +1,92 @@
+{
+ "label": "ds_idle_noapp",
+ "seconds": 20.0,
+ "groups": {
+  "darlingserver": {
+   "n": 1,
+   "cpu_pct": 0.0,
+   "rss_kb": 27436,
+   "pss_kb": 24414,
+   "procs": [
+    {
+     "pid": 534,
+     "comm": "darlingserver",
+     "cmd": "darlingserver /home/user/.darling 1001 1001 5 0 ",
+     "cpu_pct": 0.0,
+     "rss_kb": 27436,
+     "pss_kb": 24414
+    }
+   ]
+  },
+  "mldr(other)": {
+   "n": 7,
+   "cpu_pct": 0.0,
+   "rss_kb": 158756,
+   "pss_kb": 93933,
+   "procs": [
+    {
+     "pid": 549,
+     "comm": "mldr",
+     "cmd": "/sbin/launchd                                                                                ",
+     "cpu_pct": 0.0,
+     "rss_kb": 12848,
+     "pss_kb": 4613
+    },
+    {
+     "pid": 553,
+     "comm": "mldr",
+     "cmd": "/bin/launchctl bootstrap -S System                                                                                 ",
+     "cpu_pct": 0.0,
+     "rss_kb": 13736,
+     "pss_kb": 4268
+    },
+    {
+     "pid": 554,
+     "comm": "mldr",
+     "cmd": "/usr/libexec/opendirectoryd                                                                                             ",
+     "cpu_pct": 0.0,
+     "rss_kb": 11208,
+     "pss_kb": 2788
+    },
+    {
+     "pid": 555,
+     "comm": "mldr",
+     "cmd": "/usr/sbin/memberd -x                                                                                    ",
+     "cpu_pct": 0.0,
+     "rss_kb": 11088,
+     "pss_kb": 2803
+    },
+    {
+     "pid": 556,
+     "comm": "mldr",
+     "cmd": "/usr/sbin/iokitd                                                                                   ",
+     "cpu_pct": 0.0,
+     "rss_kb": 73300,
+     "pss_kb": 61347
+    },
+    {
+     "pid": 559,
+     "comm": "mldr",
+     "cmd": "/usr/libexec/shellspawn                                                                                          ",
+     "cpu_pct": 0.0,
+     "rss_kb": 12052,
+     "pss_kb": 4078
+    },
+    {
+     "pid": 560,
+     "comm": "mldr",
+     "cmd": "/usr/sbin/securityd -i                                                                                      ",
+     "cpu_pct": 0.0,
+     "rss_kb": 24524,
+     "pss_kb": 14036
+    }
+   ]
+  }
+ },
+ "free_used_mb": 333,
+ "loadavg": [
+  "0.10",
+  "0.03",
+  "0.01"
+ ]
+}

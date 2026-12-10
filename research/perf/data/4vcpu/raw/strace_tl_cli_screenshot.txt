@@ -1,0 +1,32 @@
+15376 14:36:37.890470 execve("/home/user/bin/macbox", ["/home/user/bin/macbox", "--backend", "darling", "screenshot", "-o", "/tmp/st.png"], 0x7ffc5f5c9f40 /* 13 vars */) = 0 <0.000324>
+15376 14:36:37.900921 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbd633ff990, parent_tid=0x7fbd633ff990, exit_signal=0, stack=0x7fbd631ff000, stack_size=0x1ffc40, tls=0x7fbd633ff6c0} => {parent_tid=[15377]}, 88) = 15377 <0.000146>
+15376 14:36:37.901533 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbd631fe990, parent_tid=0x7fbd631fe990, exit_signal=0, stack=0x7fbd62ffe000, stack_size=0x1ffc40, tls=0x7fbd631fe6c0} => {parent_tid=[15378]}, 88) = 15378 <0.000146>
+15376 14:36:37.902091 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbd5bfff990, parent_tid=0x7fbd5bfff990, exit_signal=0, stack=0x7fbd5bdff000, stack_size=0x1ffc40, tls=0x7fbd5bfff6c0} => {parent_tid=[15379]}, 88) = 15379 <0.000085>
+15376 14:36:37.902689 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbd62ffd990, parent_tid=0x7fbd62ffd990, exit_signal=0, stack=0x7fbd62dfd000, stack_size=0x1ffc40, tls=0x7fbd62ffd6c0} => {parent_tid=[15380]}, 88) = 15380 <0.000078>
+15376 14:36:37.906251 clone3({flags=CLONE_VM|CLONE_VFORK|CLONE_CLEAR_SIGHAND, exit_signal=SIGCHLD, stack=0x7fbd636f5000, stack_size=0x9000}, 88 <unfinished ...>
+15381 14:36:37.907015 execve("/home/user/bin/import", ["import", "-window", "root", "png:-"], 0x5634e4bb0fc0 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000075>
+15381 14:36:37.907185 execve("/home/user/bin/import", ["import", "-window", "root", "png:-"], 0x5634e4bb0fc0 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000061>
+15381 14:36:37.907318 execve("/usr/local/sbin/import", ["import", "-window", "root", "png:-"], 0x5634e4bb0fc0 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000049>
+15381 14:36:37.907501 execve("/usr/local/bin/import", ["import", "-window", "root", "png:-"], 0x5634e4bb0fc0 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000046>
+15381 14:36:37.907599 execve("/usr/sbin/import", ["import", "-window", "root", "png:-"], 0x5634e4bb0fc0 /* 13 vars */) = -1 ENOENT (No such file or directory) <0.000046>
+15381 14:36:37.907699 execve("/usr/bin/import", ["import", "-window", "root", "png:-"], 0x5634e4bb0fc0 /* 13 vars */ <unfinished ...>
+15376 14:36:37.907869 <... clone3 resumed>) = 15381 <0.001585>
+15381 14:36:37.907932 <... execve resumed>) = 0 <0.000210>
+15381 14:36:37.977886 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbb4905c990, parent_tid=0x7fbb4905c990, exit_signal=0, stack=0x7fbb4885c000, stack_size=0x7fff00, tls=0x7fbb4905c6c0} => {parent_tid=[15382]}, 88) = 15382 <0.000167>
+15381 14:36:37.978458 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbb4885b990, parent_tid=0x7fbb4885b990, exit_signal=0, stack=0x7fbb4805b000, stack_size=0x7fff00, tls=0x7fbb4885b6c0} => {parent_tid=[15383]}, 88) = 15383 <0.000081>
+15381 14:36:37.978743 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbb4805a990, parent_tid=0x7fbb4805a990, exit_signal=0, stack=0x7fbb4785a000, stack_size=0x7fff00, tls=0x7fbb4805a6c0} => {parent_tid=[15384]}, 88) = 15384 <0.000021>
+15384 14:36:37.998046 +++ exited with 0 +++
+15381 14:36:38.026962 exit_group(0)     = ?
+15382 14:36:38.027142 +++ exited with 0 +++
+15383 14:36:38.027668 +++ exited with 0 +++
+15381 14:36:38.027677 +++ exited with 0 +++
+15377 14:36:38.027754 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=15381, si_uid=1001, si_status=0, si_utime=10 /* 0.10 s */, si_stime=2 /* 0.02 s */} ---
+15376 14:36:38.028151 wait4(15381, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], WNOHANG, NULL) = 15381 <0.000046>
+15376 14:36:38.028586 clone3({flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS|CLONE_PARENT_SETTID|CLONE_CHILD_CLEARTID, child_tid=0x7fbd62dfc990, parent_tid=0x7fbd62dfc990, exit_signal=0, stack=0x7fbd62bfc000, stack_size=0x1ffc40, tls=0x7fbd62dfc6c0} => {parent_tid=[15385]}, 88) = 15385 <0.000082>
+15385 14:36:38.031016 +++ exited with 0 +++
+15380 14:36:38.031238 +++ exited with 0 +++
+15377 14:36:38.031319 +++ exited with 0 +++
+15378 14:36:38.031450 +++ exited with 0 +++
+15379 14:36:38.031719 +++ exited with 0 +++
+15376 14:36:38.031776 exit_group(0)     = ?
+15376 14:36:38.032162 +++ exited with 0 +++

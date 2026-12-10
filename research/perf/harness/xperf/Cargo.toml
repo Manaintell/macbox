@@ -1,0 +1,16 @@
+[package]
+name = "xperf"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "research/perf prototype: in-process X capture, PNG encode and XTest input timings"
+
+[workspace]
+
+[dependencies]
+x11rb = { version = "0.13", features = ["xtest"] }
+png = "0.17"
+serde_json = "1"
+
+[profile.release]
+debug = false

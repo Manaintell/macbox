@@ -1,0 +1,140 @@
+{
+ "label": "idle_app_empty_field",
+ "seconds": 20.0,
+ "groups": {
+  "Xvfb": {
+   "n": 1,
+   "cpu_pct": 0.0,
+   "rss_kb": 64780,
+   "pss_kb": 32975,
+   "procs": [
+    {
+     "pid": 3968,
+     "comm": "Xvfb",
+     "cmd": "Xvfb :90 -screen 0 1280x800x24 -nolisten tcp -extension MIT-SHM ",
+     "cpu_pct": 0.0,
+     "rss_kb": 64780,
+     "pss_kb": 32975
+    }
+   ]
+  },
+  "darlingserver": {
+   "n": 1,
+   "cpu_pct": 0.25,
+   "rss_kb": 27508,
+   "pss_kb": 24094,
+   "procs": [
+    {
+     "pid": 3979,
+     "comm": "darlingserver",
+     "cmd": "darlingserver /home/user/.darling 1001 1001 5 0 ",
+     "cpu_pct": 0.25,
+     "rss_kb": 27508,
+     "pss_kb": 24094
+    }
+   ]
+  },
+  "mldr(other)": {
+   "n": 8,
+   "cpu_pct": 0.0,
+   "rss_kb": 167836,
+   "pss_kb": 62442,
+   "procs": [
+    {
+     "pid": 3994,
+     "comm": "mldr",
+     "cmd": "/sbin/launchd                                                                                ",
+     "cpu_pct": 0.0,
+     "rss_kb": 13020,
+     "pss_kb": 4377
+    },
+    {
+     "pid": 3998,
+     "comm": "mldr",
+     "cmd": "/bin/launchctl bootstrap -S System                                                                                 ",
+     "cpu_pct": 0.0,
+     "rss_kb": 14016,
+     "pss_kb": 3843
+    },
+    {
+     "pid": 3999,
+     "comm": "mldr",
+     "cmd": "/usr/libexec/opendirectoryd                                                                                             ",
+     "cpu_pct": 0.0,
+     "rss_kb": 11144,
+     "pss_kb": 2573
+    },
+    {
+     "pid": 4000,
+     "comm": "mldr",
+     "cmd": "/usr/sbin/memberd -x                                                                                    ",
+     "cpu_pct": 0.0,
+     "rss_kb": 11072,
+     "pss_kb": 2600
+    },
+    {
+     "pid": 4001,
+     "comm": "mldr",
+     "cmd": "/usr/sbin/iokitd                                                                                   ",
+     "cpu_pct": 0.0,
+     "rss_kb": 74108,
+     "pss_kb": 31784
+    },
+    {
+     "pid": 4002,
+     "comm": "mldr",
+     "cmd": "/usr/libexec/shellspawn                                                                                          ",
+     "cpu_pct": 0.0,
+     "rss_kb": 11992,
+     "pss_kb": 2720
+    },
+    {
+     "pid": 4003,
+     "comm": "mldr",
+     "cmd": "/usr/sbin/securityd -i                                                                                      ",
+     "cpu_pct": 0.0,
+     "rss_kb": 25116,
+     "pss_kb": 12251
+    },
+    {
+     "pid": 4031,
+     "comm": "mldr",
+     "cmd": "/usr/libexec/shellspawn                                                                                          ",
+     "cpu_pct": 0.0,
+     "rss_kb": 7368,
+     "pss_kb": 2294
+    }
+   ]
+  },
+  "app(mldr hello_appkit)": {
+   "n": 2,
+   "cpu_pct": 0.05,
+   "rss_kb": 214568,
+   "pss_kb": 167542,
+   "procs": [
+    {
+     "pid": 4027,
+     "comm": "darling",
+     "cmd": "/usr/bin/darling shell /bin/sh -c echo MACBOX_PID_4024_0=$$; exec \"$0\" \"$@\" /Applications/MacboxDemo.app/Contents/MacOS/",
+     "cpu_pct": 0.0,
+     "rss_kb": 2140,
+     "pss_kb": 241
+    },
+    {
+     "pid": 4032,
+     "comm": "mldr",
+     "cmd": "/Applications/MacboxDemo.app/Contents/MacOS/hello_appkit                                                                ",
+     "cpu_pct": 0.05,
+     "rss_kb": 212428,
+     "pss_kb": 167301
+    }
+   ]
+  }
+ },
+ "free_used_mb": 417,
+ "loadavg": [
+  "0.47",
+  "0.27",
+  "0.10"
+ ]
+}

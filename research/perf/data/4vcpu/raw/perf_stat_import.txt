@@ -1,0 +1,13 @@
+
+ Performance counter stats for 'import -window root png:/tmp/p.png':
+
+            124.51 msec task-clock                       #    1.577 CPUs utilized             
+                36      context-switches                 #  289.136 /sec                      
+              7276      page-faults                      #   58.438 K/sec                     
+
+       0.078966706 seconds time elapsed
+
+       0.117163000 seconds user
+       0.008104000 seconds sys
+
+

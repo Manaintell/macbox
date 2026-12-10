@@ -1,0 +1,53 @@
+   16       546           total
+strace: Process 1825 attached with 13 threads
+[pid  1896] 14:51:23.269892 futex(0x55b476c00820, FUTEX_WAIT_BITSET_PRIVATE|FUTEX_CLOCK_REALTIME, 0, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
+[pid  1825] 14:51:23.269948 recvmsg(1023,  <unfinished ...>
+[pid  3544] 14:51:23.269993 restart_syscall(<... resuming interrupted read ...> <unfinished ...>
+[pid  1982] 14:51:23.270006 futex(0x55b478a80b80, FUTEX_WAIT_BITSET_PRIVATE|FUTEX_CLOCK_REALTIME, 0, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
+[pid  1897] 14:51:23.270034 futex(0x55b476c03918, FUTEX_WAIT_BITSET_PRIVATE|FUTEX_CLOCK_REALTIME, 0, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
+[pid  1981] 14:51:23.270107 futex(0x55b478aa882c, FUTEX_WAIT_BITSET_PRIVATE|FUTEX_CLOCK_REALTIME, 0, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
+[pid  1980] 14:51:23.270120 futex(0x55b478aa86cc, FUTEX_WAIT_BITSET_PRIVATE|FUTEX_CLOCK_REALTIME, 0, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
+[pid  1937] 14:51:23.270133 select(32, [17 19], [], NULL, NULL <unfinished ...>
+[pid  1931] 14:51:23.270163 getpid( <unfinished ...>
+[pid  1900] 14:51:23.270176 futex(0x55b476bdab60, FUTEX_WAIT_BITSET_PRIVATE|FUTEX_CLOCK_REALTIME, 0, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
+[pid  1899] 14:51:23.270189 futex(0x55b476bdab60, FUTEX_WAIT_BITSET_PRIVATE|FUTEX_CLOCK_REALTIME, 0, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
+[pid  1898] 14:51:23.270202 futex(0x55b476c03a78, FUTEX_WAIT_BITSET_PRIVATE|FUTEX_CLOCK_REALTIME, 0, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
+[pid  1983] 14:51:23.270408 futex(0x55b478a80b80, FUTEX_WAIT_BITSET_PRIVATE|FUTEX_CLOCK_REALTIME, 0, NULL, FUTEX_BITSET_MATCH_ANY <unfinished ...>
+[pid  1931] 14:51:23.270422 <... getpid resumed>) = 30
+[pid  1931] 14:51:23.270520 gettid()    = 38
+[pid  1931] 14:51:23.270542 rt_sigprocmask(SIG_BLOCK, [HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM TERM STKFLT CHLD CONT TSTP TTIN TTOU URG XCPU XFSZ VTALRM PROF WINCH IO PWR SYS], [], 8) = 0
+[pid  1931] 14:51:23.270668 sendmsg(1022, {msg_name={sa_family=AF_UNIX, sun_path="/home/user/.darling/.darlingserver.sock"}, msg_namelen=110, msg_iov=[{iov_base="\37\0\0\0\36\0\0\0&\0\0\0\2\0\0\0\0\0\0\0", iov_len=20}], msg_iovlen=1, msg_controllen=0, msg_flags=0}, 0) = 20
+[pid  1931] 14:51:23.270740 recvmsg(1022, {msg_name=NULL, msg_namelen=0, msg_iov=[{iov_base="\37\0\0\0\332\377\377\377", iov_len=48}], msg_iovlen=1, msg_controllen=0, msg_flags=0}, 0) = 8
+[pid  1931] 14:51:23.272256 rt_sigprocmask(SIG_SETMASK, [], [HUP INT QUIT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM STKFLT CHLD CONT TSTP TTIN TTOU URG XCPU XFSZ VTALRM PROF WINCH IO PWR SYS], 8) = 0
+[pid  1931] 14:51:23.272402 epoll_wait(5,  <unfinished ...>
+[pid  1825] 14:51:23.289799 <... recvmsg resumed>{msg_name=NULL, msg_namelen=0, msg_iov=[{iov_base="&\0\0\0\0\0\0\0", iov_len=48}], msg_iovlen=1, msg_controllen=0, msg_flags=0}, 0) = 8
+[pid  1825] 14:51:23.289868 clock_gettime(CLOCK_MONOTONIC, {tv_sec=80, tv_nsec=359552235}) = 0
+[pid  1825] 14:51:23.289934 gettimeofday({tv_sec=1796914283, tv_usec=289975}, NULL) = 0
+[pid  1825] 14:51:23.290071 getpid()    = 30
+[pid  1825] 14:51:23.290153 gettid()    = 30
+[pid  1825] 14:51:23.290183 rt_sigprocmask(SIG_BLOCK, [HUP INT QUIT ILL TRAP ABRT BUS FPE KILL USR1 SEGV USR2 PIPE ALRM TERM STKFLT CHLD CONT TSTP TTIN TTOU URG XCPU XFSZ VTALRM PROF WINCH IO PWR SYS], [], 8) = 0
+[pid  1825] 14:51:23.290201 sendmsg(1023, {msg_name={sa_family=AF_UNIX, sun_path="/home/user/.darling/.darlingserver.sock"}, msg_namelen=110, msg_iov=[{iov_base="-\0\
+CLICK default_click registered=10/10 latencies_ms=129 105 105 106 106 107 107 106 106 106
+CLICK click_delay0 registered=10/10 latencies_ms=23 24 18 18 16 25 27 21 24 23
+CLICK down_up_0ms registered=10/10 latencies_ms=21 24 17 26 20 27 27 25 18 17
+CLICK down_up_1ms registered=10/10 latencies_ms=24 21 23 19 24 23 28 20 20 26
+CLICK down_up_5ms registered=10/10 latencies_ms=24 24 25 28 31 24 29 26 21 26
+CLICK down_up_10ms registered=10/10 latencies_ms=25 23 25 24 23 26 24 24 23 24
+CLICK down_up_20ms registered=10/10 latencies_ms=29 29 46 33 34 28 33 29 27 28
+CLICK down_up_40ms registered=10/10 latencies_ms=49 53 48 48 47 48 48 49 47 47
+CLICK xdotool_sleep_after_click registered=10/10 latencies_ms=27 27 27 26 27 27 27 27 28 27
+TYPE delay=0 took_ms=7 app_text: MACBOX_EVENT button-click count=91 text="q0wertyuiopasdfghjkl"
+TYPE delay=1 took_ms=28 app_text: MACBOX_EVENT button-click count=92 text="q1wertyuiopasdfghjkl"
+TYPE delay=5 took_ms=69 app_text: MACBOX_EVENT button-click count=93 text="q5wertyuiopasdfghjkl"
+TYPE delay=12 took_ms=148 app_text: MACBOX_EVENT button-click count=94 text="q12wertyuiopasdfghjkl"
+XPERF_TAP missed_events":[0.0
+APPCPU focused_empty_pct=0
+APPCPU unfocused_pct=0
+APPCPU focused_text_100_pct=10
+APPCPU focused_text_500_pct=93
+APPCPU focused_text_1000_pct=95
+APPCPU focused_text_2000_pct=96
+APPCPU focused_text_4000_pct=96
+import_with_4000_chars_ms=102
+cli_tap_with_4000_chars_ms=106
+

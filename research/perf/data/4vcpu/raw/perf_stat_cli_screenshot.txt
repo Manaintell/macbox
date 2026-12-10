@@ -1,0 +1,14 @@
+wrote /tmp/p2.png (png, 1280x800)
+
+ Performance counter stats for '/home/user/bin/macbox --backend darling screenshot -o /tmp/p2.png':
+
+            127.20 msec task-clock                       #    1.502 CPUs utilized             
+                83      context-switches                 #  652.531 /sec                      
+              7727      page-faults                      #   60.748 K/sec                     
+
+       0.084659802 seconds time elapsed
+
+       0.109906000 seconds user
+       0.018602000 seconds sys
+
+
