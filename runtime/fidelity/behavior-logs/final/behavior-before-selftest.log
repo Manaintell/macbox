@@ -1,0 +1,23 @@
+Validation layer requested but not available. Ignoring...
+objc[131]: Class MBXConstraintState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/behavior_notes (0x100012990) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7ff40facc8f0). One of the two will be used. Which one is undefined.
+objc[131]: Class MBXAnchorState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/behavior_notes (0x1000129e0) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7ff40facc940). One of the two will be used. Which one is undefined.
+objc[131]: Class NSLayoutXAxisAnchor is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/behavior_notes (0x100012a30) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7ff40facc990). One of the two will be used. Which one is undefined.
+objc[131]: Class NSLayoutYAxisAnchor is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/behavior_notes (0x100012a80) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7ff40facc9e0). One of the two will be used. Which one is undefined.
+objc[131]: Class MBXLayoutScheduler is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/behavior_notes (0x100012ad0) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7ff40facca30). One of the two will be used. Which one is undefined.
+objc[131]: Class MBXStackState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/behavior_notes (0x100012b20) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7ff40facca80). One of the two will be used. Which one is undefined.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+window shown
+2026-12-10 15:42:58.372 behavior_notes[131:3e9] -[NSApplication activateIgnoringOtherApps:] unimplemented in /home/runner/work/darling/darling/src/external/cocotron/AppKit/NSApplication.m at 929
+2026-12-10 15:42:58.374 behavior_notes[131:3e9] MapNotify
+2026-12-10 15:42:58.375 behavior_notes[131:3e9] VisibilityNotify
+CLICK field count=1
+CLICK button count=1
+ADD n1
+CLICK field count=1
+CLICK button count=1
+ADD (empty)
+CLICK field count=1
+CLICK button count=1
+ADD (empty)
+RESULT notes=1 expected=3 field_text="" field_editing=1

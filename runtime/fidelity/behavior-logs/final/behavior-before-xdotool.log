@@ -1,0 +1,26 @@
+Validation layer requested but not available. Ignoring...
+objc[155]: Class MBXConstraintState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/behavior_notes (0x100012990) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7fbdda4b88f0). One of the two will be used. Which one is undefined.
+objc[155]: Class MBXAnchorState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/behavior_notes (0x1000129e0) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7fbdda4b8940). One of the two will be used. Which one is undefined.
+objc[155]: Class NSLayoutXAxisAnchor is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/behavior_notes (0x100012a30) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7fbdda4b8990). One of the two will be used. Which one is undefined.
+objc[155]: Class NSLayoutYAxisAnchor is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/behavior_notes (0x100012a80) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7fbdda4b89e0). One of the two will be used. Which one is undefined.
+objc[155]: Class MBXLayoutScheduler is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/behavior_notes (0x100012ad0) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7fbdda4b8a30). One of the two will be used. Which one is undefined.
+objc[155]: Class MBXStackState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/behavior_notes (0x100012b20) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7fbdda4b8a80). One of the two will be used. Which one is undefined.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+window shown
+2026-12-10 15:43:01.849 behavior_notes[155:3e9] MapNotify
+2026-12-10 15:43:01.851 behavior_notes[155:3e9] VisibilityNotify
+2026-12-10 15:43:02.779 behavior_notes[155:3e9] EnterNotify
+CLICK field count=1
+CLICK button count=2
+ADD n1
+CLICK field count=3
+CLICK button count=4
+ADD (empty)
+CLICK field count=5
+CLICK button count=6
+ADD (empty)
+CLICK button count=1
+ADD (empty)
+CLICK button count=2
+ADD (empty)

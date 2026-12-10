@@ -1,0 +1,13 @@
+Validation layer requested but not available. Ignoring...
+objc[55]: Class MBXConstraintState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/buttons (0x1000123e8) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f9be3aac8f0). One of the two will be used. Which one is undefined.
+objc[55]: Class MBXAnchorState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/buttons (0x100012438) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f9be3aac940). One of the two will be used. Which one is undefined.
+objc[55]: Class NSLayoutXAxisAnchor is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/buttons (0x100012488) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f9be3aac990). One of the two will be used. Which one is undefined.
+objc[55]: Class NSLayoutYAxisAnchor is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/buttons (0x1000124d8) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f9be3aac9e0). One of the two will be used. Which one is undefined.
+objc[55]: Class MBXLayoutScheduler is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/buttons (0x100012528) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f9be3aaca30). One of the two will be used. Which one is undefined.
+objc[55]: Class MBXStackState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/buttons (0x100012578) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f9be3aaca80). One of the two will be used. Which one is undefined.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+window shown
+2026-12-10 15:42:48.363 buttons[55:3e9] MapNotify
+2026-12-10 15:42:48.364 buttons[55:3e9] VisibilityNotify
+2026-12-10 15:42:49.182 buttons[55:3e9] EnterNotify

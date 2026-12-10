@@ -1,0 +1,3 @@
+window shown
+filled chars=4000 editing=1
+PERF chars=4000 cpu_pct=0.0 PASS

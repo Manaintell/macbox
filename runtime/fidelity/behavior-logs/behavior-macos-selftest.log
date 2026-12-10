@@ -1,0 +1,9 @@
+window shown
+CLICK button count=1
+ADD n1
+CLICK button count=1
+ADD n2
+CLICK button count=1
+ADD n3
+RESULT notes=3 expected=3 field_text="" field_editing=1
+doubleClickInterval=0.500

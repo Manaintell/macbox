@@ -1,0 +1,16 @@
+Validation layer requested but not available. Ignoring...
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+window shown
+2026-12-10 15:08:55.996 behavior_notes[54:3e9] MapNotify
+2026-12-10 15:08:55.997 behavior_notes[54:3e9] VisibilityNotify
+2026-12-10 15:08:57.010 behavior_notes[54:3e9] EnterNotify
+CLICK field count=1
+CLICK button count=2
+ADD n1
+CLICK field count=3
+CLICK button count=4
+ADD (empty)
+CLICK field count=5
+CLICK button count=6
+ADD (empty)

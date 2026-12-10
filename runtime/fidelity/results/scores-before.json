@@ -1,0 +1,2098 @@
+{
+ "label": "before",
+ "overall": 30.95,
+ "by_appearance": {
+  "dark": 20.44,
+  "light": 41.47
+ },
+ "apps": {
+  "appkit_window-dark": {
+   "score": 28.67,
+   "widget": 11.89,
+   "chrome": 26.48,
+   "chrome_detail": {
+    "ssim": 0.1463,
+    "height_ratio": 0.6875,
+    "color": 0.0,
+    "ref_h": 32,
+    "test_h": 22
+   },
+   "window_ssim": 15.16,
+   "background": 96.2,
+   "background_dE": 1.52,
+   "frame": {
+    "ref": [
+     420,
+     292
+    ],
+    "test": [
+     420,
+     282
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Button clicked",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.0,
+     "color": 0.0642,
+     "score": 1.61,
+     "rect": [
+      34,
+      78,
+      386,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Click me",
+     "matched": true,
+     "ssim": 0.1494,
+     "ink_iou": 0.0,
+     "color": 0.6475,
+     "score": 22.17,
+     "rect": [
+      134,
+      160,
+      286,
+      208
+     ]
+    }
+   ],
+   "anchor_self": 100.0,
+   "anchor_blank": 70.67
+  },
+  "appkit_window-light": {
+   "score": 36.9,
+   "widget": 32.74,
+   "chrome": 23.3,
+   "chrome_detail": {
+    "ssim": 0.0665,
+    "height_ratio": 0.6875,
+    "color": 0.0005,
+    "ref_h": 32,
+    "test_h": 22
+   },
+   "window_ssim": 12.78,
+   "background": 96.2,
+   "background_dE": 1.52,
+   "frame": {
+    "ref": [
+     420,
+     292
+    ],
+    "test": [
+     420,
+     282
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Button clicked",
+     "matched": true,
+     "ssim": 0.2698,
+     "ink_iou": 0.8492,
+     "color": 0.1436,
+     "score": 44.1,
+     "rect": [
+      34,
+      78,
+      386,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Click me",
+     "matched": true,
+     "ssim": 0.0472,
+     "ink_iou": 0.1692,
+     "color": 0.5429,
+     "score": 21.38,
+     "rect": [
+      134,
+      160,
+      286,
+      208
+     ]
+    }
+   ],
+   "anchor_self": 100.0,
+   "anchor_blank": 25.41
+  },
+  "buttons-dark": {
+   "score": 13.76,
+   "widget": 17.0,
+   "chrome": 24.43,
+   "chrome_detail": {
+    "ssim": 0.095,
+    "height_ratio": 0.6875,
+    "color": 0.0,
+    "ref_h": 32,
+    "test_h": 22
+   },
+   "window_ssim": 0.0,
+   "background": 0.0,
+   "background_dE": 82.48,
+   "frame": {
+    "ref": [
+     480,
+     372
+    ],
+    "test": [
+     480,
+     362
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Push (rounded)",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.7575,
+     "color": 0.0,
+     "score": 26.51,
+     "rect": [
+      14,
+      50,
+      226,
+      82
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "OK",
+     "matched": true,
+     "ssim": 0.1982,
+     "ink_iou": 0.759,
+     "color": 0.0,
+     "score": 34.5,
+     "rect": [
+      14,
+      74,
+      126,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Cancel",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.2278,
+     "color": 0.0,
+     "score": 7.97,
+     "rect": [
+      124,
+      74,
+      236,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Disabled",
+     "matched": true,
+     "ssim": 0.0276,
+     "ink_iou": 0.2576,
+     "color": 0.0,
+     "score": 10.12,
+     "rect": [
+      234,
+      74,
+      346,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Wide push button",
+     "matched": true,
+     "ssim": 0.0406,
+     "ink_iou": 0.2196,
+     "color": 0.0,
+     "score": 9.31,
+     "rect": [
+      14,
+      112,
+      346,
+      156
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Other bezel styles",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.8651,
+     "color": 0.0,
+     "score": 30.28,
+     "rect": [
+      14,
+      160,
+      226,
+      192
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Square",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.1398,
+     "color": 0.0,
+     "score": 4.89,
+     "rect": [
+      14,
+      186,
+      126,
+      238
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Shadowless",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.931,
+     "color": 0.0,
+     "score": 32.58,
+     "rect": [
+      124,
+      186,
+      236,
+      238
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Small sq.",
+     "matched": true,
+     "ssim": 0.0578,
+     "ink_iou": 0.95,
+     "color": 0.0,
+     "score": 35.56,
+     "rect": [
+      234,
+      186,
+      346,
+      238
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Textured",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.208,
+     "color": 0.0,
+     "score": 7.28,
+     "rect": [
+      14,
+      242,
+      126,
+      282
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Round rect",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.3071,
+     "color": 0.0,
+     "score": 10.75,
+     "rect": [
+      124,
+      246,
+      236,
+      282
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Recessed",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.8464,
+     "color": 0.0,
+     "score": 29.62,
+     "rect": [
+      234,
+      246,
+      346,
+      282
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Inline",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.1688,
+     "color": 0.0,
+     "score": 5.91,
+     "rect": [
+      344,
+      248,
+      436,
+      280
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "",
+     "matched": true,
+     "ssim": 0.1199,
+     "ink_iou": 0.1664,
+     "color": 0.0,
+     "score": 10.62,
+     "rect": [
+      14,
+      301,
+      51,
+      338
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "",
+     "matched": true,
+     "ssim": 0.1506,
+     "ink_iou": 0.0,
+     "color": 0.0,
+     "score": 6.02,
+     "rect": [
+      54,
+      298,
+      98,
+      342
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Small",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.2881,
+     "color": 0.0,
+     "score": 10.08,
+     "rect": [
+      104,
+      298,
+      196,
+      338
+     ]
+    }
+   ],
+   "anchor_self": 100.0,
+   "anchor_blank": 37.41
+  },
+  "buttons-light": {
+   "score": 40.18,
+   "widget": 39.01,
+   "chrome": 24.16,
+   "chrome_detail": {
+    "ssim": 0.0885,
+    "height_ratio": 0.6875,
+    "color": 0.0,
+    "ref_h": 32,
+    "test_h": 22
+   },
+   "window_ssim": 26.22,
+   "background": 84.37,
+   "background_dE": 6.25,
+   "frame": {
+    "ref": [
+     480,
+     372
+    ],
+    "test": [
+     480,
+     362
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Push (rounded)",
+     "matched": true,
+     "ssim": 0.4687,
+     "ink_iou": 0.7575,
+     "color": 0.2827,
+     "score": 52.33,
+     "rect": [
+      14,
+      50,
+      226,
+      82
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "OK",
+     "matched": true,
+     "ssim": 0.0687,
+     "ink_iou": 0.759,
+     "color": 0.0,
+     "score": 29.32,
+     "rect": [
+      14,
+      74,
+      126,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Cancel",
+     "matched": true,
+     "ssim": 0.0924,
+     "ink_iou": 0.2278,
+     "color": 0.5688,
+     "score": 25.89,
+     "rect": [
+      124,
+      74,
+      236,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Disabled",
+     "matched": true,
+     "ssim": 0.0794,
+     "ink_iou": 0.2576,
+     "color": 0.7208,
+     "score": 30.21,
+     "rect": [
+      234,
+      74,
+      346,
+      118
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Wide push button",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.204,
+     "color": 0.5468,
+     "score": 20.81,
+     "rect": [
+      14,
+      112,
+      346,
+      156
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Other bezel styles",
+     "matched": true,
+     "ssim": 0.393,
+     "ink_iou": 0.8651,
+     "color": 0.3206,
+     "score": 54.01,
+     "rect": [
+      14,
+      160,
+      226,
+      192
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Square",
+     "matched": true,
+     "ssim": 0.6596,
+     "ink_iou": 0.1398,
+     "color": 0.6688,
+     "score": 48.0,
+     "rect": [
+      14,
+      186,
+      126,
+      238
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Shadowless",
+     "matched": true,
+     "ssim": 0.4957,
+     "ink_iou": 0.931,
+     "color": 0.4748,
+     "score": 64.28,
+     "rect": [
+      124,
+      186,
+      236,
+      238
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Small sq.",
+     "matched": true,
+     "ssim": 0.435,
+     "ink_iou": 0.95,
+     "color": 0.6537,
+     "score": 66.99,
+     "rect": [
+      234,
+      186,
+      346,
+      238
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Textured",
+     "matched": true,
+     "ssim": 0.2628,
+     "ink_iou": 0.208,
+     "color": 0.3627,
+     "score": 26.86,
+     "rect": [
+      14,
+      242,
+      126,
+      282
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Round rect",
+     "matched": true,
+     "ssim": 0.1915,
+     "ink_iou": 0.3025,
+     "color": 0.5374,
+     "score": 31.68,
+     "rect": [
+      124,
+      246,
+      236,
+      282
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Recessed",
+     "matched": true,
+     "ssim": 0.677,
+     "ink_iou": 0.8612,
+     "color": 0.5199,
+     "score": 70.22,
+     "rect": [
+      234,
+      246,
+      346,
+      282
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Inline",
+     "matched": true,
+     "ssim": 0.2066,
+     "ink_iou": 0.1631,
+     "color": 0.6491,
+     "score": 30.2,
+     "rect": [
+      344,
+      248,
+      436,
+      280
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.1664,
+     "color": 0.6485,
+     "score": 22.04,
+     "rect": [
+      14,
+      301,
+      51,
+      338
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.0,
+     "color": 0.7647,
+     "score": 19.12,
+     "rect": [
+      54,
+      298,
+      98,
+      342
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Small",
+     "matched": true,
+     "ssim": 0.2176,
+     "ink_iou": 0.2794,
+     "color": 0.5474,
+     "score": 32.17,
+     "rect": [
+      104,
+      298,
+      196,
+      338
+     ]
+    }
+   ],
+   "anchor_self": 100.0,
+   "anchor_blank": 31.35
+  },
+  "fonts-dark": {
+   "score": 19.82,
+   "widget": 30.66,
+   "chrome": 24.1,
+   "chrome_detail": {
+    "ssim": 0.0868,
+    "height_ratio": 0.6875,
+    "color": 0.0,
+    "ref_h": 32,
+    "test_h": 22
+   },
+   "window_ssim": 0.0,
+   "background": 0.0,
+   "background_dE": 82.48,
+   "frame": {
+    "ref": [
+     540,
+     432
+    ],
+    "test": [
+     540,
+     422
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "System 9: The quick brown fox jumps",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.8339,
+     "color": 0.0,
+     "score": 29.19,
+     "rect": [
+      14,
+      38,
+      526,
+      63
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 11: The quick brown fox jumps",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.9045,
+     "color": 0.0,
+     "score": 31.66,
+     "rect": [
+      14,
+      55,
+      526,
+      83
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 13: The quick brown fox jumps over",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.8447,
+     "color": 0.0,
+     "score": 29.56,
+     "rect": [
+      14,
+      75,
+      526,
+      106
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bold 13: The quick brown fox jumps over",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.97,
+     "color": 0.0,
+     "score": 33.95,
+     "rect": [
+      14,
+      98,
+      526,
+      129
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 15: Sphinx of black quartz",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.8229,
+     "color": 0.0,
+     "score": 28.8,
+     "rect": [
+      14,
+      121,
+      526,
+      154
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 17: Sphinx of black quartz, judge",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.8771,
+     "color": 0.0,
+     "score": 30.7,
+     "rect": [
+      14,
+      146,
+      526,
+      182
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bold 17: Sphinx of black quartz, judge",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.8918,
+     "color": 0.0,
+     "score": 31.21,
+     "rect": [
+      14,
+      174,
+      526,
+      210
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 22: Hamburgefonstiv 0123",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.8151,
+     "color": 0.0,
+     "score": 28.53,
+     "rect": [
+      14,
+      202,
+      526,
+      245
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bold 28: Hamburgefonstiv",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.9237,
+     "color": 0.0,
+     "score": 32.33,
+     "rect": [
+      14,
+      237,
+      526,
+      289
+     ]
+    }
+   ],
+   "anchor_self": 100.0,
+   "anchor_blank": 28.98
+  },
+  "fonts-light": {
+   "score": 41.16,
+   "widget": 42.91,
+   "chrome": 24.43,
+   "chrome_detail": {
+    "ssim": 0.0699,
+    "height_ratio": 0.6875,
+    "color": 0.0336,
+    "ref_h": 32,
+    "test_h": 22
+   },
+   "window_ssim": 20.58,
+   "background": 84.37,
+   "background_dE": 6.25,
+   "frame": {
+    "ref": [
+     540,
+     432
+    ],
+    "test": [
+     540,
+     422
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "System 9: The quick brown fox jumps",
+     "matched": true,
+     "ssim": 0.4004,
+     "ink_iou": 0.8339,
+     "color": 0.3074,
+     "score": 52.89,
+     "rect": [
+      14,
+      38,
+      526,
+      63
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 11: The quick brown fox jumps",
+     "matched": true,
+     "ssim": 0.3114,
+     "ink_iou": 0.9045,
+     "color": 0.2098,
+     "score": 49.36,
+     "rect": [
+      14,
+      55,
+      526,
+      83
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 13: The quick brown fox jumps over",
+     "matched": true,
+     "ssim": 0.3034,
+     "ink_iou": 0.8447,
+     "color": 0.2069,
+     "score": 46.87,
+     "rect": [
+      14,
+      75,
+      526,
+      106
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bold 13: The quick brown fox jumps over",
+     "matched": true,
+     "ssim": 0.3171,
+     "ink_iou": 0.9041,
+     "color": 0.0876,
+     "score": 46.52,
+     "rect": [
+      14,
+      98,
+      526,
+      129
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 15: Sphinx of black quartz",
+     "matched": true,
+     "ssim": 0.1463,
+     "ink_iou": 0.8229,
+     "color": 0.0971,
+     "score": 37.08,
+     "rect": [
+      14,
+      121,
+      526,
+      154
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 17: Sphinx of black quartz, judge",
+     "matched": true,
+     "ssim": 0.214,
+     "ink_iou": 0.8768,
+     "color": 0.128,
+     "score": 42.45,
+     "rect": [
+      14,
+      146,
+      526,
+      182
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bold 17: Sphinx of black quartz, judge",
+     "matched": true,
+     "ssim": 0.2032,
+     "ink_iou": 0.8918,
+     "color": 0.0,
+     "score": 39.34,
+     "rect": [
+      14,
+      174,
+      526,
+      210
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "System 22: Hamburgefonstiv 0123",
+     "matched": true,
+     "ssim": 0.1293,
+     "ink_iou": 0.8171,
+     "color": 0.0,
+     "score": 33.77,
+     "rect": [
+      14,
+      202,
+      526,
+      245
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bold 28: Hamburgefonstiv",
+     "matched": true,
+     "ssim": 0.1684,
+     "ink_iou": 0.8896,
+     "color": 0.0,
+     "score": 37.87,
+     "rect": [
+      14,
+      237,
+      526,
+      289
+     ]
+    }
+   ],
+   "anchor_self": 100.0,
+   "anchor_blank": 24.43
+  },
+  "notes-dark": {
+   "score": 25.22,
+   "widget": 33.92,
+   "chrome": 19.05,
+   "chrome_detail": {
+    "ssim": -0.0393,
+    "height_ratio": 0.6875,
+    "color": 0.0,
+    "ref_h": 32,
+    "test_h": 22
+   },
+   "window_ssim": 34.64,
+   "background": 0.0,
+   "background_dE": 82.48,
+   "frame": {
+    "ref": [
+     560,
+     452
+    ],
+    "test": [
+     560,
+     442
+    ]
+   },
+   "widgets": [
+    {
+     "class": "Banner",
+     "text": "",
+     "matched": true,
+     "ssim": 0.504,
+     "ink_iou": 1.0,
+     "color": 0.464,
+     "score": 66.76,
+     "rect": [
+      0,
+      32,
+      560,
+      98
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "macbox Notes  -  a Mac app running on Linux",
+     "matched": true,
+     "ssim": 0.6779,
+     "ink_iou": 1.0,
+     "color": 0.4229,
+     "score": 72.69,
+     "rect": [
+      14,
+      42,
+      546,
+      80
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.7803,
+     "color": 0.0,
+     "score": 27.31,
+     "rect": [
+      14,
+      108,
+      366,
+      148
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Add note",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.2363,
+     "color": 0.0,
+     "score": 8.27,
+     "rect": [
+      366,
+      106,
+      458,
+      150
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Clear",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.1375,
+     "color": 0.0,
+     "score": 4.81,
+     "rect": [
+      454,
+      106,
+      546,
+      150
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Notes: 0",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.8462,
+     "color": 0.0,
+     "score": 29.62,
+     "rect": [
+      14,
+      152,
+      326,
+      188
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "(no notes yet)",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.7989,
+     "color": 0.0,
+     "score": 27.96,
+     "rect": [
+      14,
+      186,
+      546,
+      418
+     ]
+    }
+   ],
+   "anchor_self": 100.0,
+   "anchor_blank": 35.46
+  },
+  "notes-light": {
+   "score": 56.78,
+   "widget": 50.13,
+   "chrome": 46.42,
+   "chrome_detail": {
+    "ssim": 0.3256,
+    "height_ratio": 0.6875,
+    "color": 0.4258,
+    "ref_h": 32,
+    "test_h": 22
+   },
+   "window_ssim": 66.41,
+   "background": 84.37,
+   "background_dE": 6.25,
+   "frame": {
+    "ref": [
+     560,
+     452
+    ],
+    "test": [
+     560,
+     442
+    ]
+   },
+   "widgets": [
+    {
+     "class": "Banner",
+     "text": "",
+     "matched": true,
+     "ssim": 0.8053,
+     "ink_iou": 1.0,
+     "color": 0.4952,
+     "score": 79.59,
+     "rect": [
+      0,
+      32,
+      560,
+      98
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "macbox Notes  -  a Mac app running on Linux",
+     "matched": true,
+     "ssim": 0.6779,
+     "ink_iou": 1.0,
+     "color": 0.4229,
+     "score": 72.69,
+     "rect": [
+      14,
+      42,
+      546,
+      80
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "",
+     "matched": true,
+     "ssim": 0.1322,
+     "ink_iou": 0.7803,
+     "color": 0.0502,
+     "score": 33.85,
+     "rect": [
+      14,
+      108,
+      366,
+      148
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Add note",
+     "matched": true,
+     "ssim": 0.1938,
+     "ink_iou": 0.2363,
+     "color": 0.5687,
+     "score": 30.24,
+     "rect": [
+      366,
+      106,
+      458,
+      150
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Clear",
+     "matched": true,
+     "ssim": 0.1925,
+     "ink_iou": 0.1375,
+     "color": 0.6729,
+     "score": 29.33,
+     "rect": [
+      454,
+      106,
+      546,
+      150
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Notes: 0",
+     "matched": true,
+     "ssim": 0.6527,
+     "ink_iou": 0.8344,
+     "color": 0.358,
+     "score": 64.26,
+     "rect": [
+      14,
+      152,
+      326,
+      188
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "(no notes yet)",
+     "matched": true,
+     "ssim": 0.2298,
+     "ink_iou": 0.7989,
+     "color": 0.1531,
+     "score": 40.98,
+     "rect": [
+      14,
+      186,
+      546,
+      418
+     ]
+    }
+   ],
+   "anchor_self": 100.0,
+   "anchor_blank": 35.67
+  },
+  "text-dark": {
+   "score": 19.71,
+   "widget": 30.5,
+   "chrome": 23.96,
+   "chrome_detail": {
+    "ssim": 0.0833,
+    "height_ratio": 0.6875,
+    "color": 0.0,
+    "ref_h": 32,
+    "test_h": 22
+   },
+   "window_ssim": 0.0,
+   "background": 0.0,
+   "background_dE": 82.48,
+   "frame": {
+    "ref": [
+     480,
+     352
+    ],
+    "test": [
+     480,
+     342
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Name:",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.7517,
+     "color": 0.0,
+     "score": 26.31,
+     "rect": [
+      14,
+      54,
+      126,
+      86
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.7526,
+     "color": 0.0,
+     "score": 26.34,
+     "rect": [
+      124,
+      52,
+      456,
+      88
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "City:",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.8688,
+     "color": 0.0,
+     "score": 30.41,
+     "rect": [
+      14,
+      94,
+      126,
+      126
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Cupertino",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.9583,
+     "color": 0.0,
+     "score": 33.54,
+     "rect": [
+      124,
+      92,
+      456,
+      128
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Disabled:",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.7812,
+     "color": 0.0,
+     "score": 27.34,
+     "rect": [
+      14,
+      134,
+      126,
+      166
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Not editable",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.9583,
+     "color": 0.0,
+     "score": 33.54,
+     "rect": [
+      124,
+      132,
+      456,
+      168
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Password:",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.7853,
+     "color": 0.0,
+     "score": 27.49,
+     "rect": [
+      14,
+      174,
+      126,
+      206
+     ]
+    },
+    {
+     "class": "NSSecureTextField",
+     "text": "secret",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.9583,
+     "color": 0.0,
+     "score": 33.54,
+     "rect": [
+      124,
+      172,
+      456,
+      208
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bordered:",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.7956,
+     "color": 0.0,
+     "score": 27.85,
+     "rect": [
+      14,
+      214,
+      126,
+      246
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Square border",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 1.0,
+     "color": 0.0,
+     "score": 35.0,
+     "rect": [
+      124,
+      212,
+      456,
+      248
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Large:",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.878,
+     "color": 0.0,
+     "score": 30.73,
+     "rect": [
+      14,
+      262,
+      126,
+      294
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Large 17 pt text",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.9688,
+     "color": 0.0,
+     "score": 33.91,
+     "rect": [
+      124,
+      258,
+      456,
+      302
+     ]
+    }
+   ],
+   "anchor_self": 100.0,
+   "anchor_blank": 31.17
+  },
+  "text-light": {
+   "score": 39.44,
+   "widget": 40.14,
+   "chrome": 22.6,
+   "chrome_detail": {
+    "ssim": 0.0493,
+    "height_ratio": 0.6875,
+    "color": 0.0,
+    "ref_h": 32,
+    "test_h": 22
+   },
+   "window_ssim": 20.52,
+   "background": 84.37,
+   "background_dE": 6.25,
+   "frame": {
+    "ref": [
+     480,
+     352
+    ],
+    "test": [
+     480,
+     342
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSTextField",
+     "text": "Name:",
+     "matched": true,
+     "ssim": 0.5706,
+     "ink_iou": 0.7517,
+     "color": 0.3232,
+     "score": 57.21,
+     "rect": [
+      14,
+      54,
+      126,
+      86
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "",
+     "matched": true,
+     "ssim": 0.1153,
+     "ink_iou": 0.7526,
+     "color": 0.143,
+     "score": 34.53,
+     "rect": [
+      124,
+      52,
+      456,
+      88
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "City:",
+     "matched": true,
+     "ssim": 0.6308,
+     "ink_iou": 0.931,
+     "color": 0.4511,
+     "score": 69.1,
+     "rect": [
+      14,
+      94,
+      126,
+      126
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Cupertino",
+     "matched": true,
+     "ssim": 0.0775,
+     "ink_iou": 0.1042,
+     "color": 0.0852,
+     "score": 8.88,
+     "rect": [
+      124,
+      92,
+      456,
+      128
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Disabled:",
+     "matched": true,
+     "ssim": 0.4449,
+     "ink_iou": 0.7812,
+     "color": 0.2549,
+     "score": 51.51,
+     "rect": [
+      14,
+      134,
+      126,
+      166
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Not editable",
+     "matched": true,
+     "ssim": 0.0867,
+     "ink_iou": 0.0978,
+     "color": 0.2491,
+     "score": 13.12,
+     "rect": [
+      124,
+      132,
+      456,
+      168
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Password:",
+     "matched": true,
+     "ssim": 0.4852,
+     "ink_iou": 0.7853,
+     "color": 0.27,
+     "score": 53.65,
+     "rect": [
+      14,
+      174,
+      126,
+      206
+     ]
+    },
+    {
+     "class": "NSSecureTextField",
+     "text": "secret",
+     "matched": true,
+     "ssim": 0.0243,
+     "ink_iou": 0.0447,
+     "color": 0.0142,
+     "score": 2.89,
+     "rect": [
+      124,
+      172,
+      456,
+      208
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Bordered:",
+     "matched": true,
+     "ssim": 0.4523,
+     "ink_iou": 0.7956,
+     "color": 0.2159,
+     "score": 51.33,
+     "rect": [
+      14,
+      214,
+      126,
+      246
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Square border",
+     "matched": true,
+     "ssim": 0.5465,
+     "ink_iou": 1.0,
+     "color": 0.3679,
+     "score": 66.06,
+     "rect": [
+      124,
+      212,
+      456,
+      248
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Large:",
+     "matched": true,
+     "ssim": 0.583,
+     "ink_iou": 0.878,
+     "color": 0.3248,
+     "score": 62.17,
+     "rect": [
+      14,
+      262,
+      126,
+      294
+     ]
+    },
+    {
+     "class": "NSTextField",
+     "text": "Large 17 pt text",
+     "matched": true,
+     "ssim": 0.0694,
+     "ink_iou": 0.1754,
+     "color": 0.092,
+     "score": 11.21,
+     "rect": [
+      124,
+      258,
+      456,
+      302
+     ]
+    }
+   ],
+   "anchor_self": 100.0,
+   "anchor_blank": 26.38
+  },
+  "toggles-dark": {
+   "score": 15.44,
+   "widget": 20.77,
+   "chrome": 24.38,
+   "chrome_detail": {
+    "ssim": 0.0938,
+    "height_ratio": 0.6875,
+    "color": 0.0,
+    "ref_h": 32,
+    "test_h": 22
+   },
+   "window_ssim": 0.0,
+   "background": 0.0,
+   "background_dE": 82.48,
+   "frame": {
+    "ref": [
+     480,
+     372
+    ],
+    "test": [
+     480,
+     362
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSButton",
+     "text": "Checkbox on",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.5446,
+     "color": 0.0,
+     "score": 19.06,
+     "rect": [
+      14,
+      50,
+      226,
+      82
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Checkbox off",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.5461,
+     "color": 0.0,
+     "score": 19.11,
+     "rect": [
+      14,
+      76,
+      226,
+      108
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Checkbox mixed",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.5682,
+     "color": 0.0,
+     "score": 19.89,
+     "rect": [
+      14,
+      102,
+      226,
+      134
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Checkbox disabled",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.5653,
+     "color": 0.0,
+     "score": 19.78,
+     "rect": [
+      14,
+      128,
+      226,
+      160
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Radio selected",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.5462,
+     "color": 0.0,
+     "score": 19.12,
+     "rect": [
+      244,
+      50,
+      456,
+      82
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Radio unselected",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.6457,
+     "color": 0.0,
+     "score": 22.6,
+     "rect": [
+      244,
+      76,
+      456,
+      108
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Radio disabled",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.7037,
+     "color": 0.0,
+     "score": 24.63,
+     "rect": [
+      244,
+      102,
+      456,
+      134
+     ]
+    },
+    {
+     "class": "NSPopUpButton",
+     "text": "Pop-up item",
+     "matched": true,
+     "ssim": 0.0099,
+     "ink_iou": 0.5002,
+     "color": 0.0,
+     "score": 17.9,
+     "rect": [
+      12,
+      174,
+      204,
+      212
+     ]
+    },
+    {
+     "class": "NSPopUpButton",
+     "text": "Pull-down",
+     "matched": true,
+     "ssim": 0.0703,
+     "ink_iou": 0.393,
+     "color": 0.0,
+     "score": 16.57,
+     "rect": [
+      242,
+      174,
+      434,
+      212
+     ]
+    },
+    {
+     "class": "NSSlider",
+     "text": "30",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.9375,
+     "color": 0.0,
+     "score": 32.81,
+     "rect": [
+      14,
+      226,
+      226,
+      262
+     ]
+    },
+    {
+     "class": "NSSlider",
+     "text": "70",
+     "matched": true,
+     "ssim": 0.0759,
+     "ink_iou": 0.5926,
+     "color": 0.0,
+     "score": 23.78,
+     "rect": [
+      244,
+      226,
+      456,
+      270
+     ]
+    },
+    {
+     "class": "NSProgressIndicator",
+     "text": "",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.3991,
+     "color": 0.0,
+     "score": 13.97,
+     "rect": [
+      14,
+      286,
+      456,
+      318
+     ]
+    }
+   ],
+   "anchor_self": 100.0,
+   "anchor_blank": 33.65
+  },
+  "toggles-light": {
+   "score": 34.38,
+   "widget": 30.95,
+   "chrome": 24.09,
+   "chrome_detail": {
+    "ssim": 0.0865,
+    "height_ratio": 0.6875,
+    "color": 0.0,
+    "ref_h": 32,
+    "test_h": 22
+   },
+   "window_ssim": 11.83,
+   "background": 84.37,
+   "background_dE": 6.25,
+   "frame": {
+    "ref": [
+     480,
+     372
+    ],
+    "test": [
+     480,
+     362
+    ]
+   },
+   "widgets": [
+    {
+     "class": "NSButton",
+     "text": "Checkbox on",
+     "matched": true,
+     "ssim": 0.2258,
+     "ink_iou": 0.55,
+     "color": 0.0545,
+     "score": 29.64,
+     "rect": [
+      14,
+      50,
+      226,
+      82
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Checkbox off",
+     "matched": true,
+     "ssim": 0.2083,
+     "ink_iou": 0.6931,
+     "color": 0.2745,
+     "score": 39.45,
+     "rect": [
+      14,
+      76,
+      226,
+      108
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Checkbox mixed",
+     "matched": true,
+     "ssim": 0.2444,
+     "ink_iou": 0.5682,
+     "color": 0.0479,
+     "score": 30.86,
+     "rect": [
+      14,
+      102,
+      226,
+      134
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Checkbox disabled",
+     "matched": true,
+     "ssim": 0.3198,
+     "ink_iou": 0.5653,
+     "color": 0.5874,
+     "score": 47.26,
+     "rect": [
+      14,
+      128,
+      226,
+      160
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Radio selected",
+     "matched": true,
+     "ssim": 0.2624,
+     "ink_iou": 0.5462,
+     "color": 0.1142,
+     "score": 32.47,
+     "rect": [
+      244,
+      50,
+      456,
+      82
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Radio unselected",
+     "matched": true,
+     "ssim": 0.2336,
+     "ink_iou": 0.7419,
+     "color": 0.2251,
+     "score": 40.94,
+     "rect": [
+      244,
+      76,
+      456,
+      108
+     ]
+    },
+    {
+     "class": "NSButton",
+     "text": "Radio disabled",
+     "matched": true,
+     "ssim": 0.2914,
+     "ink_iou": 0.7037,
+     "color": 0.6571,
+     "score": 52.71,
+     "rect": [
+      244,
+      102,
+      456,
+      134
+     ]
+    },
+    {
+     "class": "NSPopUpButton",
+     "text": "Pop-up item",
+     "matched": true,
+     "ssim": 0.0109,
+     "ink_iou": 0.4616,
+     "color": 0.5246,
+     "score": 29.7,
+     "rect": [
+      12,
+      174,
+      204,
+      212
+     ]
+    },
+    {
+     "class": "NSPopUpButton",
+     "text": "Pull-down",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.3906,
+     "color": 0.5246,
+     "score": 26.78,
+     "rect": [
+      242,
+      174,
+      434,
+      212
+     ]
+    },
+    {
+     "class": "NSSlider",
+     "text": "30",
+     "matched": true,
+     "ssim": 0.2357,
+     "ink_iou": 0.1528,
+     "color": 0.0,
+     "score": 14.77,
+     "rect": [
+      14,
+      226,
+      226,
+      262
+     ]
+    },
+    {
+     "class": "NSSlider",
+     "text": "70",
+     "matched": true,
+     "ssim": 0.0,
+     "ink_iou": 0.391,
+     "color": 0.0,
+     "score": 13.69,
+     "rect": [
+      244,
+      226,
+      456,
+      270
+     ]
+    },
+    {
+     "class": "NSProgressIndicator",
+     "text": "",
+     "matched": true,
+     "ssim": 0.1198,
+     "ink_iou": 0.24,
+     "color": 0.0,
+     "score": 13.19,
+     "rect": [
+      14,
+      286,
+      456,
+      318
+     ]
+    }
+   ],
+   "anchor_self": 100.0,
+   "anchor_blank": 27.83
+  }
+ }
+}

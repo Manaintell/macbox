@@ -1,0 +1,14 @@
+Validation layer requested but not available. Ignoring...
+objc[30]: Class MBXConstraintState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/appkit_window (0x100012bd8) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f49528798f0). One of the two will be used. Which one is undefined.
+objc[30]: Class MBXAnchorState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/appkit_window (0x100012c28) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f4952879940). One of the two will be used. Which one is undefined.
+objc[30]: Class NSLayoutXAxisAnchor is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/appkit_window (0x100012c78) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f4952879990). One of the two will be used. Which one is undefined.
+objc[30]: Class NSLayoutYAxisAnchor is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/appkit_window (0x100012cc8) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f49528799e0). One of the two will be used. Which one is undefined.
+objc[30]: Class MBXLayoutScheduler is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/appkit_window (0x100012d18) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f4952879a30). One of the two will be used. Which one is undefined.
+objc[30]: Class MBXStackState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/appkit_window (0x100012d68) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f4952879a80). One of the two will be used. Which one is undefined.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+did finish launching
+window shown
+visible=1 subviews=2 title=macbox AppKit test
+screen ok=1
+button clicked: label=Button clicked

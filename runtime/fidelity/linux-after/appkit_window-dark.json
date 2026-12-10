@@ -1,0 +1,1 @@
+{"title":"macbox AppKit test","frame_w":420.0,"frame_h":292.0,"content":{"x":0.0,"y":32.0,"w":420.0,"h":260.0},"key":0,"appearance":"","accent":"","frame_view":"NSThemeFrame","items":[{"class":"NSTextField","text":"Button clicked","x":40.0,"y":84.0,"w":340.0,"h":28.0},{"class":"NSButton","text":"Click me","x":140.0,"y":166.0,"w":140.0,"h":36.0}]}

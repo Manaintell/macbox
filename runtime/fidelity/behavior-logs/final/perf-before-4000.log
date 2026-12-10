@@ -1,0 +1,16 @@
+Validation layer requested but not available. Ignoring...
+objc[327]: Class MBXConstraintState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/perf_longtext (0x1000137d8) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f3c614cc8f0). One of the two will be used. Which one is undefined.
+objc[327]: Class MBXAnchorState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/perf_longtext (0x100013828) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f3c614cc940). One of the two will be used. Which one is undefined.
+objc[327]: Class NSLayoutXAxisAnchor is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/perf_longtext (0x100013878) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f3c614cc990). One of the two will be used. Which one is undefined.
+objc[327]: Class NSLayoutYAxisAnchor is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/perf_longtext (0x1000138c8) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f3c614cc9e0). One of the two will be used. Which one is undefined.
+objc[327]: Class MBXLayoutScheduler is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/perf_longtext (0x100013918) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f3c614cca30). One of the two will be used. Which one is undefined.
+objc[327]: Class MBXStackState is implemented in both /Volumes/SystemRoot/tmp/fidelity-linux-build/perf_longtext (0x100013968) and /System/Library/Frameworks/AppKit.framework/Resources/Backends/MacboxTheme.backend/Contents/MacOS/MacboxTheme (0x7f3c614cca80). One of the two will be used. Which one is undefined.
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+window shown
+2026-12-10 15:44:22.600 perf_longtext[327:3e9] MapNotify
+2026-12-10 15:44:22.602 perf_longtext[327:3e9] VisibilityNotify
+ready-for-typing
+2026-12-10 15:44:23.143 perf_longtext[327:3e9] EnterNotify
+filled chars=4000 (typed) at=1796917737.374 typing_cpu_s=264.71
+PERF chars=4000 cpu_pct=0.1 PASS

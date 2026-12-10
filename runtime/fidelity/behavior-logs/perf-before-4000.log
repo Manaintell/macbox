@@ -1,0 +1,30 @@
+Validation layer requested but not available. Ignoring...
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+window shown
+2026-12-10 15:29:26.322 perf_longtext[78:3e9] MapNotify
+2026-12-10 15:29:26.323 perf_longtext[78:3e9] VisibilityNotify
+ready-for-typing
+2026-12-10 15:29:26.902 perf_longtext[78:3e9] EnterNotify
+filled chars=4000 (typed) at=1796916789.508 typing_cpu_s=216.52
+TRACE inclusive wall time over 222.68 s (method: total_s calls ms/call)
+  displayIfNeeded                                          211.95  12009   17.65
+  processEditing                                           189.05  12005   15.75
+  validateGlyphsAndLayoutForContainer:                      15.43  36011    0.43
+  drawGlyphsForGlyphRange:atPoint:                           4.12   8003    0.52
+  sendEvent:                                                 3.28   8000    0.41
+  keyDown:                                                   3.27   4000    0.82
+  interpretKeyEvents:                                        3.25   4000    0.81
+  insertText:                                                3.19   4000    0.80
+  flushWindow                                                2.41  16009    0.15
+  drawRect:                                                  2.02   4001    0.50
+  sizeToFit                                                  0.65   8002    0.08
+  setSelectedRange:                                          0.34   8001    0.04
+  didChangeText                                              0.11   4000    0.03
+  textDidChange:                                             0.08   4000    0.02
+  drawBackgroundForGlyphRange:atPoint:                       0.04   8003    0.01
+  scrollRangeToVisible:                                      0.02   4000    0.01
+  scrollToPoint:                                             0.00   4000    0.00
+  _insertionPointTimerFired:                                 0.00    445    0.00
+  updateInsertionPointStateAndRestartTimer:                  0.00      2    0.19
+PERF chars=4000 cpu_pct=0.1 PASS
