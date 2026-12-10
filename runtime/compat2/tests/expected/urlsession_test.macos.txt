@@ -1,0 +1,56 @@
+urlsession_test
+CHECK config-copy                        ok
+CHECK default-config-timeout             ok
+CHECK get-no-error                       ok
+CHECK get-status-200                     ok
+CHECK get-is-http-response               ok
+CHECK get-json                           ok
+INFO get MIMEType=application/json encoding=utf-8 length=94 url=/api/items
+CHECK get-header-case-insensitive        ok
+CHECK get-allHeaderFields                ok
+CHECK post-echo                          ok
+CHECK upload-put                         ok
+INFO default body content-type=application/x-www-form-urlencoded
+CHECK status-404-no-error                ok
+CHECK status-404-body                    ok
+CHECK status-500                         ok
+CHECK redirect-followed                  ok
+CHECK redirect-303-becomes-get           ok
+CHECK config-additional-header           ok
+CHECK user-agent-sent                    ok
+CHECK request-header-wins                ok
+CHECK gzip-decoded                       ok
+CHECK chunked                            ok
+INFO chunked expectedContentLength=-1
+INFO suggestedFilename=report.txt
+INFO suggestedFilename(items)=items.json
+CHECK cookie-roundtrip                   ok
+CHECK connect-refused                    ok
+CHECK error-failing-url                  ok
+CHECK timeout                            ok
+CHECK unsupported-scheme                 ok
+CHECK state-suspended-before-resume      ok
+CHECK state-running                      ok
+CHECK cancel-error                       ok
+CHECK state-completed                    ok
+CHECK task-identifiers-increase          ok
+CHECK task-original-request              ok
+CHECK download-size                      ok
+CHECK download-location-set              ok
+CHECK delegate-retained                  ok
+INFO data-delegate events=response:200,data,complete
+CHECK data-delegate-bytes                ok
+INFO disposition-cancel events=response:200,complete:-999
+INFO redirect events=redirect:302->/redirect/1,redirect:302->/redirect/0,response:200,data,complete
+INFO redirect-refused events=redirect:302->/redirect/1,response:302,data,complete status=302
+INFO download-delegate events=write,finished-download,complete
+CHECK download-delegate-file             ok
+INFO upload-delegate events=sent,response:200,data,complete
+CHECK upload-file-body                   ok
+INFO handler-on-delegate-session events=
+CHECK did-become-invalid                 ok
+INFO task-after-invalidate threw=1
+CHECK shared-session                     ok
+CHECK shared-session-singleton           ok
+CHECK https-example.com                  ok
+RESULT PASS

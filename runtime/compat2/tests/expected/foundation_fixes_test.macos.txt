@@ -1,0 +1,44 @@
+indexset 0,2,3: count=3 first=0 last=3 ranges=[0+1 2+2] has3=1 has4=0
+indexset +7,5,6,1: count=7 first=0 last=7 ranges=[0+4 5+3] has3=1 has4=0
+indexset +10..14,20..21,12..20: count=19 first=0 last=21 ranges=[0+4 5+3 10+12] has3=1 has4=0
+indexset -3,-11..13: count=15 first=0 last=21 ranges=[0+3 5+3 10+1 14+8] has3=0 has4=0
+indexset +{30,31,40,42}: count=19 first=0 last=42 ranges=[0+3 5+3 10+1 14+8 30+2 40+1 42+1] has3=0 has4=0
+indexset -0..7: count=13 first=10 last=42 ranges=[10+1 14+8 30+2 40+1 42+1] has3=0 has4=0
+indexset shift(20,+3): count=13 first=10 last=45 ranges=[10+1 14+6 23+2 33+2 43+1 45+1] has3=0 has4=0
+indexset shift(30,-2): count=13 first=10 last=43 ranges=[10+1 14+6 23+2 31+2 41+1 43+1] has3=0 has4=0
+indexset 9,7,5,3,1: count=5 first=1 last=9 ranges=[1+1 3+1 5+1 7+1 9+1] has3=1 has4=0
+indexset gt(3)=5 lt(3)=1 countInRange(0,6)=3
+indexset enumerate=1,3,5,7,9
+indexset archived 9,7,5,3,1: count=5 first=1 last=9 ranges=[1+1 3+1 5+1 7+1 9+1] has3=1 has4=0
+indexset indexesPassingTest(!=5): count=4 first=1 last=9 ranges=[1+1 3+1 7+1 9+1] has3=1 has4=0
+indexset objectsAtIndexes=bdfhj
+lines: 4 [alpha|beta|gamma|delta]
+lines-stop: 3 [one|two|]
+lines-empty: 0
+substrings ByLines: 'a'0+1/0+2 'bb'2+2/2+4 'ccc'6+3/6+4 'd'10+1/10+1
+substrings ByParagraphs: 'a'0+1/0+2 'bb\u2028cc'2+5/2+6 'd'8+1/8+2
+substrings ByLines|Reverse: 'z'4+1/4+1 'y'2+1/2+2 'x'0+1/0+2
+substrings ByComposed: 'a'0+1/0+1 'e\u0301'1+2/1+2 '\ud83d\ude00'3+2/3+2 'z'5+1/5+1
+substrings range(3,15): 'st line'3+7 'second '11+7
+prefix: 'abc' 'Hel' '' 'same' ''
+json sorted: {"9":false,"10":"ten","alpha":[1,2.5,"x"],"Beta":{"b":true,"k":null},"zeta":1}
+json sorted+pretty: {\n  "9" : false,\n  "10" : "ten",\n  "alpha" : [\n    1,\n    2.5,\n    "x"\n  ],\n  "Beta" : {\n    "b" : true,\n    "k" : null\n  },\n  "zeta" : 1\n}
+json empty-pretty: {\n  "a" : [\n\n  ],\n  "b" : {\n\n  }\n}
+json empty: [[],{}]
+json escapes: ["q\"b\\s\/n\nr\rt\tb\bf\fu\u001e\u00e9\u2028"]
+json no-slash-escape: ["a/b"]
+json numbers: [0,-1,42,3,0.10000000000000001,0.33333333333333331,1e+20,1.4999999999999999e-07,123456789012345678,1.1000000238418579,18446744073709551615,true]
+json fragment: "str"
+json fragment-not-allowed: exception NSInvalidArgumentException
+json nan: exception NSInvalidArgumentException
+json bad-key: exception NSInvalidArgumentException
+json valid: 1 0 0 0
+calendar ids: gregorian iso8601 buddhist hebrew
+calendar gregorian: ok id=gregorian
+calendar buddhist: id=buddhist year(1970)=2513
+subpathsOfDirectoryAtPath: a,a/b,a/b/deep.txt,a/mid.txt,top.txt error=nil
+subpathsAtPath: a,a/b,a/b/deep.txt,a/mid.txt,top.txt
+subpaths missing: result=nil domain=NSCocoaErrorDomain code=260
+remove missing: ok=0 domain=NSCocoaErrorDomain code=4 underlying=NSPOSIXErrorDomain/2 path=nope
+remove missing url: ok=0 domain=NSCocoaErrorDomain code=4
+remove tree: ok=1 exists=0

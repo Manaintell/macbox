@@ -1,0 +1,61 @@
+full: string=https://us%20er:p%40ss@example.com:8443/a%20b/c;d?x=1&y=two%20words#frag%20x scheme=https user=us er password=p@ss host=example.com port=8443 path=/a b/c;d query=x=1&y=two words fragment=frag x
+  encoded: user=us%20er host=example.com path=/a%20b/c;d query=x=1&y=two%20words fragment=frag%20x items=[x=1 y=two words]
+  ranges: scheme=0+5 user=8+7 password=16+6 host=23+11 port=35+4 path=39+10 query=50+17 fragment=68+8 URL=https://us%20er:p%40ss@example.com:8443/a%20b/c;d?x=1&y=two%20words#frag%20x
+ipv6: string=http://[::1]:8080/p scheme=http user=(nil) password=(nil) host=[::1] port=8080 path=/p query=(nil) fragment=(nil)
+  encoded: user=(nil) host=[::1] path=/p query=(nil) fragment=(nil) items=(nil)
+  ranges: scheme=0+4 user=- password=- host=7+5 port=13+4 path=17+2 query=- fragment=- URL=http://[::1]:8080/p
+empty-port: string=http://h:/x scheme=http user=(nil) password=(nil) host=h port=(nil) path=/x query=(nil) fragment=(nil)
+  encoded: user=(nil) host=h path=/x query=(nil) fragment=(nil) items=(nil)
+  ranges: scheme=0+4 user=- password=- host=7+1 port=- path=9+2 query=- fragment=- URL=http://h:/x
+relative: string=dir/file.txt?q scheme=(nil) user=(nil) password=(nil) host=(nil) port=(nil) path=dir/file.txt query=q fragment=(nil)
+  encoded: user=(nil) host=(nil) path=dir/file.txt query=q fragment=(nil) items=[q=(nil)]
+  ranges: scheme=- user=- password=- host=- port=- path=0+12 query=13+1 fragment=- URL=dir/file.txt?q
+file: string=file:///tmp/a.txt scheme=file user=(nil) password=(nil) host= port=(nil) path=/tmp/a.txt query=(nil) fragment=(nil)
+  encoded: user=(nil) host= path=/tmp/a.txt query=(nil) fragment=(nil) items=(nil)
+  ranges: scheme=0+4 user=- password=- host=7+0 port=- path=7+10 query=- fragment=- URL=file:///tmp/a.txt
+mailto: string=mailto:someone@example.com scheme=mailto user=(nil) password=(nil) host=(nil) port=(nil) path=someone@example.com query=(nil) fragment=(nil)
+  encoded: user=(nil) host=(nil) path=someone@example.com query=(nil) fragment=(nil) items=(nil)
+  ranges: scheme=0+6 user=- password=- host=- port=- path=7+19 query=- fragment=- URL=mailto:someone@example.com
+invalid-space: nil components
+empty-query: string=http://h/p? scheme=http user=(nil) password=(nil) host=h port=(nil) path=/p query= fragment=(nil)
+  encoded: user=(nil) host=h path=/p query= fragment=(nil) items=[]
+  ranges: scheme=0+4 user=- password=- host=7+1 port=- path=8+2 query=11+0 fragment=- URL=http://h/p?
+double-amp: string=http://h/p?a&&b=&=c scheme=http user=(nil) password=(nil) host=h port=(nil) path=/p query=a&&b=&=c fragment=(nil)
+  encoded: user=(nil) host=h path=/p query=a&&b=&=c fragment=(nil) items=[a=(nil) =(nil) b= =c]
+  ranges: scheme=0+4 user=- password=- host=7+1 port=- path=8+2 query=11+8 fragment=- URL=http://h/p?a&&b=&=c
+from-url: string=http://h/base/sub/x?y=1 scheme=http user=(nil) password=(nil) host=h port=(nil) path=/base/sub/x query=y=1 fragment=(nil)
+  encoded: user=(nil) host=h path=/base/sub/x query=y=1 fragment=(nil) items=[y=1]
+  ranges: scheme=0+4 user=- password=- host=7+1 port=- path=8+11 query=20+3 fragment=- URL=http://h/base/sub/x?y=1
+from-url-unresolved: string=sub/x?y=1 scheme=(nil) user=(nil) password=(nil) host=(nil) port=(nil) path=sub/x query=y=1 fragment=(nil)
+  encoded: user=(nil) host=(nil) path=sub/x query=y=1 fragment=(nil) items=[y=1]
+  ranges: scheme=- user=- password=- host=- port=- path=0+5 query=6+3 fragment=- URL=sub/x?y=1
+init: string= scheme=(nil) user=(nil) password=(nil) host=(nil) port=(nil) path= query=(nil) fragment=(nil)
+  encoded: user=(nil) host=(nil) path= query=(nil) fragment=(nil) items=(nil)
+  ranges: scheme=- user=- password=- host=- port=- path=0+0 query=- fragment=- URL=
+built: string=https://me:you%40@api.example.com/v1/search%20items;x?q=a%20b+c%26d%3De/f?g&flag&empty=&%C3%BC=%C3%A9%23#sec%202 scheme=https user=me:you@ password=(nil) host=api.example.com port=(nil) path=/v1/search items;x query=q=a b+c&d=e/f?g&flag&empty=&ü=é# fragment=sec 2
+  encoded: user=me:you%40 host=api.example.com path=/v1/search%20items;x query=q=a%20b+c%26d%3De/f?g&flag&empty=&%C3%BC=%C3%A9%23 fragment=sec%202 items=[q=a b+c&d=e/f?g flag=(nil) empty= ü=é#]
+  ranges: scheme=0+5 user=8+2 password=11+6 host=18+15 port=- path=33+20 query=54+50 fragment=105+7 URL=https://me:you%40@api.example.com/v1/search%20items;x?q=a%20b+c%26d%3De/f?g&flag&empty=&%C3%BC=%C3%A9%23#sec%202
+items-empty: string=https://me:you%40@api.example.com/v1/search%20items;x?#sec%202 scheme=https user=me:you@ password=(nil) host=api.example.com port=(nil) path=/v1/search items;x query= fragment=sec 2
+  encoded: user=me:you%40 host=api.example.com path=/v1/search%20items;x query= fragment=sec%202 items=[]
+  ranges: scheme=0+5 user=8+2 password=11+6 host=18+15 port=- path=33+20 query=54+0 fragment=55+7 URL=https://me:you%40@api.example.com/v1/search%20items;x?#sec%202
+items-nil-port: string=https://me:you%40@api.example.com:443/v1/search%20items;x#sec%202 scheme=https user=me:you@ password=(nil) host=api.example.com port=443 path=/v1/search items;x query=(nil) fragment=sec 2
+  encoded: user=me:you%40 host=api.example.com path=/v1/search%20items;x query=(nil) fragment=sec%202 items=(nil)
+  ranges: scheme=0+5 user=8+2 password=11+6 host=18+15 port=34+3 path=37+20 query=- fragment=58+7 URL=https://me:you%40@api.example.com:443/v1/search%20items;x#sec%202
+host-ipv6-set: string=(nil) scheme=https user=me:you@ password=(nil) host=::1 port=443 path=/v1/search items;x query=(nil) fragment=sec 2
+  encoded: user=me:you%40 host=%3A%3A1 path=/v1/search%20items;x query=(nil) fragment=sec%202 items=(nil)
+  ranges: scheme=- user=- password=- host=- port=- path=- query=- fragment=- URL=(nil)
+host-with-relative-path: string=(nil) scheme=(nil) user=(nil) password=(nil) host=h port=(nil) path=relative query=(nil) fragment=(nil)
+  encoded: user=(nil) host=h path=relative query=(nil) fragment=(nil) items=(nil)
+  ranges: scheme=- user=- password=- host=- port=- path=- query=- fragment=- URL=(nil)
+no-host-double-slash-path: string=(nil) scheme=(nil) user=(nil) password=(nil) host=(nil) port=(nil) path=//double query=(nil) fragment=(nil)
+  encoded: user=(nil) host=(nil) path=//double query=(nil) fragment=(nil) items=(nil)
+  ranges: scheme=- user=- password=- host=- port=- path=- query=- fragment=- URL=(nil)
+percent-setters: string=http://h/x%2Fy?a=%20b&c scheme=http user=(nil) password=(nil) host=h port=(nil) path=/x/y query=a= b&c fragment=(nil)
+  encoded: user=(nil) host=h path=/x%2Fy query=a=%20b&c fragment=(nil) items=[a= b c=(nil)]
+  ranges: scheme=0+4 user=- password=- host=7+1 port=- path=8+6 query=15+8 fragment=- URL=http://h/x%2Fy?a=%20b&c
+percent-items: string=http://h/x%2Fy?k%20=v%26 scheme=http user=(nil) password=(nil) host=h port=(nil) path=/x/y query=k =v& fragment=(nil)
+  encoded: user=(nil) host=h path=/x%2Fy query=k%20=v%26 fragment=(nil) items=[k =v&]
+  ranges: scheme=0+4 user=- password=- host=7+1 port=- path=8+6 query=15+9 fragment=- URL=http://h/x%2Fy?k%20=v%26
+copy equal=1 same=0
+item equal=1 class-ok=1 name=n value=v nilvalue=(nil)
+URLRelativeToURL=http://h/dir/page?x=1

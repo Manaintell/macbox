@@ -1,0 +1,23 @@
+path  '/': filename='' stem='' ext='' parent='/' rootdir='/' relative='' abs=1
+path  '/a/b.txt': filename='b.txt' stem='b' ext='.txt' parent='/a' rootdir='/' relative='a/b.txt' abs=1
+path  'a/b/': filename='' stem='' ext='' parent='a/b' rootdir='' relative='a/b/' abs=0
+path  'rel': filename='rel' stem='rel' ext='' parent='' rootdir='' relative='rel' abs=0
+path  '.': filename='.' stem='.' ext='' parent='' rootdir='' relative='.' abs=0
+path  '..': filename='..' stem='..' ext='' parent='' rootdir='' relative='..' abs=0
+path  '/x/.profile': filename='.profile' stem='.profile' ext='' parent='/x' rootdir='/' relative='x/.profile' abs=1
+path  'dir/archive.tar.gz': filename='archive.tar.gz' stem='archive.tar' ext='.gz' parent='dir' rootdir='' relative='dir/archive.tar.gz' abs=0
+path  '//double//slash': filename='slash' stem='slash' ext='' parent='//double' rootdir='/' relative='double//slash' abs=1
+path  '': filename='' stem='' ext='' parent='' rootdir='' relative='' abs=0
+create_directories 1
+create_directories again 0
+create_directory new 1 existing 0
+exists 10 is_dir 1 is_file 1 size 7
+status missing type=-1 ec=2
+recursive: /a/ /a/b/ /a/b/c/ /a/b/two.txt(f) /a/one.txt(f) /d/ /top.txt(f)
+directory_iterator: a d top.txt
+max depth 2
+remove file 1 again 0
+filesystem_error code=2 path1=missing
+remove_all 7 exists 0
+remove_all missing 0
+temp_directory_path nonempty 1 current_path abs 1
