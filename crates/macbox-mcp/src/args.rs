@@ -116,3 +116,110 @@ pub struct LogsArgs {
     #[serde(default)]
     pub limit: Option<u32>,
 }
+
+/// Arguments of the `screenshot` tool. With no arguments the device's original image is
+/// returned byte for byte (the historical behaviour).
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+pub struct ScreenshotArgs {
+    /// Downscale so the image is at most this many pixels wide (aspect ratio kept, never
+    /// upscaled). The reply states how image pixels map to device points so taps stay correct.
+    #[serde(default)]
+    pub max_width: Option<u32>,
+    /// Re-encode as JPEG with this quality (1-100). Much smaller than PNG for UI screens.
+    #[serde(default)]
+    pub quality: Option<u8>,
+}
+
+/// Arguments of the `observe` tool (also the optional `observe` field of `act`).
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+pub struct ObserveArgs {
+    /// Include a screenshot (default true).
+    #[serde(default)]
+    pub include_screenshot: Option<bool>,
+    /// Include the compact UI tree (default true).
+    #[serde(default)]
+    pub include_tree: Option<bool>,
+    /// List only interactive elements (buttons, text fields, cells, switches, links, tabs, ...)
+    /// as a flat list. Usually all you need to decide the next action. Default false.
+    #[serde(default)]
+    pub only_interactive: Option<bool>,
+    /// Maximum tree depth (default 25); deeper subtrees are summarized as `+N`.
+    #[serde(default)]
+    pub max_depth: Option<u32>,
+    /// Maximum tree lines to return (default 300); the rest are counted, not shown.
+    #[serde(default)]
+    pub max_nodes: Option<u32>,
+    /// Screenshot width in pixels. Default: the screen width in device points, so one image
+    /// pixel = one device point and positions read off the image can be passed to `tap`
+    /// directly. 0 = the device's full resolution.
+    #[serde(default)]
+    pub max_width: Option<u32>,
+    /// Screenshot JPEG quality 1-100 (default 80). Ignored when image_format is "png".
+    #[serde(default)]
+    pub quality: Option<u8>,
+    /// "auto" (default: PNG or JPEG, whichever is smaller), "jpeg" or "png" (lossless).
+    #[serde(default)]
+    pub image_format: Option<String>,
+    /// A `state` token from an earlier `observe` / `act` result, or "last" for the most
+    /// recent one this server returned. Parts that have not changed since then are omitted
+    /// (the reply says "unchanged"), so polling a static screen costs almost nothing.
+    #[serde(default)]
+    pub since: Option<String>,
+}
+
+/// Arguments of the `wait_for` tool and the `wait_for_element` step of `act`.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+pub struct WaitForArgs {
+    /// Label, identifier or value to wait for (same matching as `tap_element`).
+    pub text: String,
+    /// Give up after this many milliseconds (default 10000, max 120000).
+    #[serde(default)]
+    pub timeout_ms: Option<u64>,
+    /// Wait until the element is gone instead of until it appears. Default false.
+    #[serde(default)]
+    pub gone: Option<bool>,
+}
+
+/// Arguments of the `wait` step of `act`.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+pub struct WaitArgs {
+    /// Milliseconds to sleep (max 60000). Prefer `wait_for_element`, which returns as soon
+    /// as the screen is ready.
+    pub ms: u64,
+}
+
+/// One step of an `act` batch. Exactly one key per step, e.g. `{"tap_element": {"text": "Log In"}}`.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ActStep {
+    /// Tap at device points: {"tap": {"x": 195, "y": 420}}.
+    Tap(TapArgs),
+    /// Tap the element with this label / identifier / value: {"tap_element": {"text": "Log In"}}.
+    TapElement(TapElementArgs),
+    /// Swipe in device points: {"swipe": {"from_x": 200, "from_y": 700, "to_x": 200, "to_y": 200}}.
+    Swipe(SwipeArgs),
+    /// Type into the focused field: {"type": {"text": "hello"}}.
+    Type(TypeTextArgs),
+    /// Press a hardware button: {"button": {"name": "home"}}.
+    Button(PressButtonArgs),
+    /// Sleep: {"wait": {"ms": 500}}.
+    Wait(WaitArgs),
+    /// Poll until an element appears (or with gone=true disappears):
+    /// {"wait_for_element": {"text": "Welcome", "timeout_ms": 5000}}.
+    WaitForElement(WaitForArgs),
+    /// Launch an app: {"launch": {"bundle_id": "com.example.MyApp"}}.
+    Launch(BundleArgs),
+    /// Terminate an app: {"terminate": {"bundle_id": "com.example.MyApp"}}.
+    Terminate(BundleArgs),
+}
+
+/// Arguments of the `act` tool.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+pub struct ActArgs {
+    /// Steps to run in order (max 50). Execution stops at the first failing step.
+    pub steps: Vec<ActStep>,
+    /// When set, observe the screen after the steps (also after a failure) and include the
+    /// result, e.g. {"only_interactive": true}. Same options as the `observe` tool.
+    #[serde(default)]
+    pub observe: Option<ObserveArgs>,
+}

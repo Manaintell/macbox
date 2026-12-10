@@ -50,6 +50,10 @@ fn hint(op: &str, err: &Error) -> &'static str {
             "this backend cannot do that. Try an alternative (e.g. `tap` with device-point coordinates, \
              i.e. screenshot pixels divided by the screen scale (usually 3), instead of `tap_element`)."
         }
+        Error::NotFound(_) if op == "wait_for" => {
+            "the element did not reach the expected state in time. Check the on-screen labels listed above, \
+             raise timeout_ms if the app is slow, or call `observe` to see the screen."
+        }
         Error::NotFound(_) if op == "tap_element" => {
             "no element has that text. Call `ui_tree` to see the exact labels, or `screenshot` and `tap` by coordinates."
         }
@@ -110,7 +114,7 @@ pub struct PruneStats {
 }
 
 /// True if `n` or any descendant reports `visible`.
-fn any_visible(n: &UiNode) -> bool {
+pub fn any_visible(n: &UiNode) -> bool {
     n.visible || n.children.iter().any(any_visible)
 }
 

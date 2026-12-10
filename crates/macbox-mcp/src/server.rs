@@ -2,13 +2,14 @@
 
 use std::future::Future;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use base64::Engine as _;
 use macbox_build::{BuildRequest, ProjectKind};
 use macbox_core::{
-    Artifact, DeviceBackend, Error, LogQuery, MacboxConfig, Platform, Point, Result, Swipe,
+    Artifact, DeviceBackend, Error, ImageFormat, LogQuery, MacboxConfig, Platform, Point, Result,
+    Screenshot, Swipe, UiNode,
 };
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -18,8 +19,12 @@ use serde_json::json;
 
 use crate::args::*;
 use crate::format::{
-    candidate_labels, check_coord, error_message, error_result, find_element, format_logs,
-    infer_platform, non_empty, prune_tree, read_bundle_id, text_result,
+    any_visible, candidate_labels, check_coord, error_message, error_result, find_element,
+    format_logs, infer_platform, non_empty, prune_tree, read_bundle_id, text_result,
+};
+use crate::observe::{
+    fnv64, process_image, render_compact, same_aspect, scale_note, ImagePlan, Processed,
+    StateToken, LINE_FORMAT,
 };
 
 /// Upper bound for quick device operations (tap, screenshot, ui_tree, ...). Backends apply
@@ -37,17 +42,37 @@ pub const DEFAULT_LOG_LIMIT: u32 = 200;
 pub const MAX_LOG_LIMIT: u32 = 5000;
 /// Default swipe duration in seconds.
 pub const DEFAULT_SWIPE_SECONDS: f64 = 0.3;
+/// Default `observe` tree line limit.
+pub const DEFAULT_OBSERVE_NODES: u32 = 300;
+/// Default `observe` JPEG quality.
+pub const DEFAULT_JPEG_QUALITY: u8 = 80;
+/// Default / maximum `wait_for` timeout in milliseconds.
+pub const DEFAULT_WAIT_MS: u64 = 10_000;
+pub const MAX_WAIT_MS: u64 = 120_000;
+/// Maximum `wait` step in an `act` batch, in milliseconds.
+pub const MAX_SLEEP_MS: u64 = 60_000;
+/// Maximum number of steps in one `act` call.
+pub const MAX_ACT_STEPS: usize = 50;
+/// Wall-clock budget for one `act` call; remaining steps are skipped once it is spent.
+pub const ACT_BUDGET: Duration = Duration::from_secs(600);
+/// First / maximum delay between `wait_for` polls (the delay grows 1.5x per poll).
+pub const POLL_START: Duration = Duration::from_millis(100);
+pub const POLL_MAX: Duration = Duration::from_millis(1000);
 
 /// Workflow guidance sent to clients in the `initialize` result.
 pub const INSTRUCTIONS: &str = "\
 macbox builds Apple (iOS / macOS) and Electron apps from Linux and drives a device runtime so you can test them \
 (the device is whatever backend this server was started with: an iOS VM, an iOS Simulator, or an Electron app window).
 Typical loop: `doctor` (once, if anything fails) -> `build` {project_dir} -> `boot` -> `install` {path from build} \
--> `launch` {bundle_id} -> `screenshot` / `ui_tree` -> `tap_element` / `tap` / `swipe` / `type_text` -> `logs` -> repeat.
+-> `launch` {bundle_id} -> `observe` {only_interactive: true} -> `act` {steps: [...], observe: {only_interactive: true}} -> `logs` -> repeat.
+Cheapest loop: `observe` returns the screenshot (downscaled so 1 image px = 1 device point) and a compact UI tree in one call; \
+`act` runs several taps / typing / waits in one call and can return the next observation; `wait_for` polls for an element \
+instead of sleeping; pass `since` (the `state` token) to `observe` to skip parts that did not change. \
+The single-action tools (`screenshot`, `ui_tree`, `tap_element`, `tap`, `swipe`, `type_text`, `press_button`) remain available.
 Coordinates for tap/swipe are device POINTS, not screenshot pixels (on iPhones pixels = points x 3; \
 on the electron backend points are CSS pixels, `press_button` is unsupported and `launch` ignores the bundle id). \
-Prefer `tap_element` with a visible label, or take `center` values from `ui_tree`; call `ui_tree` before tapping to find coordinates. \
-After each action take a `screenshot` to verify the result. Errors from macbox come back as tool errors with a Hint line \
+Prefer `tap_element` with a visible label, or take `@x,y` centers from `observe` (or `center` from `ui_tree`). \
+Verify results with the observation `act` returns rather than a separate `screenshot`. Errors from macbox come back as tool errors with a Hint line \
 telling you what to do next; arguments that do not match a tool's input schema are rejected with a short \
 \"failed to deserialize parameters\" tool error (fix the arguments and call again).";
 
@@ -58,7 +83,18 @@ telling you what to do next; arguments that do not match a tool's input schema a
 pub struct MacboxServer {
     cfg: Arc<MacboxConfig>,
     backend: Arc<dyn DeviceBackend>,
+    /// Change-detection state for `observe` / `act` (`since: "last"`) and the last known
+    /// screen size in points. Shared by clones; never held across an await.
+    observed: Arc<Mutex<ObserveState>>,
     tool_router: ToolRouter<MacboxServer>,
+}
+
+#[derive(Debug, Default)]
+struct ObserveState {
+    /// Token of the most recent observation returned.
+    last: Option<StateToken>,
+    /// Root frame size (device points) of the most recent UI tree seen.
+    point_size: Option<(f64, f64)>,
 }
 
 impl std::fmt::Debug for MacboxServer {
@@ -107,6 +143,125 @@ fn artifact_json(a: &Artifact) -> serde_json::Value {
     })
 }
 
+/// Validate a JPEG quality argument.
+fn check_quality(q: u8) -> Result<u8> {
+    if !(1..=100).contains(&q) {
+        return Err(Error::Config(format!("quality must be 1-100 (got {q})")));
+    }
+    Ok(q)
+}
+
+/// `WxH px`, or `unknown size`.
+fn dims(w: u32, h: u32) -> String {
+    if w > 0 && h > 0 {
+        format!("{w}x{h} px")
+    } else {
+        "unknown size".to_string()
+    }
+}
+
+/// Run [`process_image`] off the async runtime (decode / resize / encode are CPU-bound).
+async fn process_blocking(shot: Screenshot, plan: ImagePlan) -> Result<Processed> {
+    tokio::task::spawn_blocking(move || process_image(&shot, plan))
+        .await
+        .map_err(|e| Error::protocol(format!("screenshot processing task failed: {e}")))
+}
+
+/// The screenshot line of an `observe` reply.
+fn shot_line(p: &Processed, points: Option<(f64, f64)>) -> String {
+    let mut s = format!(
+        "Screenshot {} {}, {} bytes",
+        dims(p.width, p.height),
+        p.format.mime(),
+        p.data.len()
+    );
+    if p.width != p.orig_width {
+        s.push_str(&format!(
+            " (device original {})",
+            dims(p.orig_width, p.orig_height)
+        ));
+    }
+    s.push_str(". ");
+    s.push_str(&scale_note(p, points));
+    if let Some(n) = &p.note {
+        s.push_str(&format!(" Note: {n}."));
+    }
+    s
+}
+
+/// Header + compact rendering of a UI tree, stating how many nodes each filter left out.
+fn compact_tree(tree: &UiNode, only: bool, depth: usize, max_nodes: usize) -> String {
+    let total = tree.count();
+    let (pruned, ps) = prune_tree(tree, depth);
+    let (body, rs) = render_compact(&pruned, only, max_nodes);
+    let mut header = format!(
+        "UI ({} of {total} nodes{}, device points; line = {LINE_FORMAT}):",
+        rs.shown,
+        if only { ", interactive only" } else { "" }
+    );
+    let mut omitted = Vec::new();
+    if rs.not_interactive > 0 {
+        omitted.push(format!(
+            "{} non-interactive hidden by only_interactive",
+            rs.not_interactive
+        ));
+    }
+    if ps.truncated > 0 {
+        omitted.push(format!("{} below max_depth {depth}", ps.truncated));
+    }
+    if rs.over_limit > 0 {
+        omitted.push(format!("{} over max_nodes {max_nodes}", rs.over_limit));
+    }
+    if ps.hidden > 0 {
+        omitted.push(format!("{} invisible", ps.hidden));
+    }
+    // Whatever is left was folded away as unlabeled single-child wrappers (as in `ui_tree`).
+    let collapsed = total
+        .saturating_sub(rs.shown + rs.not_interactive + rs.over_limit + ps.truncated + ps.hidden);
+    if collapsed > 0 {
+        omitted.push(format!("{collapsed} unlabeled wrappers collapsed"));
+    }
+    if !omitted.is_empty() {
+        header.push_str(&format!(" [omitted: {}]", omitted.join("; ")));
+    }
+    format!("{header}\n{}", body.trim_end())
+}
+
+/// Tool name (for error hints) and a short description of an `act` step.
+fn describe_step(step: &ActStep) -> (&'static str, String) {
+    match step {
+        ActStep::Tap(a) => ("tap", format!("tap ({}, {})", a.x, a.y)),
+        ActStep::TapElement(a) => ("tap_element", format!("tap_element {:?}", a.text)),
+        ActStep::Swipe(a) => (
+            "swipe",
+            format!(
+                "swipe ({}, {}) -> ({}, {})",
+                a.from_x, a.from_y, a.to_x, a.to_y
+            ),
+        ),
+        ActStep::Type(a) => (
+            "type_text",
+            format!("type ({} chars)", a.text.chars().count()),
+        ),
+        ActStep::Button(a) => ("press_button", format!("button {:?}", a.name)),
+        ActStep::Wait(a) => ("wait", format!("wait {} ms", a.ms)),
+        ActStep::WaitForElement(a) => (
+            "wait_for",
+            format!(
+                "wait_for_element {:?}{}",
+                a.text,
+                if a.gone.unwrap_or(false) {
+                    " (gone)"
+                } else {
+                    ""
+                }
+            ),
+        ),
+        ActStep::Launch(a) => ("launch", format!("launch {:?}", a.bundle_id)),
+        ActStep::Terminate(a) => ("terminate", format!("terminate {:?}", a.bundle_id)),
+    }
+}
+
 #[tool_router]
 impl MacboxServer {
     /// Create a server for `cfg` driving `backend`.
@@ -114,6 +269,7 @@ impl MacboxServer {
         Self {
             cfg: Arc::new(cfg),
             backend,
+            observed: Arc::default(),
             tool_router: Self::tool_router(),
         }
     }
@@ -356,7 +512,7 @@ Does not change anything. If ready is false, call `boot`."
 
     #[tool(
         description = "Launch (or bring to front) an installed app by bundle id, e.g. \"com.example.MyApp\". \
-Then call `screenshot` or `ui_tree` to see it."
+Then call `observe` to see it (or use a `launch` step in `act` followed by `wait_for_element`)."
     )]
     async fn launch(
         &self,
@@ -366,11 +522,14 @@ Then call `screenshot` or `ui_tree` to see it."
     }
 
     async fn do_launch(&self, args: BundleArgs) -> Result<CallToolResult> {
+        let msg = self.launch_text(&args).await?;
+        Ok(text_result(format!("{msg} Take a `screenshot` to see it.")))
+    }
+
+    async fn launch_text(&self, args: &BundleArgs) -> Result<String> {
         let id = non_empty("bundle_id", &args.bundle_id)?;
         bounded("launch", OP_TIMEOUT, self.backend.launch(id)).await?;
-        Ok(text_result(format!(
-            "Launched {id}. Take a `screenshot` to see it."
-        )))
+        Ok(format!("Launched {id}."))
     }
 
     #[tool(
@@ -384,25 +543,66 @@ Then call `screenshot` or `ui_tree` to see it."
     }
 
     async fn do_terminate(&self, args: BundleArgs) -> Result<CallToolResult> {
+        Ok(text_result(self.terminate_text(&args).await?))
+    }
+
+    async fn terminate_text(&self, args: &BundleArgs) -> Result<String> {
         let id = non_empty("bundle_id", &args.bundle_id)?;
         bounded("terminate", OP_TIMEOUT, self.backend.terminate(id)).await?;
-        Ok(text_result(format!("Terminated {id}.")))
+        Ok(format!("Terminated {id}."))
     }
 
     // ---------------------------------------------------------------- observe
 
     #[tool(
         description = "Capture the device screen as an image. Image size is in PIXELS; tap/swipe take device POINTS \
-(pixels divided by the screen scale, usually 3 on iPhone). For exact tap targets use `ui_tree` or `tap_element`."
+(pixels divided by the screen scale, usually 3 on iPhone). Optional max_width (downscale) and quality (JPEG) shrink the \
+payload; the reply then states how image pixels map to device points. Prefer `observe`, which returns a point-scaled \
+screenshot plus the tap targets in one call."
     )]
-    async fn screenshot(&self) -> std::result::Result<CallToolResult, McpError> {
-        finish("screenshot", self.do_screenshot().await)
+    async fn screenshot(
+        &self,
+        Parameters(args): Parameters<ScreenshotArgs>,
+    ) -> std::result::Result<CallToolResult, McpError> {
+        finish("screenshot", self.do_screenshot(args).await)
     }
 
-    async fn do_screenshot(&self) -> Result<CallToolResult> {
+    async fn do_screenshot(&self, args: ScreenshotArgs) -> Result<CallToolResult> {
         let shot = bounded("screenshot", OP_TIMEOUT, self.backend.screenshot()).await?;
         if shot.data.is_empty() {
             return Err(Error::protocol("backend returned an empty screenshot"));
+        }
+        if args.max_width.is_some() || args.quality.is_some() {
+            let quality = check_quality(args.quality.unwrap_or(DEFAULT_JPEG_QUALITY))?;
+            let plan = ImagePlan {
+                max_width: args.max_width.filter(|w| *w > 0),
+                format: args.quality.map(|_| ImageFormat::Jpeg),
+                quality,
+                auto: false,
+            };
+            let points = self.remembered_points(&shot);
+            let p = process_blocking(shot, plan).await?;
+            let text = format!(
+                "Screenshot {} ({}, {} bytes{}). {}{}",
+                dims(p.width, p.height),
+                p.format.mime(),
+                p.data.len(),
+                if p.width != p.orig_width {
+                    format!("; device original {}", dims(p.orig_width, p.orig_height))
+                } else {
+                    String::new()
+                },
+                scale_note(&p, points),
+                p.note
+                    .as_deref()
+                    .map(|n| format!(" Note: {n}."))
+                    .unwrap_or_default(),
+            );
+            let b64 = base64::engine::general_purpose::STANDARD.encode(&p.data);
+            return Ok(CallToolResult::success(vec![
+                ContentBlock::image(b64, p.format.mime()),
+                ContentBlock::text(text),
+            ]));
         }
         let mime = shot.format.mime();
         let b64 = base64::engine::general_purpose::STANDARD.encode(&shot.data);
@@ -424,8 +624,9 @@ Then call `screenshot` or `ui_tree` to see it."
     #[tool(
         description = "Get the accessibility (UI element) tree of the foreground app as compact JSON. Each node has \
 role, label/identifier/value, frame [x,y,w,h] and, for labeled nodes, center [x,y] in device points: pass center to `tap`, \
-or the label to `tap_element`. Call this before tapping to find coordinates. Invisible nodes are dropped, unlabeled wrapper \
-chains collapsed, and nodes deeper than max_depth replaced by a `truncated` count."
+or the label to `tap_element`. Invisible nodes are dropped, unlabeled wrapper chains collapsed, and nodes deeper than \
+max_depth replaced by a `truncated` count. `observe` returns the same tree as compact text (about half the tokens, far \
+less with only_interactive) together with a screenshot; prefer it."
     )]
     async fn ui_tree(
         &self,
@@ -437,6 +638,7 @@ chains collapsed, and nodes deeper than max_depth replaced by a `truncated` coun
     async fn do_ui_tree(&self, args: UiTreeArgs) -> Result<CallToolResult> {
         let depth = args.max_depth.unwrap_or(DEFAULT_UI_DEPTH) as usize;
         let tree = bounded("ui_tree", OP_TIMEOUT, self.backend.ui_tree()).await?;
+        self.remember_tree(&tree);
         let total = tree.count();
         let (pruned, st) = prune_tree(&tree, depth);
         let mut header = format!("UI tree: {} of {total} nodes shown (points).", st.shown);
@@ -502,8 +704,9 @@ executable name). Use after launching or interacting to look for crashes and err
     // ---------------------------------------------------------------- interact
 
     #[tool(
-        description = "Tap at (x, y) in device POINTS (not screenshot pixels). Get coordinates from a `center` \
-in `ui_tree`; prefer `tap_element` when the target has a label. Take a `screenshot` afterwards to verify."
+        description = "Tap at (x, y) in device POINTS (not screenshot pixels). Get coordinates from an `@x,y` in \
+`observe` (or a `center` in `ui_tree`); prefer `tap_element` when the target has a label. For several actions, or to \
+see the result in the same reply, use `act` with observe."
     )]
     async fn tap(
         &self,
@@ -513,18 +716,23 @@ in `ui_tree`; prefer `tap_element` when the target has a label. Take a `screensh
     }
 
     async fn do_tap(&self, args: TapArgs) -> Result<CallToolResult> {
+        Ok(text_result(self.tap_text(&args).await?))
+    }
+
+    async fn tap_text(&self, args: &TapArgs) -> Result<String> {
         let at = Point {
             x: check_coord("x", args.x)?,
             y: check_coord("y", args.y)?,
         };
         bounded("tap", OP_TIMEOUT, self.backend.tap(at)).await?;
-        Ok(text_result(format!("Tapped ({}, {}).", at.x, at.y)))
+        Ok(format!("Tapped ({}, {}).", at.x, at.y))
     }
 
     #[tool(
         description = "Find a UI element by its visible label, accessibility identifier or value (exact match first, \
 then case-insensitive substring) and tap its center. The easiest way to press buttons: e.g. text=\"Log In\". If it is not \
-found, the error lists the labels that are on screen."
+found, the error lists the labels that are on screen. To chain it with typing / waiting and get the resulting screen \
+in one reply, use a `tap_element` step in `act`."
     )]
     async fn tap_element(
         &self,
@@ -534,8 +742,13 @@ found, the error lists the labels that are on screen."
     }
 
     async fn do_tap_element(&self, args: TapElementArgs) -> Result<CallToolResult> {
+        Ok(text_result(self.tap_element_text(&args).await?))
+    }
+
+    async fn tap_element_text(&self, args: &TapElementArgs) -> Result<String> {
         let text = non_empty("text", &args.text)?;
         let tree = bounded("ui_tree", OP_TIMEOUT, self.backend.ui_tree()).await?;
+        self.remember_tree(&tree);
         let Some(el) = find_element(&tree, text) else {
             let cands = candidate_labels(&tree, 40);
             let list = if cands.is_empty() {
@@ -570,7 +783,7 @@ found, the error lists the labels that are on screen."
         if !el.visible {
             msg.push_str(" Note: the element reports visible=false.");
         }
-        Ok(text_result(msg))
+        Ok(msg)
     }
 
     #[tool(
@@ -586,6 +799,10 @@ swipe scrolls the content under the start point (mouse wheel); it does not drag.
     }
 
     async fn do_swipe(&self, args: SwipeArgs) -> Result<CallToolResult> {
+        Ok(text_result(self.swipe_text(&args).await?))
+    }
+
+    async fn swipe_text(&self, args: &SwipeArgs) -> Result<String> {
         let from = Point {
             x: check_coord("from_x", args.from_x)?,
             y: check_coord("from_y", args.from_y)?,
@@ -607,10 +824,10 @@ swipe scrolls the content under the start point (mouse wheel); it does not drag.
             self.backend.swipe(Swipe { from, to, duration }),
         )
         .await?;
-        Ok(text_result(format!(
+        Ok(format!(
             "Swiped ({}, {}) -> ({}, {}) over {duration}s.",
             from.x, from.y, to.x, to.y
-        )))
+        ))
     }
 
     #[tool(
@@ -625,14 +842,15 @@ or `tap`) so it has keyboard focus."
     }
 
     async fn do_type_text(&self, args: TypeTextArgs) -> Result<CallToolResult> {
+        Ok(text_result(self.type_text_text(&args).await?))
+    }
+
+    async fn type_text_text(&self, args: &TypeTextArgs) -> Result<String> {
         if args.text.is_empty() {
             return Err(Error::Config("`text` must not be empty".into()));
         }
         bounded("type_text", OP_TIMEOUT, self.backend.type_text(&args.text)).await?;
-        Ok(text_result(format!(
-            "Typed {} characters.",
-            args.text.chars().count()
-        )))
+        Ok(format!("Typed {} characters.", args.text.chars().count()))
     }
 
     #[tool(
@@ -647,9 +865,419 @@ or `tap`) so it has keyboard focus."
     }
 
     async fn do_press_button(&self, args: PressButtonArgs) -> Result<CallToolResult> {
+        Ok(text_result(self.press_button_text(&args).await?))
+    }
+
+    async fn press_button_text(&self, args: &PressButtonArgs) -> Result<String> {
         let name = non_empty("name", &args.name)?;
         bounded("press_button", OP_TIMEOUT, self.backend.press_button(name)).await?;
-        Ok(text_result(format!("Pressed {name}.")))
+        Ok(format!("Pressed {name}."))
+    }
+    // ---------------------------------------------------------------- batched observe / act
+
+    #[tool(
+        description = "PREFERRED way to look at the screen: one call returns the screenshot (downscaled by default so \
+1 image px = 1 device point; PNG or JPEG, whichever is smaller) and the UI tree as compact text, one element per line: \
+`Role \"label\" id=… val=… @x,y wxh` where @x,y is the tap point in device points. Use only_interactive=true to list \
+just buttons / fields / cells (far fewer tokens). Every reply carries a `state` token: pass it back as `since` (or \
+since=\"last\") and parts that have not changed are omitted. Then act with `act`."
+    )]
+    async fn observe(
+        &self,
+        Parameters(args): Parameters<ObserveArgs>,
+    ) -> std::result::Result<CallToolResult, McpError> {
+        finish("observe", self.do_observe(args).await)
+    }
+
+    async fn do_observe(&self, args: ObserveArgs) -> Result<CallToolResult> {
+        Ok(CallToolResult::success(self.observe_blocks(&args).await?))
+    }
+
+    #[tool(
+        description = "Run several UI actions in ONE call, in order, stopping at the first failure: steps is a list \
+like [{\"tap_element\":{\"text\":\"Email\"}}, {\"type\":{\"text\":\"a@b.c\"}}, {\"tap_element\":{\"text\":\"Log In\"}}, \
+{\"wait_for_element\":{\"text\":\"Welcome\",\"timeout_ms\":5000}}]. Step kinds: tap {x,y}, tap_element {text}, \
+swipe {from_x,from_y,to_x,to_y,duration?}, type {text}, button {name}, wait {ms}, wait_for_element {text,timeout_ms?,gone?}, \
+launch {bundle_id}, terminate {bundle_id}. Returns one ok / FAILED / skipped line per step. Add observe: \
+{\"only_interactive\": true} to get the resulting screen in the same reply (also after a failure), instead of calling \
+`observe` again."
+    )]
+    async fn act(
+        &self,
+        Parameters(args): Parameters<ActArgs>,
+    ) -> std::result::Result<CallToolResult, McpError> {
+        finish("act", self.do_act(args).await)
+    }
+
+    async fn do_act(&self, args: ActArgs) -> Result<CallToolResult> {
+        if args.steps.is_empty() && args.observe.is_none() {
+            return Err(Error::Config(
+                "`steps` must not be empty (or pass `observe` to only look)".into(),
+            ));
+        }
+        if args.steps.len() > MAX_ACT_STEPS {
+            return Err(Error::Config(format!(
+                "at most {MAX_ACT_STEPS} steps per call (got {}); split the batch",
+                args.steps.len()
+            )));
+        }
+        let start = tokio::time::Instant::now();
+        let mut lines = Vec::with_capacity(args.steps.len());
+        let mut failed: Option<(usize, &'static str)> = None;
+        for (i, step) in args.steps.iter().enumerate() {
+            let (op, desc) = describe_step(step);
+            if failed.is_some() {
+                lines.push(format!("{}. skipped {desc}", i + 1));
+                continue;
+            }
+            let r = if start.elapsed() > ACT_BUDGET {
+                Err(Error::Timeout(ACT_BUDGET, "act".into()))
+            } else {
+                let t0 = tokio::time::Instant::now();
+                self.run_step(step)
+                    .await
+                    .map(|m| (m, t0.elapsed().as_millis()))
+            };
+            match r {
+                Ok((msg, ms)) => lines.push(format!("{}. ok {desc}: {msg} ({ms} ms)", i + 1)),
+                Err(e) => {
+                    tracing::warn!(step = i + 1, op, error = %e, "act step failed");
+                    lines.push(format!(
+                        "{}. FAILED {desc}: {}",
+                        i + 1,
+                        error_message(op, &e)
+                    ));
+                    failed = Some((i, op));
+                }
+            }
+        }
+        let n = args.steps.len();
+        let summary = match failed {
+            None => format!(
+                "act: {n} of {n} steps ok ({} ms).",
+                start.elapsed().as_millis()
+            ),
+            Some((i, op)) => format!(
+                "act: step {} of {n} ({op}) FAILED; {i} ok, {} skipped. Steps before it took effect: fix the failing \
+step and send only it and the skipped ones.",
+                i + 1,
+                n - i - 1
+            ),
+        };
+        let mut text = summary;
+        for l in &lines {
+            text.push('\n');
+            text.push_str(l);
+        }
+        let mut blocks = vec![ContentBlock::text(text)];
+        if let Some(obs) = &args.observe {
+            match self.observe_blocks(obs).await {
+                Ok(b) => blocks.extend(b),
+                Err(e) => blocks.push(ContentBlock::text(format!(
+                    "The steps above ran, but the final observe failed (do not re-run the steps; call `observe`).\n{}",
+                    error_message("observe", &e)
+                ))),
+            }
+        }
+        Ok(if failed.is_some() {
+            CallToolResult::error(blocks)
+        } else {
+            CallToolResult::success(blocks)
+        })
+    }
+
+    async fn run_step(&self, step: &ActStep) -> Result<String> {
+        match step {
+            ActStep::Tap(a) => self.tap_text(a).await,
+            ActStep::TapElement(a) => self.tap_element_text(a).await,
+            ActStep::Swipe(a) => self.swipe_text(a).await,
+            ActStep::Type(a) => self.type_text_text(a).await,
+            ActStep::Button(a) => self.press_button_text(a).await,
+            ActStep::Wait(a) => {
+                if a.ms > MAX_SLEEP_MS {
+                    return Err(Error::Config(format!(
+                        "wait ms must be at most {MAX_SLEEP_MS} (got {}); use wait_for_element",
+                        a.ms
+                    )));
+                }
+                tokio::time::sleep(Duration::from_millis(a.ms)).await;
+                Ok(format!("Waited {} ms.", a.ms))
+            }
+            ActStep::WaitForElement(a) => self.wait_for_text(a).await,
+            ActStep::Launch(a) => self.launch_text(a).await,
+            ActStep::Terminate(a) => self.terminate_text(a).await,
+        }
+    }
+
+    #[tool(
+        description = "Wait until an element with this label / identifier / value is on screen (or, with gone=true, \
+has disappeared), polling the UI tree with backoff (100 ms growing to 1 s) for up to timeout_ms (default 10000). \
+Returns as soon as the condition holds, with the element's tap point. Use this instead of sleeping after a tap, a \
+launch or a network action."
+    )]
+    async fn wait_for(
+        &self,
+        Parameters(args): Parameters<WaitForArgs>,
+    ) -> std::result::Result<CallToolResult, McpError> {
+        finish("wait_for", self.do_wait_for(args).await)
+    }
+
+    async fn do_wait_for(&self, args: WaitForArgs) -> Result<CallToolResult> {
+        Ok(text_result(self.wait_for_text(&args).await?))
+    }
+
+    async fn wait_for_text(&self, args: &WaitForArgs) -> Result<String> {
+        let text = non_empty("text", &args.text)?;
+        let timeout_ms = args.timeout_ms.unwrap_or(DEFAULT_WAIT_MS);
+        if timeout_ms > MAX_WAIT_MS {
+            return Err(Error::Config(format!(
+                "timeout_ms must be at most {MAX_WAIT_MS} (got {timeout_ms})"
+            )));
+        }
+        let gone = args.gone.unwrap_or(false);
+        let start = tokio::time::Instant::now();
+        let deadline = start + Duration::from_millis(timeout_ms);
+        let mut delay = POLL_START;
+        let mut checks = 0u32;
+        let mut last_tree: Option<UiNode> = None;
+        let mut last_err: Option<Error>;
+        loop {
+            checks += 1;
+            // Each check is bounded by what is left of the deadline (but always gets a
+            // second, so a short timeout still makes one real check).
+            let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+            let limit = left.max(Duration::from_secs(1)).min(OP_TIMEOUT);
+            match bounded("ui_tree", limit, self.backend.ui_tree()).await {
+                Ok(tree) => {
+                    self.remember_tree(&tree);
+                    let show_all = !any_visible(&tree);
+                    let hit = find_element(&tree, text).filter(|n| n.visible || show_all);
+                    let ms = start.elapsed().as_millis();
+                    match (gone, hit) {
+                        (false, Some(el)) => {
+                            let c = el.frame.center();
+                            let name = el
+                                .label
+                                .as_deref()
+                                .or(el.identifier.as_deref())
+                                .or(el.value.as_deref())
+                                .unwrap_or(text);
+                            return Ok(format!(
+                                "Found {} \"{name}\" at ({}, {}) after {ms} ms ({checks} checks).",
+                                el.role, c.x, c.y
+                            ));
+                        }
+                        (true, None) => {
+                            return Ok(format!("'{text}' is gone after {ms} ms ({checks} checks)."))
+                        }
+                        _ => {}
+                    }
+                    last_tree = Some(tree);
+                    last_err = None;
+                }
+                // The backend cannot list elements at all: polling will never succeed.
+                Err(e @ Error::Unsupported { .. }) => return Err(e),
+                Err(e) => last_err = Some(e),
+            }
+            let now = tokio::time::Instant::now();
+            if now >= deadline {
+                break;
+            }
+            tokio::time::sleep(delay.min(deadline - now)).await;
+            delay = (delay * 3 / 2).min(POLL_MAX);
+        }
+        let on_screen = match &last_tree {
+            Some(t) => {
+                let c = candidate_labels(t, 40);
+                if c.is_empty() {
+                    "(none)".to_string()
+                } else {
+                    c.join(" | ")
+                }
+            }
+            None => "(UI tree never read)".to_string(),
+        };
+        let err = last_err
+            .map(|e| format!(" Last error: {e}."))
+            .unwrap_or_default();
+        let what = if gone {
+            "was still on screen after"
+        } else {
+            "did not appear within"
+        };
+        Err(Error::NotFound(format!(
+            "'{text}' {what} {timeout_ms} ms ({checks} checks). On screen: {on_screen}.{err}"
+        )))
+    }
+
+    /// The content of an `observe` reply: one text block (state token, screenshot scale,
+    /// compact tree) followed by the image, minus the parts unchanged since `args.since`.
+    async fn observe_blocks(&self, args: &ObserveArgs) -> Result<Vec<ContentBlock>> {
+        let want_tree = args.include_tree.unwrap_or(true);
+        let want_shot = args.include_screenshot.unwrap_or(true);
+        if !want_tree && !want_shot {
+            return Err(Error::Config(
+                "include_tree and include_screenshot are both false: nothing to observe".into(),
+            ));
+        }
+        let only = args.only_interactive.unwrap_or(false);
+        let depth = args.max_depth.unwrap_or(DEFAULT_UI_DEPTH) as usize;
+        let max_nodes = args.max_nodes.unwrap_or(DEFAULT_OBSERVE_NODES).max(1) as usize;
+        let format = match args
+            .image_format
+            .as_deref()
+            .map(|f| f.trim().to_ascii_lowercase())
+            .as_deref()
+        {
+            None | Some("") | Some("auto") => None,
+            Some("jpeg") | Some("jpg") => Some(ImageFormat::Jpeg),
+            Some("png") => Some(ImageFormat::Png),
+            Some(other) => {
+                return Err(Error::Config(format!(
+                    "image_format must be \"auto\", \"jpeg\" or \"png\" (got \"{other}\")"
+                )))
+            }
+        };
+        let quality = check_quality(args.quality.unwrap_or(DEFAULT_JPEG_QUALITY))?;
+        let since = match args
+            .since
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            None => None,
+            Some("last") => self.observed.lock().ok().and_then(|s| s.last),
+            Some(t) => Some(StateToken::parse(t)),
+        };
+
+        let mut token = StateToken::default();
+        let mut notes: Vec<String> = Vec::new();
+        let mut tree_text: Option<String> = None;
+        let mut points: Option<(f64, f64)> = None;
+        let mut tree_ok = false;
+        if want_tree {
+            match bounded("ui_tree", OP_TIMEOUT, self.backend.ui_tree()).await {
+                Ok(tree) => {
+                    tree_ok = true;
+                    points = self.remember_tree(&tree);
+                    let raw = serde_json::to_vec(&tree)?;
+                    let opts = format!("tree/{only}/{depth}/{max_nodes}");
+                    let h = fnv64(&[&raw, opts.as_bytes()]);
+                    token.tree = Some(h);
+                    if since.and_then(|s| s.tree) == Some(h) {
+                        tree_text = Some("UI: unchanged since `since`.".into());
+                    } else {
+                        tree_text = Some(compact_tree(&tree, only, depth, max_nodes));
+                    }
+                }
+                Err(e) if !want_shot => return Err(e),
+                Err(e) => notes.push(format!(
+                    "UI tree unavailable (screenshot only). {}",
+                    error_message("ui_tree", &e)
+                )),
+            }
+        }
+
+        let mut image: Option<ContentBlock> = None;
+        let mut shot_text: Option<String> = None;
+        if want_shot {
+            let shot = bounded("screenshot", OP_TIMEOUT, self.backend.screenshot())
+                .await
+                .and_then(|s| {
+                    if s.data.is_empty() {
+                        Err(Error::protocol("backend returned an empty screenshot"))
+                    } else {
+                        Ok(s)
+                    }
+                });
+            match shot {
+                Ok(shot) => {
+                    // Trust a point size (fresh or remembered) only if it has the image's
+                    // aspect ratio; otherwise the root frame is not the screen (a window,
+                    // a rotation) and the scale is reported as unknown.
+                    let points = points
+                        .filter(|(w, h)| same_aspect(shot.width, shot.height, *w, *h))
+                        .or_else(|| self.remembered_points(&shot));
+                    let target = match args.max_width {
+                        Some(0) => None,
+                        Some(w) => Some(w),
+                        None => points.map(|(w, _)| w.round() as u32).filter(|w| *w > 0),
+                    };
+                    let plan = ImagePlan {
+                        max_width: target,
+                        format,
+                        quality,
+                        auto: format.is_none(),
+                    };
+                    let opts = format!("shot/{target:?}/{format:?}/{quality}");
+                    let h = fnv64(&[&shot.data, opts.as_bytes()]);
+                    token.shot = Some(h);
+                    if since.and_then(|s| s.shot) == Some(h) {
+                        shot_text = Some("Screenshot: unchanged since `since`.".into());
+                    } else {
+                        let p = process_blocking(shot, plan).await?;
+                        shot_text = Some(shot_line(&p, points));
+                        image = Some(ContentBlock::image(
+                            base64::engine::general_purpose::STANDARD.encode(&p.data),
+                            p.format.mime(),
+                        ));
+                    }
+                }
+                Err(e) if !tree_ok => return Err(e),
+                Err(e) => notes.push(format!(
+                    "Screenshot unavailable (UI tree only). {}",
+                    error_message("screenshot", &e)
+                )),
+            }
+        }
+
+        let state = token.encode();
+        if let Ok(mut s) = self.observed.lock() {
+            s.last = Some(token);
+        }
+        // "Unchanged" only when every requested part was read and matches what the caller
+        // was already given (same data, same rendering options).
+        let all_unchanged = since.is_some_and(|s| {
+            notes.is_empty()
+                && (!want_tree || (token.tree.is_some() && s.tree == token.tree))
+                && (!want_shot || (token.shot.is_some() && s.shot == token.shot))
+        });
+        let mut text = if all_unchanged {
+            format!("Unchanged since `since`: nothing on screen changed. state: {state}")
+        } else {
+            format!("state: {state} (pass as `since` to skip unchanged parts next time)")
+        };
+        if !all_unchanged {
+            for part in [shot_text, tree_text].into_iter().flatten() {
+                text.push('\n');
+                text.push_str(&part);
+            }
+        }
+        for n in notes {
+            text.push('\n');
+            text.push_str(&n);
+        }
+        let mut blocks = vec![ContentBlock::text(text)];
+        blocks.extend(image);
+        Ok(blocks)
+    }
+
+    /// Remember the screen size in points from a UI tree root; returns it if usable.
+    fn remember_tree(&self, tree: &UiNode) -> Option<(f64, f64)> {
+        let (w, h) = (tree.frame.width, tree.frame.height);
+        if !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0) {
+            return None;
+        }
+        if let Ok(mut s) = self.observed.lock() {
+            s.point_size = Some((w, h));
+        }
+        Some((w, h))
+    }
+
+    /// The last known point size, if it still matches the screenshot's orientation.
+    fn remembered_points(&self, shot: &Screenshot) -> Option<(f64, f64)> {
+        let ps = self.observed.lock().ok().and_then(|s| s.point_size)?;
+        same_aspect(shot.width, shot.height, ps.0, ps.1).then_some(ps)
     }
 }
 
@@ -665,3 +1293,7 @@ impl ServerHandler for MacboxServer {
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tests_batch.rs"]
+mod tests_batch;

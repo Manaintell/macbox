@@ -3,7 +3,9 @@
 //!
 //! Tools: `build`, `doctor`, `boot`, `status`, `install`, `launch`, `terminate`,
 //! `screenshot`, `tap`, `tap_element`, `swipe`, `type_text`, `press_button`, `ui_tree`,
-//! `logs`, `shutdown`.
+//! `logs`, `shutdown`, plus the batched observe→act loop: `observe` (screenshot + compact UI
+//! tree with change detection), `act` (several steps in one call) and `wait_for` (polling
+//! with backoff). See `docs/MCP.md`.
 //!
 //! Failures from macbox (`macbox_core::Error`) are returned as tool results with
 //! `isError: true` and a `Hint:` line, never as JSON-RPC protocol errors, so the calling
@@ -24,14 +26,17 @@
 
 pub mod args;
 pub mod format;
+pub mod observe;
 mod server;
 
 #[cfg(test)]
 mod fake;
 
 pub use server::{
-    MacboxServer, DEFAULT_LOG_LIMIT, DEFAULT_SWIPE_SECONDS, DEFAULT_UI_DEPTH, INSTALL_TIMEOUT,
-    INSTRUCTIONS, MAX_LOG_LIMIT, OP_TIMEOUT, SIGN_TIMEOUT,
+    MacboxServer, ACT_BUDGET, DEFAULT_JPEG_QUALITY, DEFAULT_LOG_LIMIT, DEFAULT_OBSERVE_NODES,
+    DEFAULT_SWIPE_SECONDS, DEFAULT_UI_DEPTH, DEFAULT_WAIT_MS, INSTALL_TIMEOUT, INSTRUCTIONS,
+    MAX_ACT_STEPS, MAX_LOG_LIMIT, MAX_SLEEP_MS, MAX_WAIT_MS, OP_TIMEOUT, POLL_MAX, POLL_START,
+    SIGN_TIMEOUT,
 };
 
 use anyhow::Context as _;

@@ -1,5 +1,7 @@
 //! In-memory [`DeviceBackend`] used by the tests.
 
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use async_trait::async_trait;
@@ -35,6 +37,34 @@ pub enum Call {
     Shutdown,
 }
 
+impl Call {
+    /// Short name of the operation, as used by [`FakeBackend::fail_kind`].
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Call::Boot => "boot",
+            Call::Status => "status",
+            Call::Install(_) => "install",
+            Call::Launch(_) => "launch",
+            Call::Terminate(_) => "terminate",
+            Call::Screenshot => "screenshot",
+            Call::Tap(_) => "tap",
+            Call::Swipe(_) => "swipe",
+            Call::Type(_) => "type",
+            Call::Button(_) => "button",
+            Call::UiTree => "ui_tree",
+            Call::Logs(_) => "logs",
+            Call::Shutdown => "shutdown",
+        }
+    }
+}
+
+/// How an injected failure fails.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailMode {
+    Protocol,
+    Unsupported,
+}
+
 #[derive(Debug, Default)]
 pub struct FakeBackend {
     pub calls: Mutex<Vec<Call>>,
@@ -43,6 +73,13 @@ pub struct FakeBackend {
     pub tree: UiNode,
     pub logs: Vec<LogLine>,
     pub shot: Option<Screenshot>,
+    /// Scripted UI trees: each `ui_tree` call takes the front one; the last one repeats.
+    /// Empty = always `tree`.
+    pub trees: Mutex<VecDeque<UiNode>>,
+    /// Only calls of this [`Call::kind`] fail.
+    pub fail_kind: Option<(&'static str, FailMode)>,
+    /// The first N `ui_tree` calls fail with a protocol error (transient failures).
+    pub ui_tree_flakes: AtomicUsize,
 }
 
 impl FakeBackend {
@@ -91,14 +128,56 @@ impl FakeBackend {
         self.calls.lock().map(|c| c.clone()).unwrap_or_default()
     }
 
+    /// Fail only operations of `kind`.
+    pub fn failing_kind(kind: &'static str, mode: FailMode) -> Self {
+        FakeBackend {
+            fail_kind: Some((kind, mode)),
+            ..Self::new()
+        }
+    }
+
+    /// Serve these trees in order from `ui_tree` (the last one repeats).
+    pub fn with_trees(trees: Vec<UiNode>) -> Self {
+        FakeBackend {
+            trees: Mutex::new(trees.into()),
+            ..Self::new()
+        }
+    }
+
     fn record(&self, c: Call) -> Result<()> {
+        let kind = c.kind();
         if let Ok(mut v) = self.calls.lock() {
             v.push(c);
         }
-        match &self.fail {
-            Some(m) => Err(Error::protocol(m.clone())),
-            None => Ok(()),
+        if let Some(m) = &self.fail {
+            return Err(Error::protocol(m.clone()));
         }
+        match self.fail_kind {
+            Some((k, FailMode::Protocol)) if k == kind => {
+                Err(Error::protocol(format!("injected {kind} failure")))
+            }
+            Some((k, FailMode::Unsupported)) if k == kind => Err(Error::unsupported(
+                "fake",
+                format!("{kind} is not supported"),
+            )),
+            _ => Ok(()),
+        }
+    }
+
+    fn next_tree(&self) -> Result<UiNode> {
+        if self
+            .ui_tree_flakes
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .is_ok()
+        {
+            return Err(Error::protocol("transient ui_tree failure"));
+        }
+        let mut q = self.trees.lock().expect("trees lock");
+        Ok(match q.len() {
+            0 => self.tree.clone(),
+            1 => q[0].clone(),
+            _ => q.pop_front().expect("non-empty"),
+        })
     }
 }
 
@@ -149,7 +228,7 @@ impl DeviceBackend for FakeBackend {
     }
     async fn ui_tree(&self) -> Result<UiNode> {
         self.record(Call::UiTree)?;
-        Ok(self.tree.clone())
+        self.next_tree()
     }
     async fn logs(&self, query: &LogQuery) -> Result<Vec<LogLine>> {
         self.record(Call::Logs(query.clone()))?;

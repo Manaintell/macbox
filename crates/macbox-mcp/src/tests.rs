@@ -54,7 +54,7 @@ fn ok(r: std::result::Result<CallToolResult, rmcp::ErrorData>) -> CallToolResult
 #[tokio::test]
 async fn screenshot_returns_png_image_and_dimensions() {
     let (s, fake) = server();
-    let r = ok(s.screenshot().await);
+    let r = ok(s.screenshot(Parameters(ScreenshotArgs::default())).await);
     assert!(!is_error(&r));
     let v = to_json(&r);
     let content = v["content"].as_array().unwrap();
@@ -81,7 +81,7 @@ async fn screenshot_uses_jpeg_mime_and_handles_unknown_size() {
         shot: Some(shot),
         ..FakeBackend::new()
     });
-    let r = ok(s.screenshot().await);
+    let r = ok(s.screenshot(Parameters(ScreenshotArgs::default())).await);
     assert_eq!(to_json(&r)["content"][0]["mimeType"], "image/jpeg");
     assert!(text(&r).contains("unknown size"));
 
@@ -95,7 +95,9 @@ async fn screenshot_uses_jpeg_mime_and_handles_unknown_size() {
         shot: Some(empty),
         ..FakeBackend::new()
     });
-    assert!(is_error(&ok(s.screenshot().await)));
+    assert!(is_error(&ok(s
+        .screenshot(Parameters(ScreenshotArgs::default()))
+        .await)));
 }
 
 #[tokio::test]
@@ -314,7 +316,7 @@ async fn backend_errors_become_tool_errors_with_hints() {
     let results = vec![
         ok(s.boot().await),
         ok(s.status().await),
-        ok(s.screenshot().await),
+        ok(s.screenshot(Parameters(ScreenshotArgs::default())).await),
         ok(s.tap(Parameters(TapArgs { x: 1.0, y: 1.0 })).await),
         ok(
             s.tap_element(Parameters(TapElementArgs { text: "x".into() }))
@@ -541,12 +543,14 @@ async fn mcp_round_trip_over_duplex() {
     assert_eq!(
         names,
         vec![
+            "act",
             "boot",
             "build",
             "doctor",
             "install",
             "launch",
             "logs",
+            "observe",
             "press_button",
             "screenshot",
             "shutdown",
@@ -556,7 +560,8 @@ async fn mcp_round_trip_over_duplex() {
             "tap_element",
             "terminate",
             "type_text",
-            "ui_tree"
+            "ui_tree",
+            "wait_for"
         ]
     );
     for t in tools {
