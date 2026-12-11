@@ -21,6 +21,7 @@ pub mod caps;
 pub mod criu;
 pub mod direct;
 pub mod launcher;
+pub mod prep;
 pub mod qmp;
 mod sock;
 pub mod vphoned;

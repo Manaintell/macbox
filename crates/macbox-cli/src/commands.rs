@@ -21,7 +21,7 @@ use macbox_remote::SimctlBackend;
 use macbox_vphone::VphoneBackend;
 use serde_json::{json, Value};
 
-use crate::cli::{BackendKind, BuildArgs, Cli, Command, ConfigCmd, SnapshotCmd};
+use crate::cli::{BackendKind, BuildArgs, Cli, Command, ConfigCmd, SnapshotCmd, VphoneCmd};
 use crate::exit;
 use crate::{bench, caps, publish, release, serve, view};
 use macbox_hostclient::MacHostBackend;
@@ -269,6 +269,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<Outcome> {
             serve_mcp(cfg, dev.backend()).await?;
             Outcome::silent()
         }
+        Command::Vphone(cmd) => vphone_cmd(&cfg()?, cmd).await?,
         Command::Snapshot(SnapshotCmd::Save { name }) => {
             let cfg = cfg()?;
             match device(&cfg)? {
@@ -371,6 +372,82 @@ pub fn config_init(path: &Path, force: bool) -> anyhow::Result<Outcome> {
     ))
 }
 
+/// `macbox vphone check|create|boot`.
+async fn vphone_cmd(cfg: &MacboxConfig, cmd: VphoneCmd) -> anyhow::Result<Outcome> {
+    use macbox_vphone::prep;
+    let vcfg = cfg.vphone.clone();
+    let facts = {
+        let v = vcfg.clone();
+        tokio::task::spawn_blocking(move || prep::detect(&v)).await?
+    };
+    match cmd {
+        VphoneCmd::Check => {
+            let run = prep::run_checks(&vcfg, &facts);
+            let create = prep::create_checks(&facts);
+            let (run_ok, create_ok) = (prep::all_ok(&run), prep::all_ok(&create));
+            let text = format!(
+                "{}\n{}\nrun a VM here: {}\ncreate a VM here: {}",
+                prep::render("run a VM bundle", &run),
+                prep::render("create a VM from IPSWs", &create),
+                if run_ok { "yes" } else { "no" },
+                if create_ok { "yes" } else { "no" },
+            );
+            Ok(Outcome {
+                json: json!({"run_ok": run_ok, "create_ok": create_ok, "run": run, "create": create, "facts": facts}),
+                text,
+                code: if run_ok { exit::OK } else { exit::ERROR },
+            })
+        }
+        VphoneCmd::Create {
+            ipsw,
+            cloudos,
+            name,
+            vms,
+            output,
+        } => {
+            let ios = prep::validate_ipsw(prep::IpswKind::Ios, &ipsw)?;
+            let cos = prep::validate_ipsw(prep::IpswKind::CloudOs, &cloudos)?;
+            let steps = prep::create_plan(&vms, &name, &ios, &cos);
+            let script = prep::plan_script(&steps);
+            let checks = prep::create_checks(&facts);
+            let ok = prep::all_ok(&checks);
+            let mut text = String::new();
+            for w in ios.warnings.iter().chain(&cos.warnings) {
+                let _ = writeln!(text, "warning: {w}");
+            }
+            text.push_str(&prep::render("create a VM from IPSWs", &checks));
+            match &output {
+                Some(p) => {
+                    std::fs::write(p, &script).with_context(|| format!("write {}", p.display()))?;
+                    let _ = writeln!(text, "wrote the plan to {}", p.display());
+                }
+                None => text.push_str(&script),
+            }
+            Ok(Outcome {
+                json: json!({"ok": ok, "ipsw": ios, "cloudos": cos, "checks": checks, "steps": steps, "output": output}),
+                text,
+                code: if ok { exit::OK } else { exit::ERROR },
+            })
+        }
+        VphoneCmd::Boot { force } => {
+            let run = prep::run_checks(&vcfg, &facts);
+            if !prep::all_ok(&run) && !force {
+                return Err(Error::Config(format!(
+                    "preflight failed (use --force to boot anyway):\n{}",
+                    prep::render("run a VM bundle", &run)
+                ))
+                .into());
+            }
+            let b = VphoneBackend::new(vcfg);
+            b.boot().await?;
+            Ok(Outcome::new(
+                json!({"booted": true, "preflight": run}),
+                "vphone: booted".to_string(),
+            ))
+        }
+    }
+}
+
 async fn doctor(cfg: &MacboxConfig) -> Outcome {
     let checks = macbox_build::doctor(cfg).await;
     let host = caps::probe(cfg).await;
@@ -400,11 +477,31 @@ async fn doctor(cfg: &MacboxConfig) -> Outcome {
     // Informational: capabilities never change `ok` or the exit code.
     text.push('\n');
     text.push_str(&caps::to_text(&cfg.vphone, host.as_ref()));
+    // Informational too: real-iOS preflight (run a bundle / create one from IPSWs).
+    let v = cfg.vphone.clone();
+    let prep = tokio::task::spawn_blocking(move || {
+        let facts = macbox_vphone::prep::detect(&v);
+        (
+            macbox_vphone::prep::run_checks(&v, &facts),
+            macbox_vphone::prep::create_checks(&facts),
+        )
+    })
+    .await
+    .ok();
+    if let Some((run, create)) = &prep {
+        text.push('\n');
+        text.push_str(&macbox_vphone::prep::render("vphone: run a VM bundle", run));
+        text.push_str(&macbox_vphone::prep::render(
+            "vphone: create a VM from IPSWs",
+            create,
+        ));
+    }
     Outcome {
         json: json!({
             "ok": ok,
             "checks": checks,
             "capabilities": caps::to_json(&cfg.vphone, host.as_ref()),
+            "vphone_preflight": prep.map(|(run, create)| json!({"run": run, "create": create})),
         }),
         text,
         code: if ok { exit::OK } else { exit::ERROR },
@@ -834,6 +931,7 @@ async fn device_command(b: &dyn DeviceBackend, cmd: Command) -> anyhow::Result<O
         | Command::Sign { .. }
         | Command::Notarize { .. }
         | Command::Snapshot(_)
+        | Command::Vphone(_)
         | Command::Mcp
         | Command::Bench(_)
         | Command::View(_)

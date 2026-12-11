@@ -202,6 +202,9 @@ pub enum Command {
     /// VM snapshots (vphone backend only).
     #[command(subcommand)]
     Snapshot(SnapshotCmd),
+    /// A real iOS VM under vphone-linux: preflight, creation plan from your own IPSWs, boot.
+    #[command(subcommand)]
+    Vphone(VphoneCmd),
     /// Shut the device down.
     Shutdown,
     /// Serve the macbox MCP tools over stdio.
@@ -413,6 +416,41 @@ pub enum SnapshotCmd {
     Save { name: String },
 }
 
+/// `macbox vphone ...`. macbox never downloads Apple firmware: IPSWs are local files you
+/// downloaded from Apple yourself.
+#[derive(Debug, Subcommand)]
+pub enum VphoneCmd {
+    /// Can this host run a VM bundle, and can it create one? (QEMU vresearch101, vsock,
+    /// /dev/shm, max_map_count, Vulkan; vhci_hcd, linux-apfs-rw, FUSE for creation.)
+    Check,
+    /// Validate your two local IPSWs and write vphone-linux's CREATE-ON-LINUX plan as a shell
+    /// script. Exits non-zero when this host cannot create VMs (e.g. no kernel modules);
+    /// the plan is still written.
+    Create {
+        /// The iPhone restore IPSW (local path; URLs are refused).
+        #[arg(long, value_name = "FILE")]
+        ipsw: String,
+        /// The cloudOS IPSW (local path; URLs are refused).
+        #[arg(long, value_name = "FILE")]
+        cloudos: String,
+        /// VM name inside the library.
+        #[arg(long, default_value = "myphone")]
+        name: String,
+        /// VM library directory, relative to the vphone-linux checkout.
+        #[arg(long, default_value = "vms")]
+        vms: String,
+        /// Write the plan here (default: stdout).
+        #[arg(short, long, value_name = "FILE")]
+        output: Option<PathBuf>,
+    },
+    /// Run the preflight, then boot the configured VM bundle (same as `macbox boot`).
+    Boot {
+        /// Boot even when a preflight check fails.
+        #[arg(long)]
+        force: bool,
+    },
+}
+
 #[derive(Debug, Args)]
 pub struct BuildArgs {
     /// Project directory.
@@ -471,6 +509,44 @@ mod tests {
         assert_eq!(c.verbose, 2);
         assert_eq!(c.config.as_deref(), Some(std::path::Path::new("x.toml")));
         assert!(matches!(c.command, Command::Status));
+    }
+
+    #[test]
+    fn vphone_subcommands_parse() {
+        match parse(&[
+            "vphone",
+            "create",
+            "--ipsw",
+            "a.ipsw",
+            "--cloudos",
+            "c.ipsw",
+        ])
+        .command
+        {
+            Command::Vphone(VphoneCmd::Create {
+                ipsw,
+                cloudos,
+                name,
+                vms,
+                output,
+            }) => {
+                assert_eq!((ipsw.as_str(), cloudos.as_str()), ("a.ipsw", "c.ipsw"));
+                assert_eq!(
+                    (name.as_str(), vms.as_str(), output),
+                    ("myphone", "vms", None)
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(
+            parse(&["vphone", "check"]).command,
+            Command::Vphone(VphoneCmd::Check)
+        ));
+        assert!(matches!(
+            parse(&["vphone", "boot", "--force"]).command,
+            Command::Vphone(VphoneCmd::Boot { force: true })
+        ));
+        assert!(Cli::try_parse_from(["macbox", "vphone", "create", "--ipsw", "a"]).is_err());
     }
 
     #[test]

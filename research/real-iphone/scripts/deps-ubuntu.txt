@@ -1,0 +1,5 @@
+git gcc g++ clang lld binutils make cmake ninja-build meson python3 python3-pil python3-setuptools pkg-config rsync unzip curl zstd ca-certificates file
+libglib2.0-dev libpixman-1-dev liblzfse-dev libslirp-dev libssh-dev libzstd-dev nettle-dev libgnutls28-dev libgtk-3-dev libsdl2-dev
+libbz2-dev libx11-dev libxss-dev libxkbcommon-dev libwayland-dev wayland-protocols libvulkan-dev mesa-vulkan-drivers vulkan-tools
+libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxtst-dev libdecor-0-dev libdrm-dev device-tree-compiler flex bison
+socat python3-venv
